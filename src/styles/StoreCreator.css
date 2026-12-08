@@ -1386,6 +1386,15 @@
   gap: 14px;
 }
 
+.sc-weeklyToolbar {
+  padding: 0 0 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sc-weeklyToolbar small { color: #796a83; font-size: 13px; }
+.sc-weeklyToolbar button:disabled { opacity: .55; cursor: default; }
+.sc-hoursOvernight { flex-basis: 100%; color: #796a83; font-size: 12px; }
+
 .sc-hoursDay {
   padding: 18px;
   border-radius: 22px;

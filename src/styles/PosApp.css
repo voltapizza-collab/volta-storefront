@@ -3696,6 +3696,10 @@
 .pos-utilityDock .pos-customerHelpFab, .pos-utilityDock .pos-reservationsFab { position: relative; inset: auto; width: 46px; height: 46px; flex-shrink: 0; }
 .pos-shell > .pos-footer { order: 3; }
 .pos-inventoryFab { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; padding: 0; border: 1px solid #d8c5f2; border-radius: 50%; color: #4a169c; background: #eee3ff; box-shadow: 0 5px 16px #3b008b18; cursor: pointer; }
+.pos-attendanceFab { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; padding: 0; border: 1px solid #d8c5f2; border-radius: 50%; background: #eee3ff; color: #4a169c; box-shadow: 0 5px 16px #3b008b18; cursor: pointer; }
+.pos-attendanceFab:hover { background: #e3d3fa; }
+.pos-attendanceFab:active { transform: scale(.93); }
+.pos-attendanceFab:focus-visible { outline: 3px solid #541ac0; outline-offset: 3px; }
 .pos-inventoryFab.active { color: white; background: #541ac0; }
 .pos-inventoryFab { position: relative; transition: background .2s, color .2s, transform .15s; }
 .pos-inventoryFab.has-disabled { color: #713f00; background: #ffdf67; border-color: #edb51e; box-shadow: 0 4px 16px #e6ac2940; }

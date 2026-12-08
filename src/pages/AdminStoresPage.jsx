@@ -1,3 +1,4 @@
+import WeeklyScheduleEditor from '../components/Backoffice/WeeklyScheduleEditor';
 import StoreManagementDialog from "../components/Backoffice/StoreManagementDialog";
 import { STORE_LIST_TRANSLATIONS } from "../constants/storeListTranslations";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -723,31 +724,13 @@ function MenuAvailabilityModal({ store, onClose, t }) {
 function StoreHoursModal({ store, onClose, t }) {
   const [rows, setRows] = useState([]);
   const [localRows, setLocalRows] = useState([]);
-  const [appliedAllDays, setAppliedAllDays] = useState(false);
   const [error, setError] = useState("");
 
-  const days = [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-  ];
-
-  const dayMap = {
-    Monday: 1,
-    Tuesday: 2,
-    Wednesday: 3,
-    Thursday: 4,
-    Friday: 5,
-    Saturday: 6,
-    Sunday: 0,
-  };
-
-  const hours = [...Array(24)].map((_, index) => index);
-  const minutes = [0, 15, 30, 45];
+  const dayKeys = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const createSlot = (day, source) => ({
+    id: 'tmp-' + Date.now() + '-' + Math.random(), storeId: store.id,
+    dayOfWeek: day, openTime: source?.openTime ?? 1140, closeTime: source?.closeTime ?? 1380, isNew: true,
+  });
 
   const load = useCallback(async () => {
     try {
@@ -768,70 +751,6 @@ function StoreHoursModal({ store, onClose, t }) {
     if (!store?.id) return;
     load();
   }, [load, store?.id]);
-
-  const updateLocal = (id, field, value) => {
-    setLocalRows((previous) =>
-      previous.map((row) => (row.id === id ? { ...row, [field]: value } : row))
-    );
-  };
-
-  const slotsByDay = days.reduce((accumulator, day) => {
-    accumulator[day] = [];
-    return accumulator;
-  }, {});
-
-  localRows.forEach((row) => {
-    const name = Object.keys(dayMap).find((key) => dayMap[key] === row.dayOfWeek);
-    if (name) {
-      slotsByDay[name].push(row);
-    }
-  });
-
-  const addSlot = (day) => {
-    const newSlot = {
-      id: `tmp-${Date.now()}-${Math.random()}`,
-      storeId: store.id,
-      dayOfWeek: dayMap[day],
-      openTime: 1140,
-      closeTime: 1380,
-      isNew: true,
-    };
-
-    setLocalRows((previous) => [...previous, newSlot]);
-  };
-
-  const removeSlot = (id) => {
-    setLocalRows((previous) => previous.filter((row) => row.id !== id));
-  };
-
-  const applyAllDays = () => {
-    const monday = dayMap.Monday;
-    const mondaySlots = localRows.filter((row) => row.dayOfWeek === monday);
-
-    if (!mondaySlots.length) return;
-
-    const newRows = [];
-
-    Object.values(dayMap).forEach((day) => {
-      if (day === monday) return;
-
-      mondaySlots.forEach((slot) => {
-        newRows.push({
-          ...slot,
-          id: `tmp-${Date.now()}-${Math.random()}`,
-          dayOfWeek: day,
-          isNew: true,
-        });
-      });
-    });
-
-    setLocalRows((previous) => [
-      ...previous.filter((row) => row.dayOfWeek === monday),
-      ...newRows,
-    ]);
-
-    setAppliedAllDays(true);
-  };
 
   const save = async () => {
     const originalIds = rows.map((row) => row.id);
@@ -877,141 +796,13 @@ function StoreHoursModal({ store, onClose, t }) {
           </button>
         </header>
 
-        <div className="sc-modalToolbar">
-          <button
-            className={`sc-btn ghost ${appliedAllDays ? "sc-btn-active" : ""}`}
-            onClick={applyAllDays}
-            type="button"
-          >
-            {t("hours.applyAll")}
-          </button>
-        </div>
-
         <div className="sc-modalBody">
-          {error ? (
-            <div className="sc-emptyState">{error}</div>
-          ) : (
-            <div className="sc-hoursGrid">
-            {days.map((day) => (
-              <section key={day} className="sc-hoursDay">
-                <div className="sc-hoursDayHead">
-                  <strong>{t(`day.${day}`)}</strong>
-                  <button className="table-btn edit" onClick={() => addSlot(day)} type="button">
-                    {t("hours.addBlock")}
-                  </button>
-                </div>
-
-                {slotsByDay[day].length === 0 && (
-                  <div className="sc-hoursEmpty">{t("hours.empty")}</div>
-                )}
-
-                {slotsByDay[day].map((slot) => {
-                  const openH = Math.floor(slot.openTime / 60);
-                  const openM = slot.openTime % 60;
-                  const closeH = Math.floor(slot.closeTime / 60);
-                  const closeM = slot.closeTime % 60;
-
-                  return (
-                    <div key={slot.id} className="sc-hoursRow">
-                      <div className="sc-hoursTimeGroup">
-                        <span className="sc-hoursTimeLabel">{t("hours.open")}</span>
-                        <div className="sc-hoursTimeControls">
-                          <select
-                            value={openH}
-                            onChange={(event) =>
-                              updateLocal(
-                                slot.id,
-                                "openTime",
-                                Number(event.target.value) * 60 + openM
-                              )
-                            }
-                          >
-                            {hours.map((hour) => (
-                              <option key={hour} value={hour}>
-                                {String(hour).padStart(2, "0")}
-                              </option>
-                            ))}
-                          </select>
-
-                          <span>:</span>
-
-                          <select
-                            value={openM}
-                            onChange={(event) =>
-                              updateLocal(
-                                slot.id,
-                                "openTime",
-                                openH * 60 + Number(event.target.value)
-                              )
-                            }
-                          >
-                            {minutes.map((minute) => (
-                              <option key={minute} value={minute}>
-                                {String(minute).padStart(2, "0")}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <span className="sc-hoursArrow">→</span>
-
-                      <div className="sc-hoursTimeGroup">
-                        <span className="sc-hoursTimeLabel">{t("hours.close")}</span>
-                        <div className="sc-hoursTimeControls">
-                          <select
-                            value={closeH}
-                            onChange={(event) =>
-                              updateLocal(
-                                slot.id,
-                                "closeTime",
-                                Number(event.target.value) * 60 + closeM
-                              )
-                            }
-                          >
-                            {hours.map((hour) => (
-                              <option key={hour} value={hour}>
-                                {String(hour).padStart(2, "0")}
-                              </option>
-                            ))}
-                          </select>
-
-                          <span>:</span>
-
-                          <select
-                            value={closeM}
-                            onChange={(event) =>
-                              updateLocal(
-                                slot.id,
-                                "closeTime",
-                                closeH * 60 + Number(event.target.value)
-                              )
-                            }
-                          >
-                            {minutes.map((minute) => (
-                              <option key={minute} value={minute}>
-                                {String(minute).padStart(2, "0")}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <button
-                        className="table-btn table-btn-icon danger"
-                        onClick={() => removeSlot(slot.id)}
-                        type="button"
-                        aria-label={t("hours.deleteBlock")}
-                      >
-                        x
-                      </button>
-                    </div>
-                  );
-                })}
-              </section>
-            ))}
-            </div>
-          )}
+          {error ? <div className="sc-emptyState">{error}</div> : <WeeklyScheduleEditor
+            rows={localRows} onChange={setLocalRows} createRow={createSlot}
+            dayLabel={(day) => t('day.' + dayKeys[day])} applyLabel={t('hours.applyAll')} applyHint=""
+            startLabel={t('hours.open')} endLabel={t('hours.close')} addLabel={t('hours.addBlock')}
+            removeLabel={t('hours.deleteBlock')} emptyLabel={t('hours.empty')} overnightLabel={t('hours.nextDay')}
+          />}
         </div>
 
         <footer className="sc-modalFooter">

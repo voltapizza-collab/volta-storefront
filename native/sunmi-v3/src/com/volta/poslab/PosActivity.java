@@ -22,6 +22,7 @@ public class PosActivity extends Activity {
     }
     private final ExecutorService worker = boundedWorker(2, 12);
     private final ExecutorService actions = boundedWorker(1, 8);
+    private final ExecutorService attendance = boundedWorker(1, 1);
     private final ExecutorService controls = boundedWorker(1, 8);
     private final ExecutorService hardware = boundedWorker(1, 2);
     private Runnable healthCheck;
@@ -133,7 +134,10 @@ public class PosActivity extends Activity {
             }
             java.util.concurrent.atomic.AtomicBoolean released = new java.util.concurrent.atomic.AtomicBoolean();
             Runnable release = () -> { if (!control && released.compareAndSet(false,true)) PosUpdater.GATE.leave(); };
-            try { (control ? controls : printingOperation ? hardware : read ? worker : actions).execute(() -> {
+            boolean punch = operation.equals("request") && parsed.optString("method").equals("POST")
+                && (parsed.optString("path").equals("/api/attendance/punches") ||
+                    parsed.optString("path").equals("/api/attendance/operations/check"));
+            try { (control ? controls : printingOperation ? hardware : read ? worker : punch ? attendance : actions).execute(() -> {
                 boolean asynchronous = false;
                 try {
                     JSONObject body = parsed;
@@ -270,7 +274,7 @@ public class PosActivity extends Activity {
     @Override protected void onResume() { super.onResume(); if (updater != null) updater.visibility(this,true); if (web != null) web.onResume(); }
     @Override public void onBackPressed() { if (!PosUpdater.GATE.isMaintenance()) moveTaskToBack(true); }
     @Override protected void onDestroy() {
-        destroyed=true; worker.shutdown(); actions.shutdown(); controls.shutdown(); hardware.shutdown();
+        destroyed=true; worker.shutdown(); actions.shutdown(); controls.shutdown(); hardware.shutdown(); attendance.shutdown();
         if (web != null) {
             if (healthCheck != null) web.removeCallbacks(healthCheck);
             web.removeJavascriptInterface("VoltaNative"); web.destroy();

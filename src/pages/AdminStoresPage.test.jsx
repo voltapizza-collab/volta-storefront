@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import api from '../setupAxios';
 import AdminStoresPage from './AdminStoresPage';
-jest.mock('../setupAxios', () => ({ __esModule: true, default: { get: jest.fn(), patch: jest.fn() } }));
+jest.mock('../setupAxios', () => ({ __esModule: true, default: { get: jest.fn(), patch: jest.fn(), post: jest.fn(), delete: jest.fn() } }));
 const store = { id: 12, storeName: 'Central', city: 'Vigo', address: 'Calle 1', active: true, acceptingOrders: true, latitude: 42, longitude: -8 };
 beforeEach(() => {
   jest.clearAllMocks();
@@ -52,4 +52,25 @@ test('a genuine loading failure can recover by retrying', async () => {
   expect(await screen.findByText('Central')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByText('No pudimos cargar el modulo de tiendas.')).toBeNull());
   errorLog.mockRestore();
+});
+
+
+test('store hours uses daily blocks and saves copied slots with new IDs', async () => {
+  const previous = api.get.getMockImplementation();
+  api.get.mockImplementation(async (path) => path === '/api/store-hours/12' ? { data: [
+    { id: 101, storeId: 12, dayOfWeek: 1, openTime: 840, closeTime: 1410 },
+    { id: 102, storeId: 12, dayOfWeek: 2, openTime: 900, closeTime: 1380 },
+  ] } : previous(path));
+  render(<AdminStoresPage initialPartnerId="7" lockPartner />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Gestionar Central' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Horarios', exact: true }));
+  await waitFor(() => expect(screen.getByLabelText('Lunes, bloque 1: abre, hora')).toHaveValue('14'));
+  fireEvent.change(screen.getByLabelText('Lunes, bloque 1: cierra, hora'), { target: { value: '24' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar a todos los dias' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y cerrar' }));
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/api/store-hours/101', { openTime: 840, closeTime: 1440 }));
+  expect(api.delete).toHaveBeenCalledWith('/api/store-hours/102');
+  expect(api.post).toHaveBeenCalledTimes(6);
+  expect(api.post.mock.calls.map(([, body]) => body.dayOfWeek).sort()).toEqual([0, 2, 3, 4, 5, 6]);
+  expect(api.post.mock.calls.every(([, body]) => body.storeId === 12 && body.openTime === 840 && body.closeTime === 1440)).toBe(true);
 });

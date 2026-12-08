@@ -1,0 +1,123 @@
+.sc-storeManageDialog.sc-storeManageDialog--staff{width:min(900px,calc(100vw - 32px))}
+.store-staff{display:grid;gap:20px;color:#29113b}
+.store-staff h2,.store-staff h3,.store-staff p{margin:0}
+.store-staff p{line-height:1.5}.store-staff h3{font-size:17px}
+.store-staff label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.store-staff input,.store-staff select,.store-staff button{font:inherit;padding:10px 13px;border:1px solid #dfd1ea;border-radius:10px;background:#fff;color:inherit;min-width:0;box-sizing:border-box}
+.store-staff input,.store-staff select{min-height:42px;width:100%}
+.store-staff button{cursor:pointer;font-size:14px;font-weight:600}
+.store-staff button:disabled{opacity:.55;cursor:default}
+.store-staff :is(button,input,select):focus-visible{outline:3px solid #c9a8ec;outline-offset:2px}
+.store-staff button:hover:not(:disabled){background:#f7f0fc}
+.store-staff .staff-primary{background:#ffc63d;border-color:#efb324;color:#29113b}
+.store-staff .staff-primary:hover:not(:disabled){background:#ffd26b}
+.store-staff .staff-back{border:0;padding:0;background:transparent;color:#6b358c;justify-self:start;font-size:13px}
+.staff-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.staff-heading p{color:#7d6a86;font-size:14px;margin-top:6px}.staff-heading .staff-primary{flex-shrink:0}
+.staff-tabs{display:flex;gap:6px;padding:5px;background:#f3edf7;border-radius:12px}
+.store-staff .staff-tabs button{border-color:transparent;background:transparent;flex:1}
+.store-staff .staff-tabs button[aria-pressed='true']{background:white;border-color:#e5d7ee;color:#580ca0;box-shadow:0 2px 6px #4021570b}
+.store-staff form{display:grid;gap:14px}
+.staff-create,.staff-editor{border:1px solid #e6dbed;border-radius:14px;background:#fff;padding:20px;display:grid;gap:18px}
+.staff-search-row{display:flex;gap:10px;align-items:end}.staff-search-row label{flex:1}
+.store-staff .staff-check{display:flex;align-items:center;gap:8px;font-weight:400;color:#715e7b}
+.store-staff .staff-check input{width:16px;min-height:16px;height:16px;padding:0;margin:0;accent-color:#640fa4;flex-shrink:0}
+.staff-empty{text-align:center;border:1px dashed #dfd1e8;border-radius:16px;padding:36px 22px;background:#fffcf6;display:grid;gap:10px;justify-items:center}
+.staff-empty p{max-width:420px;color:#7d6a86;font-size:14px}
+.staff-empty-icon{width:44px;height:44px;display:grid;place-items:center;background:#f2e9fa;color:#6b259c;border-radius:50%;font-size:26px}
+.staff-person-pin{font-size:13px;font-weight:600;color:#6b358c;white-space:nowrap;font-variant-numeric:tabular-nums}
+.staff-pin-legacy{font-size:13px;color:#7d6a86;line-height:1.5}
+.staff-actions{display:flex;gap:8px;flex-wrap:wrap}.staff-actions:empty{display:none}
+.staff-week-scroll{overflow-x:auto;max-width:100%;border:1px solid #e6dced;border-radius:12px;min-width:0}
+.staff-week{width:100%;border-collapse:collapse;font-size:13px;min-width:680px}
+.staff-week caption{text-align:left;padding:12px;color:#7d6a86;background:#fff;font-size:12px}
+.staff-week th,.staff-week td{padding:12px 9px;text-align:left;border-top:1px solid #ede5f1;vertical-align:top}
+.staff-week thead{background:#f7f1fa}.staff-week td span{display:block;white-space:nowrap;margin-bottom:5px}
+.staff-week small{display:block;font-size:10px;color:#7d6a86}
+.store-staff .staff-week button{border:0;padding:0;text-align:left;background:transparent;color:#5b128d}
+.staff-settings,.staff-deactivate{border-top:1px solid #e8dfed;padding-top:16px;color:#715e7b;font-size:13px}
+.staff-settings summary,.staff-deactivate summary{cursor:pointer;font-weight:600}
+.staff-settings[open],.staff-deactivate[open]{display:grid;gap:10px}
+.staff-settings[open] summary,.staff-deactivate[open] summary{margin-bottom:10px}.staff-settings form{margin-top:12px}
+.staff-pin{padding:16px;border:1px solid #e5cf7a;background:#fff7da;border-radius:12px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.staff-pin p{font-size:12px}.staff-pin-value{font-size:24px;letter-spacing:3px}
+.staff-feedback{padding:12px 16px;background:#edf5ed;border-radius:10px;color:#376241;font-size:14px}
+.staff-error{padding:12px;background:#fff0ee;border-radius:10px;color:#9c3430}
+.staff-loading{color:#7d6a86;font-size:14px}
+.staff-segment{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px;background:#faf6fc;border-radius:10px}
+.staff-segment select{width:auto}.staff-segment label{flex:1;min-width:110px}
+.staff-segment small{font-size:12px;color:#7d6a86}
+.staff-editor form>h3{margin-top:12px}
+.staff-dateChanges{border-top:1px solid #e8dfed;padding-top:16px}
+.staff-dateChanges summary{cursor:pointer;font-weight:600;color:#6b358c}
+.staff-dateChanges[open]>:not(summary){margin-top:14px}
+.staff-dateChanges p{font-size:13px;color:#7d6a86}
+.staff-dateChange{display:grid;gap:8px}
+.store-staff .sc-hoursRow select{width:auto;min-width:64px;padding:8px}
+.store-staff .sc-hoursDayHead{gap:10px;flex-wrap:wrap}
+.store-staff .sc-hoursDayHead strong{font-size:20px}
+.store-staff .sc-hoursTimeGroup{flex-wrap:wrap}
+.store-staff .sc-hoursDayHead button{color:#580ca0;background:#f6effb}
+.store-staff .sc-hoursRow .danger{color:#ac2632;background:#fcf0f1;border-color:#efc9cd}
+.staff-editor form>section{display:grid;gap:10px;padding:12px;border:1px solid #e6dced;border-radius:10px}
+.staff-history-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.staff-review-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:#fff7df;border-radius:10px;font-size:13px}
+.staff-review-actions>span,.staff-review-actions>form{flex-basis:100%}
+.store-staff>article{display:grid;gap:10px;background:white;border:1px solid #e6dced;border-radius:12px;padding:16px}
+.store-staff>article p,.store-staff>article details{font-size:13px}
+@media(max-width:600px){
+.sc-storeManageDialog--staff .sc-storeManageContent{padding:18px}
+.staff-heading{align-items:start;flex-direction:column}.staff-heading .staff-primary{width:100%}
+.staff-tabs{flex-wrap:wrap}.store-staff .staff-tabs button{font-size:12px;padding:10px 8px}
+.staff-create,.staff-editor{padding:14px}.staff-empty{padding:26px 14px}
+.store-staff .sc-hoursDay{padding:12px}
+.store-staff .sc-hoursRow{padding:10px}
+.store-staff .sc-hoursTimeControls{padding:6px;gap:4px}
+.store-staff .sc-hoursRow select{min-width:56px}
+}
+
+.staff-roster-scroll{min-width:0;max-width:100%;overflow-x:auto;border:1px solid #e6dced;border-radius:12px;background:#fff}
+.store-staff .staff-roster-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.staff-roster-table .staff-col-pin{width:140px}.staff-roster-table .staff-col-shifts{width:84px}.staff-roster-table .staff-col-edit{width:90px}
+.store-staff .staff-roster-table th,.store-staff .staff-roster-table td{padding:10px 14px;text-align:left;vertical-align:middle;border:0;border-bottom:1px solid #ede5f1}
+.store-staff .staff-roster-table thead th{background:#f8f4fa;color:#796a83;font-size:12px;font-weight:600}
+.store-staff .staff-roster-table tbody th{font-weight:600;overflow-wrap:anywhere}
+.store-staff .staff-roster-table tbody tr:last-child>*{border-bottom:0}
+.store-staff .staff-roster-table tbody tr:hover{background:#fdfaff}
+.store-staff .staff-roster-table button{padding:7px 10px;font-size:13px;border-radius:8px;color:#580ca0}
+.staff-roster-pin{font-variant-numeric:tabular-nums;color:#6b358c;letter-spacing:.04em}
+.staff-roster-state{display:block;color:#7d6a86;font-size:11px;font-weight:400;margin-top:3px}
+.staff-roster-missing{font-size:11px;color:#7d6a86;letter-spacing:0}
+.staff-pin-copy{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.store-staff .staff-roster-table .staff-copy-button{display:inline-grid;place-items:center;padding:0;width:30px;height:32px;flex-shrink:0;border-color:transparent;background:transparent}
+.store-staff .staff-roster-table .staff-copy-button:hover{background:#f2e9fa;border-color:#dfd1ea}
+.staff-email-tools{display:grid;gap:8px;justify-items:start}
+.staff-email-tools small{color:#7d6a86;font-size:12px}
+@media(max-width:600px){
+.store-staff .staff-roster-table{font-size:12px}
+.staff-roster-table .staff-col-pin{width:94px}.staff-roster-table .staff-col-shifts{width:51px}.staff-roster-table .staff-col-edit{width:64px}
+.store-staff .staff-roster-table th,.store-staff .staff-roster-table td{padding:9px 6px}
+.store-staff .staff-roster-table thead th{font-size:11px}
+.store-staff .staff-roster-table button{font-size:12px;padding:7px 6px}
+.staff-roster-pin{letter-spacing:0}
+.staff-pin-copy{gap:2px}
+}
+.staff-history-directory,.staff-person-history{display:grid;gap:16px;min-width:0}
+.staff-history-directory>p,.staff-filter-help,.staff-schedule-summary p{font-size:13px;color:#70587d;margin:0}
+.staff-history-roster,.staff-schedule-summary table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.staff-history-roster th,.staff-history-roster td,.staff-schedule-summary th,.staff-schedule-summary td{text-align:left;padding:10px;border-bottom:1px solid #ede5f1;overflow-wrap:anywhere}
+.staff-history-roster thead,.staff-schedule-summary thead{background:#f8f4fa;color:#70587d}
+.staff-history-roster th:first-child{width:32%}.staff-history-roster th:nth-child(3){width:100px}.staff-history-roster th:last-child{width:58px}
+.store-staff .staff-eye{display:grid;place-items:center;min-width:38px;min-height:38px;padding:6px}
+.staff-history-filters{display:flex;flex-wrap:wrap;gap:12px;padding:14px;border:1px solid #e6dced;border-radius:12px;align-items:end;min-width:0}
+.staff-history-filters label{flex:1 1 140px;min-width:0}.staff-history-filters legend,.staff-schedule-summary summary{font-weight:600;color:#580ca0}
+.staff-schedule-summary{border:1px solid #e6dced;border-radius:12px;padding:14px}.staff-schedule-summary summary{cursor:pointer}.staff-schedule-summary[open]>p{margin:12px 0}
+.staff-person-history>article{display:grid;gap:10px;background:white;border:1px solid #e6dced;border-radius:12px;padding:16px;min-width:0}.staff-person-history>article p,.staff-person-history>article details{font-size:13px}
+@media(max-width:600px){.staff-history-roster th,.staff-history-roster td{padding:9px 5px;font-size:12px}.staff-history-roster th:nth-child(3){width:62px}.staff-history-roster th:last-child{width:46px}.staff-history-filters label{flex-basis:120px}.staff-schedule-summary{padding:10px}}
+.staff-simple-filters{display:flex;align-items:end;flex-wrap:wrap;gap:10px}.staff-simple-filters label{flex:1 1 140px;min-width:0}
+.staff-punch-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}.staff-punch-table th,.staff-punch-table td{padding:12px 14px;text-align:left;border-bottom:1px solid #ede5f1;vertical-align:top}.staff-punch-table th{background:#f8f4fa;color:#70587d;font-size:12px}.staff-stamp-time{display:block;margin-top:3px}.staff-time-note{display:block;color:#82603c;font-size:11px;margin-top:5px}
+.staff-history-roster th:nth-child(3){width:155px}.staff-history-roster .staff-incident-badge{background:#fff1ce;border-color:#efcf85;color:#805000;font-size:12px;padding:7px 9px;white-space:normal}.staff-incident-badge span{font-weight:700}.staff-clear{font-size:12px;color:#52705e}
+.staff-incidents-dialog{width:min(560px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #e6dced;border-radius:20px;padding:22px;background:#fffdf8;color:#241034}.staff-incidents-dialog::backdrop{background:rgba(25,10,40,.45)}.staff-incidents-dialog>header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}.staff-incidents-dialog h3{margin:0;font-size:18px}.staff-incidents-dialog>header button{min-width:38px;min-height:38px}.staff-incident-item{padding:14px 0;border-top:1px solid #e6dced;display:grid;gap:12px}.staff-incident-item h4,.staff-incident-item p{margin:0}.staff-incident-item p,.staff-incident-item details{font-size:13px}.staff-incident-item details>p{margin-top:8px}.staff-incident-item form{display:grid;gap:10px;margin-top:10px}.staff-incident-item summary{cursor:pointer}
+@media(max-width:600px){.staff-history-roster th:nth-child(2),.staff-history-roster td:nth-child(2){display:none}.staff-history-roster th:nth-child(3){width:110px}.staff-punch-table th,.staff-punch-table td{padding:10px 8px;font-size:12px}.staff-punch-table th:last-child{width:84px}.staff-incidents-dialog{padding:18px}.staff-simple-filters label{flex-basis:120px}}
+.store-staff .staff-simple-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto auto;align-items:end;gap:10px}
+@media(max-width:600px){.store-staff .staff-simple-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}

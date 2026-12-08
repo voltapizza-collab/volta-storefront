@@ -1,0 +1,46 @@
+.attendance-dialog {
+  box-sizing: border-box;
+}
+.attendance-dialog[open] {
+  display: grid;
+  gap: 1rem;
+}
+.attendance-dialog p {
+  margin: 0;
+}
+.attendance-dialog label {
+  display: grid;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.attendance-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.6rem;
+  min-height: 48px;
+  border: 1px solid #d8c9f0;
+  border-radius: 0.5rem;
+  font: inherit;
+  letter-spacing: 0.2em;
+}
+.attendance-dialog div {
+  display: flex;
+  gap: 0.6rem;
+}
+.attendance-dialog button {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid #d8c9f0;
+  border-radius: 0.65rem;
+  font: inherit;
+  font-weight: 700;
+  background: #fff;
+  color: #3b008b;
+}
+.attendance-dialog div button {
+  background: #3b008b;
+  color: white;
+}
+.attendance-dialog button:disabled {
+  opacity: 0.55;
+}

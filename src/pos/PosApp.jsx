@@ -1,4 +1,6 @@
 import useWebSession from '../auth/useWebSession';
+import { lazy, Suspense } from 'react';
+import { attendanceEnabled } from '../utils/attendanceFeature';
 import { accessDestination } from '../auth/webSession';
 import PosInventory, { fetchPosInventory } from './PosInventory';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -935,7 +937,11 @@ const OrderCard = memo(function OrderCard({ order, locked, onSelect }) {
 
 });
 
+const AttendanceDialog = lazy(() => import('./AttendanceDialog').catch(() => ({
+  default: ({onClose}) => <div role="alert">Fichaje no disponible. <button type="button" onClick={onClose}>Cerrar</button></div>
+})));
 export default function PosApp() {
+  const [attendanceOpen,setAttendanceOpen] = useState(false);
   const [session, setSession, checkingSession] = useWebSession("pos", isNativePos);
   const [orders, setOrders] = useState([]);
   const [activePanel, setActivePanel] = useState("orders");
@@ -1939,6 +1945,8 @@ export default function PosApp() {
     setMessage("Sonido de pedidos activado.");
   };
 
+  useEffect(() => { if (newOrderNotice || !session) setAttendanceOpen(false); }, [newOrderNotice, session]);
+
   if (checkingSession) return <main className="pos-loginScreen">Comprobando acceso…</main>;
 
   if (!session) {
@@ -2558,6 +2566,7 @@ export default function PosApp() {
       </footer>}
       {showOrderUtilityFabs && (
         <div className="pos-utilityDock">
+          {attendanceOpen && !newOrderNotice && <Suspense fallback={null}><AttendanceDialog session={session} onClose={()=>setAttendanceOpen(false)} /></Suspense>}
           <button type="button" className={`pos-inventoryFab ${activePanel === "inventory" ? "active" : ""} ${disabledInventoryCount > 0 ? "has-disabled" : ""}`} aria-label={`Inventario: ${disabledInventoryCount} elementos desactivados`} title={disabledInventoryCount > 0 ? `${disabledInventoryCount} elementos desactivados` : "Inventario: todos disponibles"} aria-pressed={activePanel === "inventory"} onClick={() => { setMenuOpen(false); setActivePanel("inventory"); }}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M3 13h8v8H3zM13 13h8v8h-8zM8 3h8v8H8zM7 13v3m10-3v3M12 3v3" /></svg>
             {disabledInventoryCount > 0 && <strong className="pos-inventoryCount" aria-live="polite" key={disabledInventoryCount}>{disabledInventoryCount}</strong>}
@@ -2577,6 +2586,13 @@ export default function PosApp() {
         <span aria-hidden="true">{customerHelpEmoji}</span>
         <strong>{unreadCustomerMessageCount > 0 ? unreadCustomerMessageCount : "?"}</strong>
       </button>
+      {attendanceEnabled() && <button className="pos-attendanceFab" type="button"
+        aria-label="Marcar jornada" title="Marcar jornada" aria-haspopup="dialog"
+        onClick={() => { setMenuOpen(false); setAttendanceOpen(true); }}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+        </svg>
+      </button>}
       <button
         type="button"
         className={reservationsFabClass}

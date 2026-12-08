@@ -14,7 +14,9 @@ const messageOf = (err) => err.response?.data?.error || 'No se pudo completar la
 function Stamp({ at, zone }) {
   if (!at) return <span>Pendiente</span>;
   const date = new Date(at);
-  return <><span>{date.toLocaleDateString('es', { timeZone: zone })}</span><strong className="staff-stamp-time">{date.toLocaleTimeString('es', { timeZone: zone, hour: '2-digit', minute: '2-digit' })}</strong></>;
+  const day = date.toLocaleDateString('es', { timeZone: zone, day: '2-digit', month: '2-digit', year: 'numeric' });
+  const time = date.toLocaleTimeString('es', { timeZone: zone, hour: '2-digit', minute: '2-digit' });
+  return <time className="staff-stamp" dateTime={date.toISOString()}>{day} {time}</time>;
 }
 
 function IncidentModal({ base, worker, onClose }) {

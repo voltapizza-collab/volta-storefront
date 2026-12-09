@@ -47,7 +47,7 @@ beforeEach(() => {
   });
   api.post.mockImplementation(async (path, body) => {
     if (path.endsWith('/delivery/resolve')) return { withinRange: true, nearestStore: store, deliveryFee: 3 };
-    if (path === '/api/coupons/validate') return couponPending || { valid: body.deliveryFee > 0, discount: body.deliveryFee,
+    if (path === '/api/coupons/validate') return couponPending || { valid: body.deliveryFee > 0, discount: body.deliveryFee, status: body.deliveryFee > 0 ? 'valid' : 'no_delivery_fee',
       coupon: { id: 1, code: 'VOL-DFTEST', type: 'DELIVERY_FREE' }, message: body.deliveryFee > 0 ? 'Envío gratis aplicado.' : 'Este cupón requiere entrega a domicilio.' };
     return {};
   });
@@ -61,6 +61,7 @@ async function openCart(mode = 'delivery') {
   return screen.findByRole('region', { name: 'Modalidad del pedido' });
 }
 const total = () => document.querySelector('.sf-cartFootLine--total strong').textContent;
+const summaryAmount = label => within(screen.getByText(label, { selector: '.sf-cartFootLine > span' }).closest('.sf-cartFootLine')).getByText(/EUR/).textContent;
 async function changeTo(mode) {
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar modalidad' }));
   fireEvent.click(await screen.findByRole('button', { name: mode === 'pickup' ? /Recoger En tienda/ : /Enviar a casa/ }));
@@ -111,7 +112,7 @@ test('Pay now also shows the confirmation and returns from editing to checkout',
   expect(sessions()[0][1]).toEqual(expect.objectContaining({ paymentMethod: 'card', total: 20 }));
 });
 
-test('a shipping coupon is revalidated, blocks checkout while pending, and explains incompatibility', async () => {
+test('a shipping coupon waits for validation, stays saved for delivery, and allows pickup payment', async () => {
   mockLocation.state.checkoutResume = { items: [product], couponCode: 'VOL-DFTEST' };
   await openCart();
   await waitFor(() => expect(total()).toBe('EUR 20.00'));
@@ -120,12 +121,83 @@ test('a shipping coupon is revalidated, blocks checkout while pending, and expla
   await changeTo('pickup');
   expect(screen.getByRole('button', { name: 'Comprobando descuento...' })).toBeDisabled();
   expect(sessions()).toHaveLength(0);
-  await act(async () => finish({ valid: false, discount: 0, message: 'Este cupón requiere entrega a domicilio.' }));
-  expect(await screen.findByText('Este cupón requiere entrega a domicilio.')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeDisabled();
-  expect(total()).toBe('EUR 20.00');
-  fireEvent.click(screen.getByRole('button', { name: 'Quitar cupón' }));
+  await act(async () => finish({ valid: false, status: 'no_delivery_fee', discount: 0,
+    coupon: { id: 1, code: 'VOL-DFTEST', type: 'DELIVERY_FREE' } }));
+  expect(await screen.findByText(/Cupón de envío guardado/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled();
+  expect(total()).toBe('EUR 20.00');
+  fireEvent.click(screen.getByRole('button', { name: 'Pagar ahora' }));
+  await waitFor(() => expect(sessions()).toHaveLength(1));
+  expect(sessions()[0][1].cart.some(line => line.type === 'COUPON')).toBe(false);
+});
+
+test.each([
+  { type: 'DELIVERY_FREE' },
+  { kind: 'AMOUNT', variant: 'FIXED', amount: '0.00' },
+  { meta: '{"deliveryFree":true}' },
+])('one pizza at the minimum keeps its product value with shipping coupon %j', async markers => {
+  partner.minimumPaymentAmount = 10;
+  const pizza = { ...product, qty: 1, subtotal: 10 };
+  mockLocation.state.checkoutResume = { items: [pizza], couponCode: 'SHIPPING' };
+  api.post.mockImplementation(async (path, body) => path === '/api/coupons/validate'
+    ? { valid: body.deliveryFee > 0, status: body.deliveryFee > 0 ? 'valid' : 'no_delivery_fee',
+      discount: body.deliveryFee, coupon: { id: 1, code: 'SHIPPING', ...markers } }
+    : path.endsWith('/delivery/resolve') ? { withinRange: true, nearestStore: store, deliveryFee: 3 } : {});
+  await openCart();
+  await waitFor(() => expect(total()).toBe('EUR 10.00'));
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled();
+  expect(screen.queryByText(/Faltan/)).not.toBeInTheDocument();
+  await changeTo('pickup');
+  await screen.findByText(/Cupón de envío guardado/);
+  expect(total()).toBe('EUR 10.00');
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled();
+  await changeTo('delivery');
+  await waitFor(() => expect(total()).toBe('EUR 10.00'));
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Pagar ahora' }));
+  await waitFor(() => expect(sessions()).toHaveLength(1));
+  expect(sessions()[0][1].total).toBe(10);
+  expect(sessions()[0][1].cart.filter(line => line.type === 'COUPON')).toEqual([
+    expect.objectContaining({ subtotal: -3 }),
+  ]);
+}, 15000);
+
+test.each(['delivery', 'pickup'])('%s: a 10.99 pizza stays above the 9.99 minimum while a saved 2.50 shipping token is checked', async mode => {
+  partner.minimumPaymentAmount = 9.99;
+  partner.deliveryFeeFixed = 2.5;
+  const pizza = { ...product, qty: 1, price: 10.99, subtotal: 10.99 };
+  const coupon = { id: 1, code: 'VOL-DFTEST', type: 'DELIVERY_FREE' };
+  const savedDiscount = { cartLineId: 'coupon-VOL-DFTEST', type: 'COUPON', source: 'coupon', coupon,
+    couponCode: coupon.code, name: 'Cupón VOL-DFTEST', qty: 1, price: -2.5, subtotal: -2.5 };
+  mockLocation.state.checkoutResume = { items: [pizza, savedDiscount], couponCode: coupon.code };
+  let finish;
+  couponPending = new Promise(resolve => { finish = resolve; });
+  await openCart(mode);
+  expect(summaryAmount('Subtotal')).toBe('EUR 10.99');
+  expect(total()).toBe(mode === 'delivery' ? 'EUR 13.49' : 'EUR 10.99');
+  expect(screen.queryByText(/Faltan/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Descuento de envío')).not.toBeInTheDocument();
+  expect(document.querySelector('.sf-cartList')).not.toHaveTextContent('Cupón VOL-DFTEST');
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent('EUR 10.99');
+  expect(screen.getByRole('button', { name: 'Comprobando descuento...' })).toBeDisabled();
+  await act(async () => finish({ valid: mode === 'delivery', status: mode === 'delivery' ? 'valid' : 'no_delivery_fee',
+    discount: mode === 'delivery' ? 2.5 : 0, coupon }));
+  expect(summaryAmount('Subtotal')).toBe('EUR 10.99');
+  expect(total()).toBe('EUR 10.99');
+  expect(screen.queryByText('Descuento en productos')).not.toBeInTheDocument();
+  if (mode === 'delivery') {
+    expect(summaryAmount('Envío')).toBe('EUR 2.50');
+    expect(summaryAmount('Descuento de envío')).toBe('-EUR 2.50');
+  } else {
+    expect(screen.queryByText('Envío', { selector: '.sf-cartFootLine > span' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Descuento de envío')).not.toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Pagar ahora' }));
+  await waitFor(() => expect(sessions()).toHaveLength(1));
+  expect(sessions()[0][1].total).toBe(10.99);
+  expect(sessions()[0][1].cart.find(line => line.pizzaId === 1).subtotal).toBe(10.99);
+  expect(sessions()[0][1].delivery.deliveryFee).toBe(mode === 'delivery' ? 2.5 : 0);
+  expect(sessions()[0][1].cart.filter(line => line.type === 'COUPON')).toHaveLength(mode === 'delivery' ? 1 : 0);
 });
 
 test.each(['delivery', 'pickup'])('unavailable %s remains visible and cannot be silently replaced or paid', async mode => {
@@ -175,6 +247,39 @@ test('a zero delivery fee still revalidates a product coupon when changing mode'
   await waitFor(() => expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled());
   expect(api.post.mock.calls.filter(([path]) => path === '/api/coupons/validate').length).toBeGreaterThan(before);
   expect(total()).toBe('EUR 18.00');
+});
+
+test('a delivery coupon response cannot discount products in pickup', async () => {
+  partner.minimumPaymentAmount = 20;
+  mockLocation.state.checkoutResume = { items: [product], couponCode: 'VOL-DFTEST' };
+  api.post.mockResolvedValue({ valid: true, discount: 3,
+    coupon: { id: 1, code: 'VOL-DFTEST', type: 'DELIVERY_FREE' } });
+  await openCart('pickup');
+  await screen.findByText(/Cupón de envío guardado/);
+  expect(total()).toBe('EUR 20.00');
+  expect(screen.queryByText(/Faltan/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeEnabled();
+});
+
+test.each(['expired', 'wrong_area', 'error'])('shipping coupon %s still requires review', async status => {
+  mockLocation.state.checkoutResume = { items: [product], couponCode: 'VOL-DFTEST' };
+  api.post.mockResolvedValue({ valid: false, status, discount: 0, message: 'Revisa este cupón.',
+    coupon: { id: 1, code: 'VOL-DFTEST', type: 'DELIVERY_FREE' } });
+  await openCart('pickup');
+  await screen.findByText('Revisa este cupón.');
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeDisabled();
+  expect(total()).toBe('EUR 20.00');
+});
+
+test('a product coupon still counts against the order minimum', async () => {
+  partner.minimumPaymentAmount = 20;
+  mockLocation.state.checkoutResume = { items: [product], couponCode: 'SAVE' };
+  api.post.mockResolvedValue({ valid: true, discount: 2,
+    coupon: { id: 2, code: 'SAVE', kind: 'AMOUNT', variant: 'FIXED', amount: 2 } });
+  await openCart('pickup');
+  await waitFor(() => expect(total()).toBe('EUR 18.00'));
+  expect(screen.getByText(/Faltan 2,00/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeDisabled();
 });
 
 test('a cart change while availability is pending cannot submit an outdated checkout', async () => {

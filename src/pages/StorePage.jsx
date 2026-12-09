@@ -185,19 +185,21 @@ const isPaymentMethodAllowedForStore = (settings, methodId, storeId) => {
 };
 
 const isDeliveryFreeCouponData = (coupon) => {
+  const meta = parseMaybeJson(coupon?.meta, {}) || {};
   const markers = [
     coupon?.type,
     coupon?.campaign,
     coupon?.key,
-    coupon?.meta?.type,
-    coupon?.meta?.campaign,
+    meta.type,
+    meta.campaign,
   ].map((value) => String(value || "").toUpperCase());
   const couponCode = String(coupon?.code || coupon?.sampleCode || coupon?.displayCode || "").toUpperCase();
 
   return (
     markers.includes("DELIVERY_FREE") ||
-    Boolean(coupon?.meta?.deliveryFree) ||
-    couponCode.startsWith("VOL-DF")
+    Boolean(meta.deliveryFree) ||
+    couponCode.startsWith("VOL-DF") ||
+    (coupon?.kind === "AMOUNT" && coupon?.variant === "FIXED" && coupon?.amount != null && Number(coupon.amount) === 0)
   );
 };
 
@@ -2072,6 +2074,11 @@ const normalizeCartLine = (line, index = 0) => {
     allergens: Array.isArray(line?.allergens) ? line.allergens : [],
     subtotal,
     type,
+    ...(isCouponCartLine(line) ? {
+      couponId: line?.couponId ?? line?.coupon?.id ?? null,
+      couponCode: line?.couponCode || line?.coupon?.code || "",
+      coupon: line?.coupon && typeof line.coupon === "object" ? line.coupon : null,
+    } : {}),
     image: line?.image || "",
     source,
     customDetails,
@@ -2103,6 +2110,9 @@ const isCouponCartLine = (line) => {
   return source === "coupon" || type === "COUPON";
 };
 
+const isShippingCouponCartLine = (line) => isCouponCartLine(line) &&
+  (isDeliveryFreeCouponData(line.coupon) || isDeliveryFreeCouponData({ code: line.couponCode }));
+
 const isCouponEligibleCartLine = (line) => {
   const source = String(line?.source || "").trim().toLowerCase();
   const type = String(line?.type || "").trim().toUpperCase();
@@ -2132,7 +2142,8 @@ const isIncentiveEligibleCartLine = (line) => {
 };
 
 const getCartLinePayableTotal = (line) => {
-  if (isIncentiveRewardCartLine(line)) return 0;
+  // Shipping benefits are settled against the delivery fee, never product prices.
+  if (isIncentiveRewardCartLine(line) || isShippingCouponCartLine(line)) return 0;
   return num(line?.subtotal);
 };
 
@@ -4542,16 +4553,11 @@ export default function StorePage() {
     () => cart.reduce((sum, item) => sum + getCartLinePayableTotal(item), 0),
     [cart]
   );
-  const cartTotal = useMemo(
-    () => Math.round((cartSubtotal + deliveryCheckoutFee) * 100) / 100,
-    [cartSubtotal, deliveryCheckoutFee]
-  );
   const minimumPaymentAmount = useMemo(() => {
     const value = Number(partner?.minimumPaymentAmount || 0);
     return Number.isFinite(value) && value > 0 ? value : 0;
   }, [partner?.minimumPaymentAmount]);
-  const shippingCouponDiscount = cart.filter(line => isCouponCartLine(line) && isDeliveryFreeCouponData(line.coupon)).reduce((sum, line) => sum + Math.abs(num(line.subtotal)), 0);
-  const orderMinimum = getOrderMinimum(fulfillmentLines, getStoreServiceMode(store, orderSelection) === "delivery" ? "COURIER" : "PICKUP", minimumPaymentAmount, shippingCouponDiscount);
+  const orderMinimum = getOrderMinimum(fulfillmentLines.filter(line => !isShippingCouponCartLine(line)), getStoreServiceMode(store, orderSelection) === "delivery" ? "COURIER" : "PICKUP", minimumPaymentAmount);
   const minimumPaymentMissing = orderMinimum.missingAmount;
   const cartBelowMinimumPayment =
     cartCount > 0 && minimumPaymentAmount > 0 && minimumPaymentMissing > 0.004;
@@ -4560,11 +4566,7 @@ export default function StorePage() {
     [cart]
   );
   const couponDiscountTotal = useMemo(
-    () => cart.filter(isCouponCartLine).reduce((sum, item) => sum + Math.abs(num(item.subtotal)), 0),
-    [cart]
-  );
-  const hasDeliveryFreeCouponApplied = useMemo(
-    () => cart.some((line) => isCouponCartLine(line) && isDeliveryFreeCouponData(line.coupon)),
+    () => cart.filter(line => isCouponCartLine(line) && !isShippingCouponCartLine(line)).reduce((sum, item) => sum + Math.abs(num(item.subtotal)), 0),
     [cart]
   );
   const couponFooterPercent = useMemo(() => {
@@ -4580,8 +4582,16 @@ export default function StorePage() {
   const currentCouponKey = activeCouponCode ? activeCouponCode + ":" + couponContextKey : "";
   couponContextRef.current = currentCouponKey;
   const couponNeedsValidation = Boolean(activeCouponCode && (couponLoading || couponResultKey !== currentCouponKey));
-  const couponBlocksPayment = Boolean(activeCouponCode && (couponNeedsValidation || !couponInfoData?.valid));
+  const shippingCouponSaved = !couponNeedsValidation && shippingBenefitFee <= 0 &&
+    couponInfoData?.status === "no_delivery_fee" && isDeliveryFreeCouponData(couponInfoData?.coupon);
+  const couponBlocksPayment = Boolean(activeCouponCode && (couponNeedsValidation || (!couponInfoData?.valid && !shippingCouponSaved)));
   const selectedServiceMode = getStoreServiceMode(store, orderSelection);
+  const shippingCouponDiscount = selectedServiceMode === "delivery" && !couponNeedsValidation && couponInfoData?.valid
+    ? roundMoney(Math.max(0, Math.min(shippingBenefitFee,
+      cart.filter(isShippingCouponCartLine).reduce((sum, line) => sum + Math.abs(num(line.subtotal)), 0))))
+    : 0;
+  const hasDeliveryFreeCouponApplied = shippingCouponDiscount > 0;
+  const cartTotal = roundMoney(cartSubtotal + deliveryCheckoutFee - shippingCouponDiscount);
   const serviceModeIssue = (selectedServiceMode === "delivery" ? !storeAllowsDelivery(store) : !storeAllowsPickup(store))
     ? "Esta modalidad no está disponible en esta tienda. Pulsa Cambiar modalidad para elegir otra opción."
     : selectedServiceMode === "delivery" && !String(orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "").trim()
@@ -4653,7 +4663,13 @@ export default function StorePage() {
           partnerId: Number(partner?.id || store?.partnerId), storeId: Number(store?.id),
           code, cart: couponCart, subtotal: couponEligibleSubtotal, deliveryFee: shippingBenefitFee,
         });
-        return response?.data || response || {};
+        const data = response?.data || response || {};
+        if (isDeliveryFreeCouponData(data.coupon) && shippingBenefitFee <= 0 &&
+          (data.valid || data.status === "no_delivery_fee")) {
+          return { ...data, valid: false, status: "no_delivery_fee", discount: 0,
+            message: "Cupón de envío guardado. No se aplica a este pedido ni se consume. Se aplicará cuando el pedido tenga gastos de envío compatibles." };
+        }
+        return data;
       } catch {
         return { valid: false, status: "error", discount: 0,
           message: "No pudimos comprobar el descuento. Reintenta o quita el cupón para continuar." };
@@ -5111,9 +5127,9 @@ export default function StorePage() {
         .filter(isIncentiveEligibleCartLine)
         .reduce((sum, item) => sum + num(item.subtotal), 0);
 
-      return Math.max(0, roundMoney(eligibleGross - couponDiscountTotal + shippingCouponDiscount));
+      return Math.max(0, roundMoney(eligibleGross - couponDiscountTotal));
     },
-    [cart, couponDiscountTotal, shippingCouponDiscount]
+    [cart, couponDiscountTotal]
   );
   const cartHasBoost = useMemo(
     () => cart.some((line) => line?.source === "queue_boost"),
@@ -7172,7 +7188,7 @@ export default function StorePage() {
             ) : (
               <>
                 <div className="sf-cartList">
-                  {cart.map((line, index) => (
+                  {cart.map((line, index) => isShippingCouponCartLine(line) ? null : (
                     <div key={line.cartLineId || index} className="sf-cartRow">
                       <div className="sf-cartRowMain">
                         <strong>
@@ -7284,14 +7300,20 @@ export default function StorePage() {
                   </div>
                   {couponDiscountTotal > 0 && (
                     <div className="sf-cartFootLine">
-                      <span>Cupon</span>
+                      <span>Descuento en productos</span>
                       <strong>-EUR {couponDiscountTotal.toFixed(2)}</strong>
                     </div>
                   )}
                   {deliveryCheckoutFee > 0 && (
                     <div className="sf-cartFootLine">
-                      <span>Envio</span>
+                      <span>Envío</span>
                       <strong>EUR {deliveryCheckoutFee.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  {shippingCouponDiscount > 0 && (
+                    <div className="sf-cartFootLine">
+                      <span>Descuento de envío</span>
+                      <strong>-EUR {shippingCouponDiscount.toFixed(2)}</strong>
                     </div>
                   )}
                   {hasDeliveryFreeCouponApplied && deliveryCheckoutFee > shippingBenefitFee && (

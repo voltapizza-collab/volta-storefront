@@ -1020,7 +1020,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
                 <li>Valido por <b>1 cupon por pedido</b> y <b>no acumulable</b> con otros cupones.</li>
                 <li>{isDeliveryFreeCouponData(coupon) ? "Elimina los gastos de envío de un pedido con delivery." : "Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío."}</li>
                 {num(coupon.minAmount) > 0 && <li>Mínimo del cupón: <b>EUR {num(coupon.minAmount).toFixed(2)}</b> en productos compatibles, antes del descuento.</li>}
-                <li>El pago mínimo de la tienda se comprueba sobre el total final, después del descuento y con envío.</li>
+                <li>El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.</li>
                 <li>Debe estar activo, dentro de horario y antes de su caducidad.</li>
                 <li>Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.</li>
               </ul>

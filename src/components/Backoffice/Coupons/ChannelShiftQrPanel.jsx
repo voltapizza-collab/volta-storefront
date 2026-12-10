@@ -30,6 +30,7 @@ const qrFileName = (coupon) =>
 
 const benefitLabel = coupon => coupon?.benefitType === "DELIVERY_FREE"
   ? `Envío gratis · ${coupon.claimValidityDays || 30} días desde la reclamación`
+  : coupon?.benefitType === "DELIVERY_FREE_DIRECT" ? "Envío gratis · token directo"
   : `EUR ${Number(coupon?.amount || 0).toFixed(2)}`;
 
 const buildQrDataUrl = (value) =>
@@ -67,7 +68,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
     campaignName: "",
     code: "",
     amount: "5",
-    benefitType: "FIXED_AMOUNT",
+    benefitType: "",
     claimValidityDays: 30,
     storeIds: [],
     activeFrom: "",
@@ -324,6 +325,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!form.benefitType) { setMessage("Selecciona el tipo de token."); return; }
     setSaving(true);
     setMessage("");
     setCreated(null);
@@ -333,7 +335,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
         partnerId,
         campaignName: form.campaignName,
         code: form.code,
-        amount: Number(form.amount || 0),
+        amount: form.benefitType === "FIXED_AMOUNT" ? Number(form.amount || 0) : 0,
         benefitType: form.benefitType,
         claimValidityDays: Number(form.claimValidityDays),
         storeIds: form.storeIds.map(Number),
@@ -347,6 +349,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
         ...current,
         campaignName: "",
         code: "",
+        benefitType: "",
       }));
       await loadAll();
     } catch (error) {
@@ -359,6 +362,8 @@ export default function ChannelShiftQrPanel({ partnerId }) {
         code_already_exists: "Ya existe un token con ese codigo.",
         store_not_found: "Alguna tienda seleccionada no pertenece a este partner.",
         bad_claim_validity: "Selecciona una validez de 15, 20 o 30 días.",
+        bad_benefit_type: "Selecciona el tipo de token.",
+        shipping_benefit_type_required: "El nombre o código indica envío gratis. Selecciona Envío gratis · token directo o Envío gratis · recibir cupón por SMS; no uses un descuento fijo en productos.",
       };
       setMessage(messages[errorCode] || errorCode || "No se pudo crear el token QR.");
     } finally {
@@ -402,8 +407,10 @@ export default function ChannelShiftQrPanel({ partnerId }) {
         <div className="cp-formGrid">
           <label className="cp-field">
             <span>Tipo de token</span>
-            <select value={form.benefitType} onChange={event => updateForm("benefitType", event.target.value)}>
-              <option value="FIXED_AMOUNT">Descuento fijo · ir a la compra</option>
+            <select required value={form.benefitType} onChange={event => updateForm("benefitType", event.target.value)}>
+              <option value="" disabled>Selecciona el beneficio</option>
+              <option value="DELIVERY_FREE_DIRECT">Envío gratis · token directo (sin SMS)</option>
+              <option value="FIXED_AMOUNT">Descuento fijo en productos · ir a la compra</option>
               <option value="DELIVERY_FREE">Envío gratis · recibir cupón por SMS</option>
             </select>
           </label>
@@ -421,7 +428,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
               required
             />
           </label>
-        </div> : <div className="cp-targetPanel">
+        </div> : form.benefitType === "DELIVERY_FREE" ? <div className="cp-targetPanel">
           <label className="cp-field">
             <span>Validez de cada cupón</span>
             <select value={form.claimValidityDays} onChange={event => updateForm("claimValidityDays", Number(event.target.value))}>
@@ -430,7 +437,10 @@ export default function ChannelShiftQrPanel({ partnerId }) {
           </label>
           <p>El QR pide nombre y teléfono y envía un cupón individual por SMS. Un uso por teléfono y campaña. Volver a reclamar recupera el mismo cupón.</p>
           <p>Requiere saldo SMS y el servicio de envío de cupones activado. La dirección se solicita al realizar el pedido.</p>
-        </div>}
+        </div> : form.benefitType === "DELIVERY_FREE_DIRECT" ? <div className="cp-targetPanel">
+          <p>El QR abre la tienda con el token guardado. No pide teléfono ni envía SMS. Es reutilizable durante su vigencia.</p>
+          <p>Descuenta solo los gastos de envío compatibles cuando el pedido es delivery. En recogida queda guardado sin descuento ni consumo. No reduce los productos ni el importe para el pedido mínimo.</p>
+        </div> : null}
 
         <div className="cp-targetPanel">
           <div className="cp-kicker">Tiendas</div>
@@ -493,7 +503,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
         )}
 
         <div className="cp-actions">
-          <button className="cp-primaryBtn" type="submit" disabled={saving || !selectedStores.length}>
+          <button className="cp-primaryBtn" type="submit" disabled={saving || !selectedStores.length || !form.benefitType}>
             {saving ? "Creando..." : "Crear token QR"}
           </button>
         </div>
@@ -504,6 +514,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
           <div className="cp-targetPanel">
             <div className="cp-kicker">Enlace del token</div>
             <p><strong>{created.code}</strong></p>
+            <p>{benefitLabel(created)}</p>
             <p className="cp-urlText">{created.redeemUrl}</p>
             <div className="cp-qrActionRow">
               <button type="button" className="cp-pill is-active" onClick={() => openQr(created)}>

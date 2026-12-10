@@ -87,6 +87,8 @@ test('backoffice adds delivery type and individual validity without removing fix
   api.post.mockResolvedValue({ data: { coupon: {} } });
   render(<ChannelShiftQrPanel partnerId={1} />);
   await screen.findByLabelText('Tipo de token');
+  expect(screen.getByRole('button', { name: 'Crear token QR' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Tipo de token'), { target: { value: 'FIXED_AMOUNT' } });
   expect(screen.getByLabelText('Descuento EUR')).toBeVisible();
   fireEvent.change(screen.getByLabelText('Tipo de token'), { target: { value: 'DELIVERY_FREE' } });
   expect(screen.queryByLabelText('Descuento EUR')).not.toBeInTheDocument();
@@ -95,6 +97,39 @@ test('backoffice adds delivery type and individual validity without removing fix
   fireEvent.change(screen.getByLabelText('Validez de cada cupón'), { target: { value: '20' } });
   fireEvent.click(screen.getByRole('button', { name: 'Crear token QR' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/coupons/channel-shift-qr', expect.objectContaining({ benefitType: 'DELIVERY_FREE', claimValidityDays: 20, storeIds: [1], expiresAt: '' })));
+});
+
+test('direct shipping tokens hide the product amount, submit zero and show their actual benefit', async () => {
+  api.get.mockImplementation(async path => ({ data: path.includes('/stores?') ? [{ id: 1, storeName: 'Centro' }] : { items: [
+    { id: 490, code: 'DELIVERY_FREE', benefitType: 'DELIVERY_FREE_DIRECT', amount: 0 },
+  ] } }));
+  api.post.mockResolvedValue({ data: { coupon: { code: 'DIRECT', benefitType: 'DELIVERY_FREE_DIRECT', redeemUrl: 'https://voltapizza.com/c/DIRECT' } } });
+  render(<ChannelShiftQrPanel partnerId={1} />);
+  await screen.findByLabelText('Tipo de token');
+  expect(screen.getByText('Envío gratis · token directo')).toBeVisible();
+  expect(screen.queryByText('EUR 0.00')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tipo de token'), { target: { value: 'FIXED_AMOUNT' } });
+  fireEvent.change(screen.getByLabelText('Descuento EUR'), { target: { value: '2.5' } });
+  fireEvent.change(screen.getByLabelText('Tipo de token'), { target: { value: 'DELIVERY_FREE_DIRECT' } });
+  expect(screen.queryByLabelText('Descuento EUR')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Validez de cada cupón')).not.toBeInTheDocument();
+  expect(screen.getByText(/No reduce los productos/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Campana'), { target: { value: 'Delivery Free' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear token QR' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/coupons/channel-shift-qr', expect.objectContaining({ benefitType: 'DELIVERY_FREE_DIRECT', amount: 0 })));
+  await waitFor(() => expect(screen.getByLabelText('Tipo de token')).toHaveValue(''));
+});
+
+test('a mismatched delivery name explains which shipping benefit to select', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  api.get.mockImplementation(async path => ({ data: path.includes('/stores?') ? [{ id: 1, storeName: 'Centro' }] : { items: [] } }));
+  api.post.mockRejectedValue({ response: { data: { error: 'shipping_benefit_type_required' } } });
+  render(<ChannelShiftQrPanel partnerId={1} />);
+  await screen.findByLabelText('Tipo de token');
+  fireEvent.change(screen.getByLabelText('Tipo de token'), { target: { value: 'FIXED_AMOUNT' } });
+  fireEvent.change(screen.getByLabelText('Campana'), { target: { value: 'Delivery Free' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear token QR' }));
+  expect(await screen.findByText(/El nombre o código indica envío gratis/)).toBeVisible();
 });
 
 test('QR results distinguish visits, new customer records, existing customers and SMS', async () => {

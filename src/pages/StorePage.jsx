@@ -7403,9 +7403,9 @@ export default function StorePage() {
                       type="button"
                       className="sf-primaryBtn sf-cartCheckoutBtn"
                       onClick={() => startCheckout(selectedCheckoutPaymentMode)}
-                      disabled={checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
+                      disabled={availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
-                      {couponNeedsValidation ? "Comprobando descuento..." : checkoutLoading ? "Preparando tu pago..." : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? "Programar y continuar" : cartCheckoutLabel}
+                      {availability?.acceptingOrders === false ? "Pedidos online cerrados" : couponNeedsValidation ? "Comprobando descuento..." : checkoutLoading ? "Preparando tu pago..." : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? "Programar y continuar" : cartCheckoutLabel}
                     </button>
                     <button
                       type="button"

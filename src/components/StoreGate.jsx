@@ -28,7 +28,7 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
           storeName: targetStore.storeName, serviceMode: "pickup",
           deliveryAddress: "", deliveryAddressLine2: "", deliveryResolution: null,
         } : {}),
-        ...(deliveryOnly ? { startServiceMode: "delivery" } : {}),
+        ...(deliveryOnly ? { startServiceMode: "delivery", currentStoreSlug: targetStore.slug } : {}),
       },
     });
   };

@@ -222,9 +222,15 @@ test('cancel returns to the original checkout with the cart intact', async () =>
 
 test('changing stores preserves the source cart and checks the new store minimum', async () => {
   await openCart();
+  const originalStore = { ...store };
   store = { ...store, id: 2, slug: 'norte', storeName: 'Norte', address: 'Calle Norte 9' };
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(path => path === '/partners/test' ? Promise.resolve({ ...partner, stores: [originalStore, store] }) : get(path));
   partner.minimumPaymentAmount = 25;
-  const block = await changeTo('pickup');
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar modalidad' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Recoger En tienda/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Disponible Norte/ }));
+  const block = await screen.findByRole('region', { name: 'Modalidad del pedido' });
   expect(block).toHaveTextContent('NorteCalle Norte 9');
   expect(screen.getByText(/Has cambiado de tienda/)).toBeInTheDocument();
   expect(screen.getByText(/Faltan 5,00/)).toBeInTheDocument();

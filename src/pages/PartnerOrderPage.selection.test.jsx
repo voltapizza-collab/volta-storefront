@@ -108,3 +108,35 @@ test('delivery still requires an address and successful coverage before navigati
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })); });
   expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'delivery', deliveryAddress: 'Calle 1', deliveryAddressLine2: '2A' }) }));
 });
+
+test('changing mode in a closed store never redirects to another open store and preserves the cart on return', async () => {
+  const checkoutResume = { items: [{ pizzaId: 41, subtotal: 10.99 }], couponCode: 'DELIVERY_FREE' };
+  await show([ourense, { ...vigo, acceptingOrders: false }], {
+    orderTrail: 'change-service', currentStoreSlug: 'vigo', startServiceMode: 'delivery',
+    returnToStorePath: '/test/vigo', checkoutResume,
+  });
+  expect(screen.getByText('Tienda cerrada')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Enviar a casa/ })).not.toBeInTheDocument();
+  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Volver al carrito' }));
+  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ checkoutResume }) }));
+});
+
+test('delivery from an existing cart is scoped to its store and rejects a different branch response', async () => {
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await show([ourense, { ...vigo, orderStatus: 'paused', operationsPaused: true }], {
+    orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
+  fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle Vigo 2' } });
+  fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: 'Local' } });
+  api.post.mockResolvedValue({ withinRange: true, nearestStore: ourense });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })));
+  expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', expect.objectContaining({ storeSlug: 'vigo' }));
+  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(screen.getAllByText(/Tu pedido no se cambiará a otra tienda/).length).toBeGreaterThan(0);
+  api.post.mockResolvedValue({ withinRange: true, nearestStore: vigo, deliveryFee: 2.5 });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })));
+  expect(mockNavigate.mock.calls[0][0]).toBe('/test/vigo');
+});

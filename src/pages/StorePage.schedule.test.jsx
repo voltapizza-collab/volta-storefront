@@ -108,3 +108,11 @@ test("manual closure blocks checkout even with a previously selected schedule", 
   await screen.findAllByText("La tienda ha cerrado los pedidos online temporalmente.");
   expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
 });
+
+test('a known reception closure disables checkout instead of offering scheduling', async () => {
+  availability = { ...availability, acceptingOrders: false, days: [] };
+  await openCart();
+  expect(await screen.findByRole('button', { name: 'Pedidos online cerrados' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Programar y continuar' })).not.toBeInTheDocument();
+  expect(api.post.mock.calls.filter(([path]) => path === '/api/checkout/session')).toHaveLength(0);
+});

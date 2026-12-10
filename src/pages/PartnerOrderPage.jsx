@@ -70,6 +70,7 @@ export default function PartnerOrderPage() {
   const location = useLocation();
   const { partnerSlug } = useParams();
   const checkoutResume = location.state?.orderTrail === "change-service" ? location.state?.checkoutResume : null;
+  const currentStoreSlug = location.state?.currentStoreSlug || "";
   const returnToOrder = () => {
     if (checkoutResume && location.state?.returnToStorePath) {
       navigate(location.state.returnToStorePath, {
@@ -134,11 +135,14 @@ export default function PartnerOrderPage() {
     return () => { cancelled = true; };
   }, [partnerSlug]);
 
+  const currentStoreUnavailable = Boolean(partner && currentStoreSlug &&
+    !partner.stores?.some(store => store.slug === currentStoreSlug && store.active !== false && store.acceptingOrders !== false));
   const activeStores = useMemo(() => {
+    if (currentStoreUnavailable) return [];
     return Array.isArray(partner?.stores)
       ? partner.stores.filter((store) => store?.active !== false && store?.acceptingOrders !== false)
       : [];
-  }, [partner]);
+  }, [partner, currentStoreUnavailable]);
 
   const stores = useMemo(() => {
     return activeStores;
@@ -149,8 +153,8 @@ export default function PartnerOrderPage() {
     [stores]
   );
   const deliveryStores = useMemo(
-    () => stores.filter(storeAllowsDelivery),
-    [stores]
+    () => stores.filter(store => storeAllowsDelivery(store) && (!currentStoreSlug || store.slug === currentStoreSlug)),
+    [stores, currentStoreSlug]
   );
   const pickupAvailable = pickupStores.length > 0;
   const deliveryAvailable = deliveryStores.length > 0;
@@ -223,6 +227,10 @@ export default function PartnerOrderPage() {
   }, [pickupCities, pickupCityFilter, pickupStores]);
 
   const closedCopy = useMemo(() => {
+    if (currentStoreUnavailable) return {
+      title: "Tienda cerrada",
+      body: "Esta tienda no admite pedidos online en este momento. Tu carrito se conserva y no se cambiará a otra tienda.",
+    };
     if (!partner?.stores?.some(store => store.active !== false)) {
       return {
         title: "En preparación",
@@ -234,7 +242,7 @@ export default function PartnerOrderPage() {
       title: "Cerrado",
       body: "La recepción de pedidos online está cerrada temporalmente. Vuelve más tarde.",
     };
-  }, [partner]);
+  }, [partner, currentStoreUnavailable]);
 
   const singleServiceCopy = useMemo(() => {
     if (singleServiceMode === "delivery") {
@@ -460,12 +468,16 @@ export default function PartnerOrderPage() {
           address: trimmedAddress,
           coords: deliveryCoords,
           formattedAddress: deliveryFormattedAddress || trimmedAddress,
+          ...(currentStoreSlug ? { storeSlug: currentStoreSlug } : {}),
         }
       );
 
       setDeliveryResolution(resolution);
 
-      if (resolution?.withinRange && resolution?.nearestStore?.slug) {
+      if (currentStoreSlug && resolution?.nearestStore?.slug && resolution.nearestStore.slug !== currentStoreSlug) {
+        setSelectedStoreSlug("");
+        setDeliveryError("No se ha podido confirmar delivery para esta tienda. Tu pedido no se cambiará a otra tienda.");
+      } else if (resolution?.withinRange && resolution?.nearestStore?.slug) {
         const selection = {
           partnerSlug,
           storeSlug: resolution.nearestStore.slug,
@@ -491,9 +503,10 @@ export default function PartnerOrderPage() {
       } else {
         setSelectedStoreSlug("");
         setDeliveryError(
-          resolution?.coverageDistanceAvailable === false
-            ? "No pudimos confirmar la ruta de reparto para esta direccion."
+          resolution?.message || (resolution?.coverageDistanceAvailable === false
+            ? "No pudimos confirmar la cobertura. Selecciona una dirección sugerida con calle y número y vuelve a intentarlo."
             : "Esta direccion esta fuera del area de cobertura."
+          )
         );
       }
     } catch (err) {
@@ -601,7 +614,7 @@ export default function PartnerOrderPage() {
                 className="sf-closedNotice__action"
                 onClick={returnToOrder}
               >
-                Volver al inicio
+                {checkoutResume ? "Volver al carrito" : "Volver al inicio"}
               </button>
             </div>
           ) : (

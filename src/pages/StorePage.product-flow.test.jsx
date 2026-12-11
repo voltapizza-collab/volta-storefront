@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import StorePage from './StorePage';
+import api from '../services/api';
+
+let mockSlug = 'a';
+let mockLocation;
+jest.mock('react-router-dom', () => ({
+  useParams: () => ({ partnerSlug: mockSlug, storeSlug: 'centro' }),
+  useLocation: () => mockLocation, useNavigate: () => jest.fn(),
+  Link: ({children}) => children,
+}), {virtual:true});
+jest.mock('../services/api', () => ({__esModule:true,default:{get:jest.fn(),post:jest.fn()}}));
+jest.mock('../utils/seo', () => ({buildStorefrontSeo:()=>({}),usePublicSeo:()=>{}}));
+const product = (slug, id=1) => ({pizzaId:id,name:`Pizza ${slug} ${id}`,categoryId:1,category:'Pizzas',categoryHalfAndHalf:true,
+  selectSize:['S','M'],priceBySize:{S:8,M:10},available:true,ingredients:[]});
+const draft = () => JSON.parse(localStorage.getItem(`volta-repeat-cart-draft:${mockSlug}:centro`))?.items || [];
+const status = () => document.querySelector('.sf-cartAdditionNotice');
+beforeEach(()=>{
+  jest.clearAllMocks();localStorage.clear();sessionStorage.clear();
+  mockSlug='a';mockLocation={pathname:'/a/centro',search:'',state:null};
+  window.scrollTo=jest.fn();Element.prototype.scrollTo=jest.fn();
+  api.post.mockResolvedValue({});
+  api.get.mockImplementation(async path=>{
+    if(path.startsWith('/partners/')) return {id:mockSlug==='a'?1:2,slug:mockSlug,name:`Negocio ${mockSlug}`,currency:mockSlug==='a'?'EUR':'USD'};
+    if(path.endsWith('/menu')) return {store:{id:mockSlug==='a'?1:2,partnerId:mockSlug==='a'?1:2,slug:'centro',storeName:'Centro',pickupEnabled:true},menu:[product(mockSlug),product(mockSlug,2)]};
+    if(path.includes('/availability/'))return {acceptingOrders:true,serviceOpen:true,days:[],paymentMethods:['card']};
+    return [];
+  });
+});
+
+test.each([['a','€'],['b','US$']])('return does not add; a completed product adds the selected quantity and currency for %s',async(slug,symbol)=>{
+  mockSlug=slug;mockLocation={pathname:`/${slug}/centro`,search:'',state:null};
+  render(<StorePage/>);
+  fireEvent.click(await screen.findByRole('button',{name:`Comprar Pizza ${slug} 1`}));
+  let modal=within(document.querySelector('.sf-standardProductModal'));
+  expect(modal.getByRole('button',{name:'Elige un tamaño'})).toBeDisabled();
+  fireEvent.click(modal.getByRole('button',{name:'Volver al menú'}));
+  expect(draft()).toHaveLength(0);
+  expect(status()).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:`Comprar Pizza ${slug} 1`}));
+  modal=within(document.querySelector('.sf-standardProductModal'));
+  fireEvent.click(modal.getByRole('button',{name:new RegExp(`^M 10,00`)}));
+  fireEvent.click(modal.getByRole('button',{name:'+',exact:true}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 20,00/}));
+  await waitFor(()=>expect(draft()).toHaveLength(1));
+  expect(draft()[0]).toMatchObject({name:`Pizza ${slug} 1`,size:'M',qty:2,subtotal:20});
+  expect(status()).toHaveTextContent(`2 × Pizza ${slug} 1 · 20,00 ${symbol}`);
+  expect(status()).toHaveAttribute('role','status');
+  expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session', expect.anything());
+  fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent(`20,00 ${symbol}`);
+  expect(status()).not.toBeInTheDocument();
+});
+
+test('half-and-half returns without adding and keeps its existing price rule when added',async()=>{
+  render(<StorePage/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Mitad / Mitad'}));
+  let modal=within(document.querySelector('.sf-halfModal'));
+  expect(modal.getByRole('button',{name:'Elige un tamaño'})).toBeDisabled();
+  fireEvent.click(modal.getAllByRole('button',{name:'Volver al menú'}).find(button=>button.textContent.includes('Volver')));
+  expect(draft()).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:'Mitad / Mitad'}));
+  modal=within(document.querySelector('.sf-halfModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^M 10,00/}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 10,00/}));
+  await waitFor(()=>expect(draft()).toHaveLength(1));
+  expect(draft()[0]).toMatchObject({type:'HALF_HALF',leftPizzaId:1,rightPizzaId:2,subtotal:10});
+  expect(status()).toHaveTextContent('Añadido al pedido');
+  expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session', expect.anything());
+});
+
+test('promotion identifies the missing category, preserves an empty cart on return, and adds only complete choices',async()=>{
+  const previous=api.get.getMockImplementation();
+  api.get.mockImplementation(async path=>{
+    const data=await previous(path);
+    return path.endsWith('/menu')?{...data,promos:[{id:7,title:'Combo',totalPrice:15,items:[{type:'CATEGORY',categoryId:1,categoryName:'Pizzas',quantity:2,size:'M'}]}]}:data;
+  });
+  render(<StorePage/>);
+  fireEvent.change(await screen.findByRole('combobox',{name:'Ofertas'}), {target:{value:'__PROMOS__'}});
+  fireEvent.click(await screen.findByRole('button',{name:'Elegir promo Combo'}));
+  let modal=within(document.querySelector('.sf-promoPickerModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir/}));
+  expect(modal.getByRole('alert')).toHaveTextContent('Elige 2 de Pizzas');
+  expect(draft()).toHaveLength(0);
+  fireEvent.click(modal.getByRole('button',{name:'Volver al menú'}));
+  expect(draft()).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:'Elegir promo Combo'}));
+  modal=within(document.querySelector('.sf-promoPickerModal'));
+  fireEvent.click(modal.getByRole('button',{name:/Pizza a 1/}));
+  fireEvent.click(modal.getByRole('button',{name:/Pizza a 2/}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir/}));
+  await waitFor(()=>expect(draft()).toHaveLength(1));
+  expect(draft()[0]).toMatchObject({type:'PROMO',promoId:7,subtotal:15});
+  expect(draft()[0].promoItems).toHaveLength(2);
+  expect(status()).toHaveTextContent('1 × Combo · 15,00 €');
+});
+
+test('a confirmation and cart do not leak when navigating to another business',async()=>{
+  const view=render(<StorePage/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Comprar Pizza a 1'}));
+  const modal=within(document.querySelector('.sf-standardProductModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^M 10,00/}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir/}));
+  expect(status()).toHaveTextContent('Pizza a 1');
+  mockSlug='b';mockLocation={pathname:'/b/centro',search:'',state:null};
+  view.rerender(<StorePage/>);
+  await screen.findByRole('button',{name:'Comprar Pizza b 1'});
+  expect(status()).not.toBeInTheDocument();
+  expect(draft()).toHaveLength(0);
+  expect(screen.queryByRole('button',{name:/^Ver pedido,/})).not.toBeInTheDocument();
+});

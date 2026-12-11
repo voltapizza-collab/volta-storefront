@@ -2463,6 +2463,8 @@ function StorefrontSession() {
   const [repeatLoading, setRepeatLoading] = useState(false);
   const [repeatSearched, setRepeatSearched] = useState(false);
   const [cart, setCart] = useState(() => initialCartDraft?.items?.map(normalizeCartLine) || []);
+  const [lastAddedLineId, setLastAddedLineId] = useState(null);
+  const lastAddedLine = cart.find((line) => line.cartLineId === lastAddedLineId);
   const [cartOpen, setCartOpen] = useState(Boolean(checkoutResume?.open));
   const [checkoutMessage, setCheckoutMessage] = useState(checkoutResume?.sourceStoreSlug && checkoutResume.sourceStoreSlug !== storeSlug
     ? "Has cambiado de tienda. Conservamos tu carrito; se comprobarán los productos y las ofertas disponibles antes de confirmar el pedido."
@@ -4170,6 +4172,12 @@ function StorefrontSession() {
     });
   }, [selectedProduct, selectedProductMaxQty]);
 
+  useEffect(() => {
+    if (cartOpen || productModalOpen || halfModalOpen || customModalOpen || promoPickerOpen) {
+      setLastAddedLineId(null);
+    }
+  }, [cartOpen, productModalOpen, halfModalOpen, customModalOpen, promoPickerOpen]);
+
   const openProductModal = (item) => {
     const snapshot = freezeProductSelectionPrice(item);
     const sizes = getAvailableSizes(snapshot);
@@ -4228,6 +4236,7 @@ function StorefrontSession() {
     };
 
     setCart((current) => [...current, line]);
+    setLastAddedLineId(line.cartLineId);
     closeProductModal();
   };
 
@@ -4393,6 +4402,7 @@ function StorefrontSession() {
     };
 
     setCart((current) => [...current, line]);
+    setLastAddedLineId(line.cartLineId);
     setHalfModalOpen(false);
   };
 
@@ -4480,6 +4490,7 @@ function StorefrontSession() {
     });
 
     setCart((current) => [...current, line]);
+    setLastAddedLineId(line.cartLineId);
     setCustomModalOpen(false);
   };
 
@@ -5614,6 +5625,7 @@ function StorefrontSession() {
     };
 
     setCart((current) => [...current, line]);
+    setLastAddedLineId(line.cartLineId);
   };
 
   const handlePromoAdd = (promo) => {
@@ -5628,7 +5640,7 @@ function StorefrontSession() {
 
   const confirmPromoPicker = () => {
     if (!pendingPromo) return;
-    const missingChoice = (pendingPromo.items || []).some(
+    const missingChoice = (pendingPromo.items || []).find(
       (item, index) =>
         isPromoCategoryItem(item) &&
         (Array.isArray(promoPickerSelections[getPromoChoiceKey(item, index)])
@@ -5637,7 +5649,7 @@ function StorefrontSession() {
     );
 
     if (missingChoice) {
-      setPromoPickerMessage("Completa la cantidad exacta de cada eleccion de la promo.");
+      setPromoPickerMessage(`Elige ${getPromoRequiredChoiceCount(missingChoice)} de ${getPromoCategoryName(missingChoice)} para completar la promoción.`);
       return;
     }
 
@@ -6114,6 +6126,12 @@ function StorefrontSession() {
       <div className="sf-wrap sf-menu">
         <StoreAvailabilityNotice availability={availability} error={availabilityError}
           onRetry={() => refreshAvailability().catch(() => {})} />
+        <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine ? "sf-cartAdditionNotice" : undefined}>
+          {lastAddedLine && <>
+            <span><strong>Añadido al pedido</strong><span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span></span>
+            <button type="button" onClick={() => setLastAddedLineId(null)} aria-label="Cerrar confirmación de producto añadido">×</button>
+          </>}
+        </div>
         <section className="sf-storeHeader sf-storeHeader--desktop">
 
           <div className="lsf-top__actions">
@@ -6884,7 +6902,7 @@ function StorefrontSession() {
                 {renderProductTagNotice(selectedProduct.productTags)}
 
                 <div className="sf-productPickerRow">
-                  <span>Qty</span>
+                  <span>Cantidad</span>
                   <div className="sf-qtyControl">
                     <button
                       type="button"
@@ -6905,7 +6923,7 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow sf-productPickerRow--stack">
-                  <span>Size</span>
+                  <span>Tamaño</span>
                   <div className="sf-sizeOptions">
                     {selectedProductSizes.map((size) => {
                       const active = productSelection.size === size;
@@ -7006,7 +7024,7 @@ function StorefrontSession() {
                   className="sf-secondaryBtn"
                   onClick={closeProductModal}
                 >
-                  Continue
+                  Volver al menú
                 </button>
                 <button
                   type="button"
@@ -7014,11 +7032,11 @@ function StorefrontSession() {
                   disabled={!productModalReady}
                   onClick={addProductLine}
                 >
-                  {selectedProduct && productSelection.size && selectedProductMaxQty <= 0
+                  {selectedProductMaxQty <= 0
                     ? "Sin unidades disponibles"
                     : productModalReady
-                    ? `Add to cart - ${formatMoney(selectedLineTotal, currency)}`
-                    : "Selecciona size"}
+                    ? `Añadir · ${formatMoney(selectedLineTotal, currency)}`
+                    : selectedProductSizes.length ? "Elige un tamaño" : "Sin tamaños disponibles"}
                 </button>
               </div>
             )}
@@ -7111,16 +7129,16 @@ function StorefrontSession() {
               })}
 
               {promoPickerMessage && (
-                <div className="sf-reservationMessage is-error">{promoPickerMessage}</div>
+                <div className="sf-reservationMessage is-error" role="alert">{promoPickerMessage}</div>
               )}
             </div>
 
             <div className="sf-productPickerActions">
               <button type="button" className="sf-secondaryBtn" onClick={closePromoPicker}>
-                Cancelar
+                Volver al menú
               </button>
               <button type="button" className="sf-primaryBtn" onClick={confirmPromoPicker}>
-                Add to cart - {formatMoney(num(pendingPromo.totalPrice), currency)}
+                Añadir · {formatMoney(num(pendingPromo.totalPrice), currency)}
               </button>
             </div>
           </div>
@@ -7612,7 +7630,7 @@ function StorefrontSession() {
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setHalfModalOpen(false)}
-                aria-label="Cerrar"
+                aria-label="Volver al menú"
               >
                 x
               </button>
@@ -7673,7 +7691,7 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow">
-                  <span>Qty</span>
+                  <span>Cantidad</span>
                   <div className="sf-qtyControl">
                     <button
                       type="button"
@@ -7693,7 +7711,7 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow sf-productPickerRow--stack">
-                  <span>Size</span>
+                  <span>Tamaño</span>
                   {halfSizeOptions.length === 0 ? (
                     <div className="sf-mutedLine">No hay tamanos compatibles.</div>
                   ) : (
@@ -7775,11 +7793,14 @@ function StorefrontSession() {
             )}
 
             {halfItems.length >= 2 && (
-              <div className="sf-productPickerActions sf-builderStickyActions">
+              <div className="sf-productPickerActions sf-builderStickyActions sf-productFlowActions">
                 <div className="sf-builderTotal">
                   <span>Total</span>
                   <strong>{formatMoney(halfGrandTotal, currency)}</strong>
                 </div>
+                <button type="button" className="sf-secondaryBtn" onClick={() => setHalfModalOpen(false)}>
+                  Volver al menú
+                </button>
                 <button
                   type="button"
                   className="sf-primaryBtn"
@@ -7787,8 +7808,8 @@ function StorefrontSession() {
                   onClick={addHalfLine}
                 >
                   {halfModalReady
-                    ? `Add to cart - ${formatMoney(halfGrandTotal, currency)}`
-                    : "Selecciona size"}
+                    ? `Añadir · ${formatMoney(halfGrandTotal, currency)}`
+                    : halfSizeOptions.length ? "Elige un tamaño" : "Elige mitades compatibles"}
                 </button>
               </div>
             )}
@@ -7811,7 +7832,7 @@ function StorefrontSession() {
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setCustomModalOpen(false)}
-                aria-label="Cerrar"
+                aria-label="Volver al menú"
               >
                 x
               </button>
@@ -7940,7 +7961,7 @@ function StorefrontSession() {
                         </div>
 
                         <div className="sf-productPickerRow sf-productPickerRow--stack">
-                          <span>Tamano</span>
+                          <span>Tamaño</span>
                           <div className="sf-sizeOptions">
                             {getAvailableSizes(selectedCustomBase).map((size) => {
                               const active = customSize === size;
@@ -7969,7 +7990,7 @@ function StorefrontSession() {
                         </div>
 
                         <div className="sf-productPickerRow">
-                          <span>Qty</span>
+                          <span>Cantidad</span>
                           <div className="sf-qtyControl">
                             <button
                               type="button"
@@ -8191,11 +8212,14 @@ function StorefrontSession() {
                 </div>
 
                 )}
-                <div className="sf-productPickerActions sf-builderStickyActions">
+                <div className="sf-productPickerActions sf-builderStickyActions sf-productFlowActions">
                   <div className="sf-builderTotal">
                     <span>Total armado</span>
                     <strong>{formatMoney(customGrandTotal, currency)}</strong>
                   </div>
+                  <button type="button" className="sf-secondaryBtn" onClick={() => setCustomModalOpen(false)}>
+                    Volver al menú
+                  </button>
                   <button
                     type="button"
                     className="sf-primaryBtn"
@@ -8203,8 +8227,8 @@ function StorefrontSession() {
                     onClick={addCustomLine}
                   >
                     {customReady
-                      ? `Add to cart - ${formatMoney(customGrandTotal, currency)}`
-                      : "Completa la personalizacion"}
+                      ? `Añadir · ${formatMoney(customGrandTotal, currency)}`
+                      : !customHasBase ? "Elige una base" : !customHasSize ? "Elige un tamaño" : "Añade al menos un ingrediente"}
                   </button>
                 </div>
                 </>

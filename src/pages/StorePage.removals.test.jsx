@@ -42,7 +42,7 @@ async function openProduct() {
   fireEvent.click(within(modal).getByText("Quitar ingredientes"));
   return within(modal);
 }
-const cartDraft = () => JSON.parse(localStorage.getItem(draftKey)).items;
+const cartDraft = () => JSON.parse(localStorage.getItem(draftKey))?.items || [];
 
 test('choosing a base opens the local visual builder; quick mode preserves the recipe and adds the same cart line', async () => {
   const previousGet = api.get.getMockImplementation();
@@ -54,7 +54,11 @@ test('choosing a base opens the local visual builder; quick mode preserves the r
   render(<StorePage />);
   const openBuilder = (await screen.findAllByRole('button', { name: 'Arma tu pizza' }))[0];
   await act(async () => fireEvent.click(openBuilder));
+  fireEvent.click(screen.getByRole('button', { name: 'Volver al menú' }));
+  expect(cartDraft()).toHaveLength(0);
+  await act(async () => fireEvent.click(openBuilder));
   fireEvent.click(await screen.findByRole('button', { name: /Pizzas M.*base desde/ }));
+  expect(screen.getByRole('button', { name: 'Añade al menos un ingrediente' })).toBeDisabled();
   const visual = await screen.findByRole('region', { name: 'Armado visual de pizza' });
   fireEvent.click(await within(visual).findByRole('button', { name: 'Abrir Vegetales' }));
   fireEvent.click(await within(visual).findByRole('button', { name: 'Elegir Cebolla' }));
@@ -69,10 +73,11 @@ test('choosing a base opens the local visual builder; quick mode preserves the r
   fireEvent.click(screen.getByRole('button', { name: 'Volver al armado visual' }));
   fireEvent.click(await screen.findByRole('button', { name: /Tu receta/ }));
   expect(await screen.findByText('Derecha · Doble')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Add to cart - 10,00\s€/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Añadir · 10,00\s€/ }));
   await waitFor(() => expect(cartDraft()).toHaveLength(1));
   expect(cartDraft()[0]).toMatchObject({ type: 'CUSTOM_BUILD', size: 'M', qty: 1, price: 8, subtotal: 10,
     ingredients: [{ ingredientId: 10, placement: 'RIGHT', quantity: 'DOUBLE' }] });
+  expect(document.querySelector('.sf-cartAdditionNotice')).toHaveTextContent('Añadido al pedido');
 });
 
 test('all six special notices reach the card and the product detail without truncation', async () => {

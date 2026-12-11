@@ -1,0 +1,37 @@
+# PRO-01 — acciones de producto y revisión del plan
+
+11 de diciembre de 2026. Implementada y verificada localmente; pendiente de publicación.
+
+## Cambio
+
+«Volver al menú» cierra la selección sin añadir al carrito. «Añadir · importe» conserva el alta existente y el formato de `Partner.currency`. Se aplica a producto, promoción, mitad y mitad y armado personalizado; «Cantidad» y «Tamaño» sustituyen las etiquetas inglesas.
+
+Tras añadir aparece una confirmación con cantidad, nombre e importe de esa línea del carrito. No es el total final con descuentos o envío: «Ver pedido» conserva ese cálculo. El aviso es una región accesible, se puede cerrar y desaparece al abrir otra selección o el carrito. Solo se conserva en memoria dentro del contexto existente de partner/sucursal; no crea almacenamiento ni configuración.
+
+Las selecciones incompletas indican tamaño, base o ingrediente pendiente. Las promociones señalan la categoría y cantidad que falta usando sus reglas actuales. Los constructores conservan la selección de bases, sus permisos, el catálogo, extras, ingredientes, precios y validaciones del servidor. Volver no confirma una receta; el constructor sigue reiniciando la selección al abrirse, como antes.
+
+## Comprobación
+
+- 25 pruebas frontend de cuatro suites: producto/retorno/añadido y aislamiento entre negocios; ingredientes y armado; moneda; liquidación/disponibilidad. Incluye la repetición final de la suite de ingredientes.
+- 12 pruebas del catálogo de avisos del backend.
+- Compilación de producción con `CI=true` correcta; `git diff --check` sin errores.
+- Navegador local con componentes reales, dos negocios EUR/USD y modos comercial/Volta. Volver conserva el pedido; añadir incrementa y muestra confirmación; otra pizzería no hereda ese aviso. Botones, total y mensajes de mitad y mitad y armado revisados a 320 px.
+- Sin llamadas de pago ni pedidos reales. La entrada y API de prueba se excluyen de la compilación.
+
+La nota `storefrontProductNavigationAnnouncementDraft` está traducida a ES/EN/IT/FR/PT y fuera del feed. Publicarla solo cuando el storefront esté desplegado y verificado. No requiere migraciones ni cambios funcionales de backend.
+
+## Pendientes ajustados al código actual
+
+| Prioridad | Tarea | Estado y siguiente paso |
+| --- | --- | --- |
+| P1 | PRO-01: acciones de producto | Implementada localmente; publicar y comprobar producción. La moneda ya quedó publicada en SAS-04. |
+| P1 | PAG-02: identidad en pago | `CHECKOUT_DISPLAY_NAME` sigue global en el resumen Stripe. Reutilizar `Partner.name` para el pedido y acordar cómo presentar al cobrador. Revisar también el titular fijo de los términos; no inventar una razón social a partir de un nombre comercial. |
+| P1 | ENT-03: tiendas sin horarios | El servidor permite compra inmediata y genera franjas de respaldo 14:00–23:30. Decidir la política y tratar los datos existentes antes de cambiarla. Reutilizar `StoreHours`. |
+| P1 | QA-01: aceptación | P0, disponibilidad, destino, botón y moneda ya tienen evidencia; PRO-01 añade las comprobaciones anteriores. Sigue abierta para PAG-02 y ENT-03, sin reconstruir suites. |
+| P2 | CFG-01: marca de entrada | `StoreGate` usa nombre/logo; faltan los colores/tipografía del tema existente. |
+| P2 | ENT-04: dirección | `PartnerOrderPage` aún exige piso/puerta/casa antes de consultar cobertura. Reutilizar el complemento actual como dato opcional o no aplicable. |
+| P2 | CON-02: lenguaje y mercados | Textos de producto resueltos en PRO-01. Pendiente resto del recorrido, pago pendiente frente a rechazado y alcance internacional de teléfono/idioma. |
+| P2 | SAS-02: reglas operativas | Extender zonas/excepciones solo cuando el mercado lo requiera, sobre `Store`/`StoreHours`. |
+| P2 | MET-01: abandono | Revisar medición externa antes de crear embudo. La búsqueda de código sigue mostrando analítica de reseñas, no un embudo completo. |
+
+SAS-03, PAG-03, INI-01, MEN-01, MEN-02 y SAS-04 están publicados. Los JSON del workspace contienen las evidencias de cada entrega; el PDF inicial conserva el estado de la auditoría original.

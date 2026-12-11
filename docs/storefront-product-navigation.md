@@ -35,8 +35,8 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | --- | --- | --- |
 | P1 | PRO-01: acciones de producto | Publicada y comprobada en producción. La moneda ya quedó publicada en SAS-04. |
 | P1 | PAG-02: identidad en pago | Publicada: `Partner.name` identifica el pedido y Volta figura como gestor del cobro. Verificado en Stripe con dos sesiones live sin pagar y caducadas; configuración de 11 negocios sin cambios. Términos reutilizan identidad de Volta del contrato. Véase [PAG-02](storefront-payment-identity.md). |
-| P1 | ENT-03: tiendas sin horarios | Implementada localmente: carta visible, pedidos bloqueados hasta guardar franjas válidas en `StoreHours`. 66 pruebas backend y 29 frontend, compilación y navegador correctos. Pendiente publicación; Demo Central está habilitada sin horarios y quedará bloqueada. Véase [ENT-03](storefront-missing-hours.md). |
-| P1 | QA-01: aceptación | P0, disponibilidad, destino, botón, moneda, PRO-01 y PAG-02 tienen evidencia publicada. ENT-03 verificada localmente; pendiente comprobación en producción. Los pagos exitosos reales no forman parte de estas comprobaciones. |
+| P1 | ENT-03: tiendas sin horarios | Publicada y verificada: carta visible, pedidos bloqueados sin franjas válidas en `StoreHours`. Caso sin horarios comprobado con Demo Central; MyCrushPizza conserva horarios y carrito. Configuración de 11 negocios y horarios/estados de 12 sucursales sin cambios. Véase [ENT-03](storefront-missing-hours.md). |
+| P1 | QA-01: aceptación | P0 y P1 publicados y verificados con los límites de cada entrega, incluida ENT-03. No se realizaron pagos exitosos reales. |
 | P2 | CFG-01: marca de entrada | `StoreGate` usa nombre/logo; faltan los colores/tipografía del tema existente. |
 | P2 | ENT-04: dirección | `PartnerOrderPage` aún exige piso/puerta/casa antes de consultar cobertura. Reutilizar el complemento actual como dato opcional o no aplicable. |
 | P2 | CON-02: lenguaje y mercados | Textos de producto resueltos en PRO-01. Pendiente resto del recorrido, pago pendiente frente a rechazado y alcance internacional de teléfono/idioma. |

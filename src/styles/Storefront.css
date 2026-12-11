@@ -21092,11 +21092,18 @@
   }
 }
 .sf-cartAdditionNotice {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 24px));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 8px 0;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--sf-theme-primary, #3b008b);
   border-radius: 12px;

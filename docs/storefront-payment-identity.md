@@ -1,6 +1,6 @@
 # PAG-02 — identidad del restaurante y cobro de Volta
 
-11 de diciembre de 2026. Implementada y verificada localmente; pendiente de publicación y comprobación de la pantalla alojada por Stripe.
+11 de diciembre de 2026. Publicada y verificada en producción y en la pantalla alojada por Stripe, sin completar pagos.
 
 ## Modelo confirmado
 
@@ -24,6 +24,16 @@ Luigi confirmó que Volta centraliza los cobros y posteriormente liquida a las p
 
 Se utiliza la personalización por sesión de la [API de Checkout de Stripe](https://docs.stripe.com/api/checkout/sessions/create). El nombre visible no cambia el titular de la cuenta ni el descriptor bancario. El logo de la pasarela continúa siendo el configurado en la cuenta común; esta entrega personaliza la identificación textual del pedido.
 
-## Publicación y pendiente de aceptación
+## Publicación y comprobación alojada
 
-Publicar backend antes que storefront para servir `paymentCollector` antes de cambiar los términos. Comprobar dos marcas, sus monedas y datos de Volta. Validar también la página alojada de Stripe en modo de prueba y su retorno: los tests locales comprueban parámetros y comportamiento, no la representación del proveedor. La nota `storefrontPaymentIdentityAnnouncementDraft` está traducida a ES/EN/IT/FR/PT y queda fuera del feed hasta desplegar y verificar.
+Publicado primero backend `1ff3935` (Railway `9db7445b-9183-4960-9984-fd6131648a08`, SUCCESS) y después storefront `58384a2` (`73d10be3-64b9-4ed2-8688-f6b6759c5db6`, SUCCESS). Producción sirve `main.a8ddeb39.js` y `main.28e5b2ef.css`. La nota ES/EN/IT/FR/PT se activa después de la verificación mediante backend `e276d07`.
+
+Solo había credencial live disponible. Se crearon dos sesiones temporales de Stripe con el mismo servicio de checkout publicado, usando los nombres, sucursales, moneda y un importe de catálogo de la API pública. Se utilizaron referencias negativas sintéticas que no corresponden a ningún pedido; no se llamó a la creación de pedidos de Volta ni se introdujeron datos personales o de pago. La comprobación no valida de nuevo el cálculo completo de descuentos del endpoint de checkout.
+
+- MyCrushPizza: cabecera y concepto con su nombre, Plaza Diario y 9,99 EUR. «Cobro gestionado por Volta Pizza» visible junto a Pagar.
+- Volta Pizza Demo: su propio nombre, Demo Central y 13,90 EUR. El mismo aviso de cobro de Volta; volver desde Stripe lleva a `/volta-demo/demo-central`.
+- Sesiones cerradas explícitamente: ambas `expired` y `unpaid`. Sin pedidos, cobros ni cambios de cuenta. No se comprobó un pago exitoso real.
+- Términos publicados leídos en ambas marcas: identifican la pizzería correspondiente y los datos comunes de Volta. No se aceptaron los términos durante esta revisión ni se completó el recorrido de carrito a pago en producción.
+- Comparación antes/después de 24 campos de configuración pública en los 11 negocios, incluidas tiendas y horarios: sin cambios. El estado operativo calculado según la hora queda excluido. Ambas marcas revisadas usan EUR; monedas distintas cubiertas por pruebas locales.
+
+Evidencia del workspace: `outputs/pag02-stripe-mycrushpizza.jpg`, `outputs/pag02-stripe-volta-demo.jpg`, `outputs/pag02-stripe-verification.json`, `outputs/pag02-production-config-check.json` y `outputs/storefront-pag02-publicacion.json`.

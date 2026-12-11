@@ -34,9 +34,9 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | Prioridad | Tarea | Estado y siguiente paso |
 | --- | --- | --- |
 | P1 | PRO-01: acciones de producto | Publicada y comprobada en producción. La moneda ya quedó publicada en SAS-04. |
-| P1 | PAG-02: identidad en pago | Implementada localmente: `Partner.name` identifica el pedido y Volta figura como gestor del cobro, según modelo confirmado. Términos reutilizan identidad de Volta del contrato. Pendientes publicación y pantalla alojada Stripe en modo de prueba. Véase [PAG-02](storefront-payment-identity.md). |
+| P1 | PAG-02: identidad en pago | Publicada: `Partner.name` identifica el pedido y Volta figura como gestor del cobro. Verificado en Stripe con dos sesiones live sin pagar y caducadas; configuración de 11 negocios sin cambios. Términos reutilizan identidad de Volta del contrato. Véase [PAG-02](storefront-payment-identity.md). |
 | P1 | ENT-03: tiendas sin horarios | El servidor permite compra inmediata y genera franjas de respaldo 14:00–23:30. Decidir la política y tratar los datos existentes antes de cambiarla. Reutilizar `StoreHours`. |
-| P1 | QA-01: aceptación | P0, disponibilidad, destino, botón y moneda ya tienen evidencia; PRO-01 añade las comprobaciones anteriores. Sigue abierta para PAG-02 y ENT-03, sin reconstruir suites. |
+| P1 | QA-01: aceptación | P0, disponibilidad, destino, botón, moneda, PRO-01 y PAG-02 tienen evidencia. Sigue abierta para ENT-03, sin reconstruir suites. Los pagos exitosos reales no forman parte de estas comprobaciones. |
 | P2 | CFG-01: marca de entrada | `StoreGate` usa nombre/logo; faltan los colores/tipografía del tema existente. |
 | P2 | ENT-04: dirección | `PartnerOrderPage` aún exige piso/puerta/casa antes de consultar cobertura. Reutilizar el complemento actual como dato opcional o no aplicable. |
 | P2 | CON-02: lenguaje y mercados | Textos de producto resueltos en PRO-01. Pendiente resto del recorrido, pago pendiente frente a rechazado y alcance internacional de teléfono/idioma. |

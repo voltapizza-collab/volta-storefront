@@ -1,6 +1,6 @@
 # CFG-01 — marca en la entrada
 
-11 de diciembre de 2026. Implementada y comprobada localmente; pendiente de publicación.
+11 de diciembre de 2026. Publicada y verificada en producción.
 
 ## Qué faltaba
 
@@ -34,4 +34,16 @@ El componente actual de Personalización del backoffice (`SettingsBrandingModule
 - Sin personalización usa los predeterminados y muestra el nombre tras fallar el logo. Error de carga muestra explicación y acción deshabilitada. Cambio A/B visible sin heredar fuente o colores.
 - Se revisaron escritorio y móvil; capturas finales móviles en `outputs/cfg01-marca-clara-movil.jpg` y `outputs/cfg01-marca-oscura-movil.jpg` del workspace.
 
-Pendiente: publicar y comprobar con la configuración real de las pizzerías. No se crearon pedidos ni pagos; no se cambiaron horarios, marca, moneda, modos o catálogo de ningún negocio.
+## Publicación y comprobación en producción
+
+Backend `1503d9f`, Railway `47b15da6-1b8e-4b31-a092-612d17f285c7`, publicado primero; storefront `49f2af6`, Railway `4cc0683e-b210-4e8b-9314-e6c0820fc944`, después. Ambos SUCCESS. Producción sirve `main.1fcf9868.js` y `main.a514e614.css`.
+
+- Comprobadas en navegador las entradas de los 11 negocios contra su configuración pública guardada antes de desplegar. Coinciden todas las variables de marca, el fondo y los colores calculados del botón y las fuentes de entrada y botón.
+- MyCrushPizza conserva logo, superficie blanca, primario `#3B008B` y fuente moderno. Se conserva disponibilidad por sucursal y «Ver carta y programar».
+- Volta Pizza Demo usa primario `#111827`, su propio nombre y los demás colores guardados; muestra el aviso de horarios pendientes y «Ver carta». Conserva el valor histórico `Inter`, que no está entre las tres fuentes admitidas: entrada y carta resuelven al mismo fallback moderno. No se ha modificado ese dato ni añadido otra fuente.
+- Los nueve negocios sin colores/fuente personalizados usan los valores predeterminados existentes. Georgia y Trebuchet siguen cubiertas con fixtures locales, sin alterar negocios reales para comprobarlas.
+- Revisión móvil a 320 px sin desbordamientos. Capturas: `outputs/cfg01-produccion-mycrushpizza.jpg` y `outputs/cfg01-produccion-segunda-marca.jpg` del workspace.
+- Comparados 24 campos de configuración pública en los 11 negocios, incluidas tiendas y horarios: cero cambios. No se crearon pedidos ni pagos, ni se cambiaron marca, moneda, modos, horarios o reglas de compra.
+- Nota de administradores activada en ES/EN/IT/FR/PT después de la verificación; 12 pruebas del catálogo aprobadas al activarla.
+
+Evidencia: `outputs/storefront-cfg01-publicacion.json`, `outputs/cfg01-production-browser-check.json` y `outputs/cfg01-production-config-check.json`. No se crearon datos ni configuraciones duplicadas.

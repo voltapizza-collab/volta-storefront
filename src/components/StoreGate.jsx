@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useCallback, useState } from "react";
 import PartnerLogo from "./PartnerLogo";
 import LiveStoreAvailability from "./Storefront/StoreAvailabilityNotice";
+import { buildBrandThemeStyle } from "../constants/branding";
 import "../styles/Storefront.css";
 
 export default function StoreGate({ partner: suppliedPartner, store, loading = false, error = "" }) {
@@ -45,9 +46,11 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
   };
 
   return (
-    <main className="mcp-landing" aria-label={name} aria-busy={loading}>
+    <main className="mcp-landing" aria-label={name} aria-busy={loading}
+      style={buildBrandThemeStyle(!loading && !error ? partner || {} : {})}>
       <section className="mcp-landing__stage">
         <div className="mcp-logoStage">
+          <span className="mcp-logoRipples" aria-hidden="true" />
           {loading ? (
             <p className="sf-storeGateStatus" role="status">Cargando pizzería…</p>
           ) : error ? (

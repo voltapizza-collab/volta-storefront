@@ -9,7 +9,8 @@ jest.mock("../services/api", () => ({ get: jest.fn() }));
 jest.mock("../utils/seo", () => ({ buildPartnerSeo: () => ({}), usePublicSeo: () => {} }));
 jest.mock("react-router-dom", () => ({ useNavigate: jest.fn(), useParams: jest.fn() }), { virtual: true });
 
-const partner = { id: 20, slug: "pizzeria-nueva", name: "Pizzería Nueva", brandLogoUrl: "https://example.com/nueva.png" };
+const partner = { id: 20, slug: "pizzeria-nueva", name: "Pizzería Nueva", brandLogoUrl: "https://example.com/nueva.png",
+  brandPrimary: '#164E63', brandSecondary: '#FBBF24', brandAccent: '#0E7490', brandSurface: '#F0FDFA', brandTextColor: '#153E38', brandFontFamily: 'editorial' };
 const navigate = jest.fn();
 
 test.each([
@@ -38,6 +39,10 @@ beforeEach(() => {
 test("a new business shows its uploaded logo and opens its own order route", async () => {
   render(<PartnerPage />);
   expect(await screen.findByRole("img", { name: partner.name })).toHaveAttribute("src", partner.brandLogoUrl);
+  const entrance = screen.getByRole('main');
+  expect(entrance.style.getPropertyValue('--sf-theme-primary')).toBe('#164E63');
+  expect(entrance.style.getPropertyValue('--sf-theme-surface')).toBe('#F0FDFA');
+  expect(entrance.style.getPropertyValue('--sf-font-family')).toContain('Georgia');
   fireEvent.click(screen.getByRole("button", { name: `Elegir tienda - ${partner.name}` }));
   expect(navigate).toHaveBeenCalledWith(`/${partner.slug}/order`, expect.objectContaining({ state: { orderTrail: "landing", partnerName: partner.name } }));
 });
@@ -111,12 +116,43 @@ test("switching businesses cannot restore the previous business from a late resp
   api.get.mockImplementationOnce(() => new Promise(resolve => { finishFirst = resolve; }));
   const { rerender } = render(<PartnerPage />);
   useParams.mockReturnValue({ partnerSlug: "segunda" });
-  api.get.mockResolvedValue({ ...partner, slug: "segunda", name: "Segunda", brandLogoUrl: null });
+  api.get.mockResolvedValue({ ...partner, slug: "segunda", name: "Segunda", brandLogoUrl: null, brandPrimary: '#78350F', brandFontFamily: 'compacto' });
   rerender(<PartnerPage />);
   await screen.findByRole("heading", { name: "Segunda" });
   finishFirst(partner);
   await waitFor(() => expect(screen.getByRole("heading", { name: "Segunda" })).toBeVisible());
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-theme-primary')).toBe('#78350F');
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-font-family')).toContain('Trebuchet');
+});
+
+test('switching from a loaded business clears its theme during loading and on failure', async () => {
+  const { rerender } = render(<PartnerPage />);
+  await screen.findByRole('img', { name: partner.name });
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-font-family')).toContain('Georgia');
+  useParams.mockReturnValue({ partnerSlug: 'otra' });
+  let rejectNext;
+  api.get.mockReturnValue(new Promise((resolve, reject) => { rejectNext = reject; }));
+  rerender(<PartnerPage />);
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-theme-primary')).toBe('#3B008B');
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-font-family')).not.toContain('Georgia');
+  expect(screen.getByRole('button')).toBeDisabled();
+  await act(async () => rejectNext(new Error('offline')));
+  expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar');
+  expect(screen.getByRole('main').style.getPropertyValue('--sf-theme-primary')).toBe('#3B008B');
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+});
+
+test('missing branding and unknown font use existing defaults while low contrast is corrected', async () => {
+  api.get.mockResolvedValue({ id: 25, slug: partner.slug, name: 'Sin logo', brandPrimary: '#FFFFFF', brandSurface: '#000000', brandTextColor: '#FFFFFF', brandFontFamily: 'unknown' });
+  render(<PartnerPage />);
+  await screen.findByRole('heading', { name: 'Sin logo' });
+  const entrance = screen.getByRole('main');
+  expect(entrance.style.getPropertyValue('--sf-theme-on-primary')).toBe('#171717');
+  expect(entrance.style.getPropertyValue('--sf-theme-on-surface')).toBe('#FFFFFF');
+  expect(entrance.style.getPropertyValue('--sf-theme-secondary')).toBe('#FFB61C');
+  expect(entrance.style.getPropertyValue('--sf-font-family')).toContain('Avenir Next');
+  expect(document.documentElement.style.getPropertyValue('--sf-theme-primary')).toBe('');
 });
 
 test("welcome uses the uploaded logo, tolerates failure, and can show a replacement", () => {

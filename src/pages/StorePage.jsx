@@ -32,7 +32,7 @@ import { getRemovableIngredients, normalizeRemovedIngredients, ingredientRemoval
 import flagEs from "../assets/flags/es.svg";
 import {
   BRANDING_DEFAULTS,
-  buildBrandThemeVars,
+  buildBrandThemeStyle,
   getOfferButtonVariant,
 } from "../constants/branding";
 import {
@@ -2949,32 +2949,10 @@ function StorefrontSession() {
   }, [cartDraftStorageKey, partnerSlug, storeSlug, partner?.id, store?.id, location.search]);
 
   const themeStyle = useMemo(
-    () => {
-      const theme = buildBrandThemeVars({
-        brandPrimary: partner?.brandPrimary || BRANDING_DEFAULTS.brandPrimary,
-        brandSecondary: partner?.brandSecondary || BRANDING_DEFAULTS.brandSecondary,
-        brandAccent: partner?.brandAccent || BRANDING_DEFAULTS.brandAccent,
-        brandSurface: partner?.brandSurface || "#FFF7E8",
-        brandTextColor: partner?.brandTextColor || BRANDING_DEFAULTS.brandTextColor,
-        brandFontFamily: partner?.brandFontFamily || BRANDING_DEFAULTS.brandFontFamily,
-      });
-
-      return {
-        "--sf-theme-primary": theme.primary,
-        "--sf-theme-secondary": theme.secondary,
-        "--sf-theme-accent": theme.accent,
-        "--sf-theme-surface": theme.surface,
-        "--sf-theme-text": theme.text,
-        "--sf-theme-text-soft": theme.textSoft,
-        "--sf-theme-text-muted": theme.textMuted,
-        "--sf-theme-on-primary": theme.onPrimary,
-        "--sf-theme-on-secondary": theme.onSecondary,
-        "--sf-theme-on-accent": theme.onAccent,
-        "--sf-theme-on-surface": theme.onSurface,
-        "--sf-font-family": theme.fontFamily,
-        ...(STOREFRONT_MODE_THEMES[normalizeStorefrontMode(partner?.storefrontMode)] || {}),
-      };
-    },
+    () => ({
+      ...buildBrandThemeStyle(partner || {}),
+      ...(STOREFRONT_MODE_THEMES[normalizeStorefrontMode(partner?.storefrontMode)] || {}),
+    }),
     [partner]
   );
 

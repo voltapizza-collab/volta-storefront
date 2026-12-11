@@ -166,3 +166,22 @@ export const buildBrandThemeVars = ({
     textMuted: mixHex(text, surface, 0.48),
   };
 };
+
+// Shared by the entrance and menu; derived from the existing Partner branding.
+export const buildBrandThemeStyle = (branding = {}) => {
+  const theme = buildBrandThemeVars(branding);
+  return {
+    "--sf-theme-primary": theme.primary,
+    "--sf-theme-secondary": theme.secondary,
+    "--sf-theme-accent": theme.accent,
+    "--sf-theme-surface": theme.surface,
+    "--sf-theme-text": theme.text,
+    "--sf-theme-text-soft": theme.textSoft,
+    "--sf-theme-text-muted": theme.textMuted,
+    "--sf-theme-on-primary": theme.onPrimary,
+    "--sf-theme-on-secondary": theme.onSecondary,
+    "--sf-theme-on-accent": theme.onAccent,
+    "--sf-theme-on-surface": theme.onSurface,
+    "--sf-font-family": theme.fontFamily,
+  };
+};

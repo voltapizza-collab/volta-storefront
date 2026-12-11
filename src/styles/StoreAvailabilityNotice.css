@@ -5,4 +5,5 @@
 .sf-availabilityNotice button { align-self: flex-start; min-height: 44px; border: 0; background: transparent; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
 .sf-availabilityNotice button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .mcp-landing .sf-availabilityList { max-width: 460px; margin: 0; }
+.mcp-landing .sf-availabilityNotice { background: var(--sf-theme-surface); color: var(--sf-theme-on-surface); border-color: currentColor; }
 .sf-menu > .sf-availabilityNotice { margin: 0 0 12px; }

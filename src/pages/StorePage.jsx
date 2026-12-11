@@ -100,8 +100,7 @@ const readDeliverySelection = ({ partnerSlug, storeSlug }) => {
   try {
     const parsed = JSON.parse(window.sessionStorage.getItem(DELIVERY_SELECTION_KEY) || "null");
     if (!parsed || typeof parsed !== "object") return null;
-    if (parsed.partnerSlug && parsed.partnerSlug !== partnerSlug) return null;
-    if (parsed.storeSlug && parsed.storeSlug !== storeSlug) return null;
+    if (parsed.partnerSlug !== partnerSlug || parsed.storeSlug !== storeSlug) return null;
     return parsed;
   } catch {
     return null;
@@ -2373,11 +2372,35 @@ function CountryFlag({ countryCode }) {
 
 export default function StorePage() {
   const { partnerSlug, storeSlug } = useParams();
+  // A new storefront must not inherit any in-memory checkout state or callbacks.
+  return <StorefrontSession key={JSON.stringify([partnerSlug, storeSlug])} />;
+}
+
+function StorefrontSession() {
+  const { partnerSlug, storeSlug } = useParams();
+  const sessionActiveRef = useRef(true);
+  useEffect(() => {
+    sessionActiveRef.current = true;
+    return () => { sessionActiveRef.current = false; };
+  }, []);
   const navigate = useNavigate();
   const location = useLocation();
-  const checkoutResume = useRef(location.state?.checkoutResume).current;
+  const checkoutResume = useRef(
+    location.state?.checkoutResume?.sourcePartnerSlug && location.state.checkoutResume.sourcePartnerSlug !== partnerSlug
+      ? null : location.state?.checkoutResume
+  ).current;
+  const [initialCartDraft] = useState(() => {
+    if (Array.isArray(checkoutResume?.items)) return checkoutResume;
+    try {
+      const draft = JSON.parse(window.localStorage.getItem(`volta-repeat-cart-draft:${partnerSlug || "partner"}:${storeSlug || "store"}`) || "null");
+      return Array.isArray(draft?.items) ? draft : null;
+    } catch { return null; }
+  });
   const orderSelection = useMemo(() => {
     const state = location.state && typeof location.state === "object" ? location.state : {};
+    if ((state.partnerSlug && state.partnerSlug !== partnerSlug) || (state.storeSlug && state.storeSlug !== storeSlug)) {
+      return readDeliverySelection({ partnerSlug, storeSlug }) || {};
+    }
     if (state.serviceMode) return state;
     return readDeliverySelection({ partnerSlug, storeSlug }) || state;
   }, [location.state, partnerSlug, storeSlug]);
@@ -2413,7 +2436,7 @@ export default function StorePage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [activeTab, setActiveTab] = useState("");
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [scheduledAt, setScheduledAt] = useState(checkoutResume?.scheduledFor || null);
+  const [scheduledAt, setScheduledAt] = useState(typeof initialCartDraft?.scheduledFor === "string" ? initialCartDraft.scheduledFor : null);
   const [scheduleDate, setScheduleDate] = useState("");
   const [availability, setAvailability] = useState(null);
   const [availabilityError, setAvailabilityError] = useState("");
@@ -2437,12 +2460,13 @@ export default function StorePage() {
   const [repeatMessage, setRepeatMessage] = useState("");
   const [repeatLoading, setRepeatLoading] = useState(false);
   const [repeatSearched, setRepeatSearched] = useState(false);
-  const [cart, setCart] = useState(() => Array.isArray(checkoutResume?.items) ? checkoutResume.items.map(normalizeCartLine) : []);
+  const [cart, setCart] = useState(() => initialCartDraft?.items?.map(normalizeCartLine) || []);
   const [cartOpen, setCartOpen] = useState(Boolean(checkoutResume?.open));
   const [checkoutMessage, setCheckoutMessage] = useState(checkoutResume?.sourceStoreSlug && checkoutResume.sourceStoreSlug !== storeSlug
     ? "Has cambiado de tienda. Conservamos tu carrito; se comprobarán los productos y las ofertas disponibles antes de confirmar el pedido."
     : "");
   const [checkoutTrackingCode, setCheckoutTrackingCode] = useState("");
+  const [checkoutConfirmed, setCheckoutConfirmed] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutProfileOpen, setCheckoutProfileOpen] = useState(false);
   const [paymentMethodModalOpen, setPaymentMethodModalOpen] = useState(false);
@@ -2819,22 +2843,6 @@ export default function StorePage() {
   }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
-    if (Array.isArray(checkoutResume?.items)) return;
-    try {
-      const stored = window.localStorage.getItem(cartDraftStorageKey);
-      const parsed = stored ? JSON.parse(stored) : null;
-      setScheduledAt(typeof parsed?.scheduledFor === "string" ? parsed.scheduledFor : null);
-      if (Array.isArray(parsed?.items) && parsed.items.length) {
-        setCart((current) =>
-          current.length ? current : parsed.items.map((item, index) => normalizeCartLine(item, index))
-        );
-      }
-    } catch {
-      // Ignore invalid stored drafts.
-    }
-  }, [cartDraftStorageKey, checkoutResume]);
-
-  useEffect(() => {
     try {
       if (cart.length === 0) {
         window.localStorage.removeItem(cartDraftStorageKey);
@@ -2858,7 +2866,6 @@ export default function StorePage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paymentStatus = params.get("payment");
-    const orderCode = params.get("order_code") || "";
     const sessionId = params.get("session_id") || "";
     let cancelled = false;
     const rejectedPaymentStatuses = new Set(["failed", "failure", "rejected", "declined", "error"]);
@@ -2866,29 +2873,30 @@ export default function StorePage() {
       "Pago rechazado. Tu banco o la pasarela no pudo aprobar el cobro. No hemos pasado el pedido a cocina; revisa la tarjeta, saldo o metodo de pago e intentalo de nuevo.";
 
     if (paymentStatus === "success") {
-      setCheckoutTrackingCode(orderCode);
-      setCheckoutMessage("Confirmando el pago con Stripe para pasar el pedido a cocina...");
+      setCheckoutConfirmed(false);
+      setCheckoutTrackingCode("");
       setCartOpen(true);
+      if (!sessionId) {
+        setCheckoutMessage("No pudimos confirmar el pago: falta la referencia de Stripe. Conservamos tu carrito. Si ya pagaste, revisa el enlace de seguimiento antes de volver a pagar.");
+        return;
+      }
+      if (!partner?.id || !store?.id) return;
+      setCheckoutMessage("Confirmando el pago con Stripe para pasar el pedido a cocina...");
 
       const confirmPayment = async () => {
         try {
-          if (sessionId) {
-            const confirmation = await api.post("/api/checkout/session/confirm", {
-              sessionId,
-            });
-            if (!cancelled && confirmation?.orderCode) {
-              setCheckoutTrackingCode(confirmation.orderCode);
-              if (confirmation.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, confirmation.repeatReceipt);
-            }
-          }
-
+          const confirmation = await api.post("/api/checkout/session/confirm", {
+            sessionId, partnerId: partner.id, storeId: store.id,
+          });
           if (cancelled) return;
-
-          setCheckoutMessage(
-            orderCode || sessionId
-              ? "Pago recibido. Tu pedido ya entro en cocina. Tambien te enviamos el enlace de seguimiento por SMS."
-              : "Pago recibido. Tu pedido ya entro en cocina."
-          );
+          if (confirmation?.ok !== true || confirmation.status !== "PAID" || !confirmation.orderCode ||
+              confirmation.partnerId !== partner.id || confirmation.storeId !== store.id) {
+            throw new Error("payment_confirmation_mismatch");
+          }
+          setCheckoutTrackingCode(confirmation.orderCode);
+          setCheckoutConfirmed(true);
+          if (confirmation.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, confirmation.repeatReceipt);
+          setCheckoutMessage("Pago recibido. Tu pedido ya entro en cocina. Puedes consultar su seguimiento.");
           setCart([]);
           try {
             window.localStorage.removeItem(cartDraftStorageKey);
@@ -2913,12 +2921,14 @@ export default function StorePage() {
     }
 
     if (rejectedPaymentStatuses.has(paymentStatus)) {
+      setCheckoutConfirmed(false);
       setCheckoutTrackingCode("");
       setCheckoutMessage(rejectedPaymentMessage);
       setCartOpen(true);
     }
 
     if (paymentStatus === "cancel") {
+      setCheckoutConfirmed(false);
       setCheckoutTrackingCode("");
       setCheckoutMessage("Pago cancelado. Puedes seguir comprando o intentarlo de nuevo.");
       setCartOpen(true);
@@ -2927,7 +2937,7 @@ export default function StorePage() {
     return () => {
       cancelled = true;
     };
-  }, [cartDraftStorageKey]);
+  }, [cartDraftStorageKey, partnerSlug, storeSlug, partner?.id, store?.id, location.search]);
 
   const themeStyle = useMemo(
     () => {
@@ -4613,6 +4623,7 @@ export default function StorePage() {
         returnToStorePath: `/${partnerSlug}/${storeSlug}`,
         currentSelection: orderSelection,
         checkoutResume: {
+          sourcePartnerSlug: partnerSlug,
           items: cart, couponCode: activeCouponCode, scheduledFor: scheduledAt, sourceStoreSlug: storeSlug,
           paymentMode: checkoutPaymentMode,
           open: cartOpen || paymentMethodModalOpen || checkoutProfileOpen || cashConfirmationOpen,
@@ -4754,6 +4765,7 @@ export default function StorePage() {
       return;
     }
     checkoutInFlightRef.current = true;
+    setCheckoutConfirmed(false);
     setCheckoutLoading(true);
     try {
       const selectedPaymentMethod = paymentMode === "klarna" ? "klarna" : paymentMode === "cash" ? "cash" : "card";
@@ -4772,6 +4784,7 @@ export default function StorePage() {
         setCartOpen(true);
         return;
       }
+      if (!sessionActiveRef.current) return;
       if (checkoutContextRef.current !== checkoutContextKey) {
         setCheckoutMessage("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar.");
         setCartOpen(true);
@@ -4902,6 +4915,7 @@ export default function StorePage() {
         frontendOrigin: window.location.origin,
         returnPath: window.location.pathname,
       });
+      if (!sessionActiveRef.current) return;
       const checkoutData = checkoutResponse?.data || checkoutResponse || {};
       const checkoutUrl =
         checkoutData?.url ||
@@ -4947,6 +4961,7 @@ export default function StorePage() {
         }
         setSavedCustomerProfile(nextProfile);
         setCheckoutTrackingCode(checkoutData.orderCode);
+        setCheckoutConfirmed(true);
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
         setPendingCashProfile(null);
@@ -7122,13 +7137,13 @@ export default function StorePage() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>{cart.length === 0 && checkoutMessage ? "Pedido confirmado" : "Carrito"}</span>
+                <span>{cart.length === 0 && checkoutConfirmed ? "Pedido confirmado" : "Carrito"}</span>
                 <h3>
-                  {cart.length === 0 && checkoutMessage
+                  {cart.length === 0 && checkoutConfirmed
                     ? checkoutMessage.includes("efectivo")
                       ? "Pedido confirmado"
                       : "Pago recibido"
-                    : `EUR ${cartTotal.toFixed(2)}`}
+                    : cart.length === 0 && checkoutMessage ? "Revisa tu pedido" : `EUR ${cartTotal.toFixed(2)}`}
                 </h3>
               </div>
               <button
@@ -7143,7 +7158,7 @@ export default function StorePage() {
 
             {checkoutMessage && (
               <div className={`sf-reservationMessage ${
-                checkoutMessage.includes("Pago recibido") || checkoutMessage.includes("Pedido confirmado")
+                checkoutConfirmed
                   ? "is-success"
                   : checkoutMessage.includes("Pago rechazado")
                   ? "is-error"

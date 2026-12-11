@@ -66,10 +66,22 @@ const storeAllowsPickup = (store) => store?.pickupEnabled !== false;
 const storeAllowsDelivery = (store) => store?.deliveryEnabled !== false;
 
 export default function PartnerOrderPage() {
+  const { partnerSlug } = useParams();
+  return <PartnerOrderSession key={partnerSlug} />;
+}
+
+function PartnerOrderSession() {
+  const sessionActiveRef = useRef(true);
+  useEffect(() => {
+    sessionActiveRef.current = true;
+    return () => { sessionActiveRef.current = false; };
+  }, []);
   const navigate = useNavigate();
   const location = useLocation();
   const { partnerSlug } = useParams();
-  const checkoutResume = location.state?.orderTrail === "change-service" ? location.state?.checkoutResume : null;
+  const checkoutResume = location.state?.orderTrail === "change-service" &&
+    (!location.state?.checkoutResume?.sourcePartnerSlug || location.state.checkoutResume.sourcePartnerSlug === partnerSlug)
+    ? location.state?.checkoutResume : null;
   const currentStoreSlug = location.state?.currentStoreSlug || "";
   const returnToOrder = () => {
     if (checkoutResume && location.state?.returnToStorePath) {
@@ -472,6 +484,7 @@ export default function PartnerOrderPage() {
         }
       );
 
+      if (!sessionActiveRef.current) return;
       setDeliveryResolution(resolution);
 
       if (currentStoreSlug && resolution?.nearestStore?.slug && resolution.nearestStore.slug !== currentStoreSlug) {

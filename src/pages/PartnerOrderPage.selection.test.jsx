@@ -4,8 +4,9 @@ import PartnerOrderPage from './PartnerOrderPage';
 import StoreGate from '../components/StoreGate';
 import api from '../services/api';
 const mockNavigate = jest.fn();
+let mockPartnerSlug = 'test';
 const mockLocation = { state: null };
-jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => mockLocation, useParams: () => ({ partnerSlug: 'test' }) }), { virtual: true });
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate, useLocation: () => mockLocation, useParams: () => ({ partnerSlug: mockPartnerSlug }) }), { virtual: true });
 jest.mock('../services/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 jest.mock('../utils/seo', () => ({ buildPartnerSeo: () => ({}), usePublicSeo: () => {} }));
 jest.mock('../components/Storefront/OrderPortalTransition', () => () => <p>Cargando</p>);
@@ -13,7 +14,7 @@ jest.mock('../assets/logo/pizza.svg', () => ({ __esModule: true, ReactComponent:
 const ourense = { id: 1, slug: 'ary', storeName: 'Plaza de Ary', city: 'Ourense', address: 'Plaza de Ary 1', active: true, acceptingOrders: true };
 const vigo = { ...ourense, id: 2, slug: 'vigo', city: 'Vigo', storeName: 'Vigo demo', address: 'Calle Vigo 2' };
 const second = { ...ourense, id: 3, slug: 'centro', storeName: 'Centro', address: 'Calle Centro 3' };
-beforeEach(() => { jest.useFakeTimers(); jest.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); mockLocation.state = null; });
+beforeEach(() => { jest.useFakeTimers(); jest.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); mockLocation.state = null; mockPartnerSlug = 'test'; });
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 async function show(stores, state = null) {
   mockLocation.state = state;
@@ -22,6 +23,31 @@ async function show(stores, state = null) {
   await act(async () => { jest.advanceTimersByTime(1000); });
 }
 const pickup = () => fireEvent.click(screen.getByRole('button', { name: /Recoger En tienda/ }));
+
+test('switching partners clears the address and ignores the old delivery response', async () => {
+  api.get.mockResolvedValue({ slug: 'test', name: 'Test', stores: [ourense] });
+  const view = render(<PartnerOrderPage />);
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
+  fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Dirección A 1' } });
+  fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: '2B' } });
+  let finish;
+  api.post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' }));
+  expect(finish).toBeDefined();
+  mockPartnerSlug = 'other';
+  api.get.mockResolvedValue({ slug: 'other', name: 'Other', stores: [vigo] });
+  view.rerender(<PartnerOrderPage />);
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
+  expect(screen.getByPlaceholderText('Busca tu direccion')).toHaveValue('');
+  expect(screen.getByPlaceholderText('1B, bajo, casa azul...')).toHaveValue('');
+  await act(async () => finish({ withinRange: true, nearestStore: ourense, deliveryFee: 3 }));
+  expect(mockNavigate).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('volta_storefront_delivery_selection')).toBeNull();
+  api.post.mockReset();
+});
 
 test.each([ourense, vigo])('city $city with one store enters immediately without a store list', async store => {
   localStorage.setItem('volta-pickup-stores:test', '["ary"]');

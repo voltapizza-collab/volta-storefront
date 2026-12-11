@@ -119,20 +119,23 @@ test('failed or unfinished partner loading cannot open selection', async () => {
   expect(screen.getByText('Partner not found')).toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
 });
-test('delivery still requires an address and successful coverage before navigation', async () => {
+test.each(['', '   ', '  2A  '])('delivery accepts optional supplement %j but still requires an address and coverage', async supplement => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   await show([ourense, vigo]);
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' }));
   expect(api.post).not.toHaveBeenCalled();
   fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle 1' } });
-  fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: '2A' } });
+  const supplementInput = screen.getByRole('textbox', { name: 'Piso, puerta o casa (opcional)' });
+  expect(supplementInput).not.toBeRequired();
+  fireEvent.change(supplementInput, { target: { value: supplement } });
   api.post.mockResolvedValue({ withinRange: false });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })); });
   expect(mockNavigate).not.toHaveBeenCalled();
   api.post.mockResolvedValue({ withinRange: true, nearestStore: vigo, deliveryFee: 3 });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })); });
-  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'delivery', deliveryAddress: 'Calle 1', deliveryAddressLine2: '2A' }) }));
+  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'delivery', deliveryAddress: 'Calle 1', deliveryAddressLine2: supplement.trim() }) }));
+  expect(JSON.parse(sessionStorage.getItem('volta_storefront_delivery_selection'))).toEqual(expect.objectContaining({ partnerSlug: 'test', storeSlug: 'vigo', deliveryAddressLine2: supplement.trim() }));
 });
 
 test('changing mode in a closed store never redirects to another open store and preserves the cart on return', async () => {
@@ -156,7 +159,6 @@ test('delivery from an existing cart is scoped to its store and rejects a differ
   });
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
   fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle Vigo 2' } });
-  fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: 'Local' } });
   api.post.mockResolvedValue({ withinRange: true, nearestStore: ourense });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })));
   expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', expect.objectContaining({ storeSlug: 'vigo' }));

@@ -23,6 +23,18 @@ beforeEach(()=>{
  jest.spyOn(console,'error').mockImplementation(()=>{});jest.spyOn(console,'warn').mockImplementation(()=>{});
 });
 afterEach(()=>jest.restoreAllMocks());
+test.each(['', '2B'])('checkout reuses the existing optional address supplement %j', async addressLine2=>{
+ const selection=JSON.parse(sessionStorage.getItem('volta_storefront_delivery_selection'));
+ sessionStorage.setItem('volta_storefront_delivery_selection',JSON.stringify({...selection,deliveryAddressLine2:addressLine2}));
+ api.post.mockResolvedValue({});
+ render(<StorePage/>);
+ fireEvent.click((await screen.findAllByRole('button',{name:'Abrir carrito'}))[0]);
+ expect(screen.getByRole('region',{name:'Modalidad del pedido'})).toHaveTextContent('Calle de prueba 1');
+ fireEvent.click(await screen.findByRole('button',{name:'Pagar ahora'}));
+ await waitFor(()=>expect(calls()).toHaveLength(1));
+ expect(calls()[0][1].delivery).toEqual(expect.objectContaining({address:'Calle de prueba 1',addressLine2,method:'COURIER',deliveryFee:3}));
+ expect(calls()[0][1].total).toBe(13);
+});
 test.each([false,true])('delivery correction preserves the cart and requires another click, manual=%s',async manual=>{
  let submitted=0;
  api.post.mockImplementation(async path=>{

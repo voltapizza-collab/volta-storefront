@@ -108,12 +108,10 @@ function PartnerOrderSession() {
   const [selectedStoreSlug, setSelectedStoreSlug] = useState("");
   const [deliveryResolution, setDeliveryResolution] = useState(null);
   const [deliveryError, setDeliveryError] = useState("");
-  const [deliveryLine2Invalid, setDeliveryLine2Invalid] = useState(false);
   const [isResolvingDelivery, setIsResolvingDelivery] = useState(false);
   const [placesReady, setPlacesReady] = useState(false);
   const [placesMessage, setPlacesMessage] = useState("");
   const addressInputRef = useRef(null);
-  const addressLine2InputRef = useRef(null);
   const autocompleteRef = useRef(null);
   const partnerSeo = useMemo(
     () => buildPartnerSeo({ partner, partnerSlug }),
@@ -291,7 +289,6 @@ function PartnerOrderSession() {
   const resetDelivery = useCallback(() => {
     setDeliveryResolution(null);
     setDeliveryError("");
-    setDeliveryLine2Invalid(false);
     setDeliveryCoords(null);
     setDeliveryFormattedAddress("");
     setSelectedStoreSlug("");
@@ -458,16 +455,6 @@ function PartnerOrderSession() {
     const trimmedAddress = deliveryAddress.trim();
     if (!trimmedAddress) {
       setDeliveryError("Escribe una direccion para revisar cobertura.");
-      return;
-    }
-
-    if (!deliveryAddressLine2.trim()) {
-      setDeliveryError("Indica piso, puerta o casa para completar el envio.");
-      setDeliveryLine2Invalid(false);
-      window.requestAnimationFrame(() => {
-        setDeliveryLine2Invalid(true);
-        addressLine2InputRef.current?.focus();
-      });
       return;
     }
 
@@ -891,26 +878,16 @@ function PartnerOrderSession() {
                 />
               </label>
 
-              <label className={deliveryLine2Invalid ? "is-requiredMissing" : ""}>
-                <span>Piso, puerta o casa</span>
+              <label>
+                <span>Piso, puerta o casa (opcional)</span>
                 <input
-                  ref={addressLine2InputRef}
                   type="text"
                   value={deliveryAddressLine2}
-                  onChange={(event) => {
-                    setDeliveryAddressLine2(event.target.value);
-                    if (event.target.value.trim()) {
-                      setDeliveryLine2Invalid(false);
-                    }
-                  }}
+                  onChange={(event) => setDeliveryAddressLine2(event.target.value)}
                   placeholder="1B, bajo, casa azul..."
                   autoComplete="address-line2"
-                  aria-invalid={deliveryLine2Invalid}
                   disabled={isResolvingDelivery}
                 />
-                {deliveryLine2Invalid && (
-                  <small className="sf-fieldError">Completa este campo</small>
-                )}
               </label>
 
               {deliveryError && (

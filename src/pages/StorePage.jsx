@@ -3524,14 +3524,14 @@ function StorefrontSession() {
             },
           ]
         : []),
-      {
+      ...(availability?.hoursConfigured === false ? [] : [{
         key: "closing",
         tone: "dark live",
         primary: "Cierra en",
         secondary: closingSnapshot.countdownValue,
-      },
+      }]),
     ],
-    [closingSnapshot, countryBadgeLabel, deliveryLabel, deliveryMetaLabel, reservationEnabled, store?.city]
+    [availability?.hoursConfigured, closingSnapshot, countryBadgeLabel, deliveryLabel, deliveryMetaLabel, reservationEnabled, store?.city]
   );
 
   useEffect(() => {
@@ -4825,7 +4825,9 @@ function StorefrontSession() {
         return;
       }
       if (!latestAvailability?.acceptingOrders) {
-        setCheckoutMessage("La tienda ha cerrado los pedidos online temporalmente.");
+        setCheckoutMessage(latestAvailability?.status === "hours_missing"
+          ? "Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios."
+          : "La tienda ha cerrado los pedidos online temporalmente.");
         setCartOpen(true);
         return;
       }
@@ -5022,6 +5024,7 @@ function StorefrontSession() {
         stripe_not_configured: "El pago online no está disponible en esta tienda.",
         payment_method_not_available: "Este método ya no está disponible. Elige otra opción de pago.",
         store_closed: "La tienda ha cerrado los pedidos online temporalmente.",
+        store_hours_not_configured: "Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios.",
         schedule_required: "Fuera del horario de servicio debes programar tu pedido.",
         schedule_invalid: "La fecha ya no esta disponible. Elige otra franja.",
         cash_payment_not_allowed: "Esta tienda no tiene efectivo activo para pedidos online.",
@@ -7426,7 +7429,9 @@ function StorefrontSession() {
                       )}
                     </div>
                   </div>
-                  <p role="status">{availability?.acceptingOrders === false
+                  <p role="status">{availability?.status === "hours_missing"
+                    ? "Esta tienda aún no tiene horarios disponibles. Puedes seguir consultando la carta; conservamos tu carrito."
+                    : availability?.acceptingOrders === false
                     ? "La tienda ha cerrado los pedidos online temporalmente."
                     : scheduledOrderLabel || (scheduledAt
                     ? "La fecha programada ya no esta disponible. Elige otra franja."
@@ -7443,7 +7448,7 @@ function StorefrontSession() {
                       onClick={() => startCheckout(selectedCheckoutPaymentMode)}
                       disabled={availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
-                      {availability?.acceptingOrders === false ? "Pedidos online cerrados" : couponNeedsValidation ? "Comprobando descuento..." : checkoutLoading ? "Preparando tu pago..." : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? "Programar y continuar" : cartCheckoutLabel}
+                      {availability?.status === "hours_missing" ? "Horario pendiente de confirmar" : availability?.acceptingOrders === false ? "Pedidos online cerrados" : couponNeedsValidation ? "Comprobando descuento..." : checkoutLoading ? "Preparando tu pago..." : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? "Programar y continuar" : cartCheckoutLabel}
                     </button>
                     <button
                       type="button"
@@ -8406,7 +8411,9 @@ function StorefrontSession() {
               <button type="button" className="sf-modalCloseBtn" aria-label="Cerrar programacion" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>x</button>
             </div>
             <div className="sf-schedule">
-              <p>{availability?.requiresSchedule
+              <p>{availability?.status === "hours_missing"
+                ? "Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta."
+                : availability?.requiresSchedule
                 ? availability?.operationsPaused
                   ? "El servicio inmediato está en pausa. Puedes comprar seleccionando fecha y hora para tu pedido."
                   : "Estamos fuera del horario de servicio. Tu pedido sera programado: selecciona fecha y hora antes de pagar."

@@ -47,8 +47,9 @@ export default function StoreReception({ store, language = 'es', refreshKey = ''
   </span>;
   return <div className="sc-reception" aria-label={`${text.heading}: ${store.storeName}`}>
     <strong>{state ? text.status[state.status] || text.closed : text.checking}</strong>
+    {state?.blockers?.includes('hours') && <small>{text.hoursHelp}</small>}
     {state?.scheduledOrdersAvailable && ['paused', 'outside_hours'].includes(state.status) && <small>{text.scheduled}</small>}
-    {!opened && state?.blockers?.length > 0 && <ul>{state.blockers.map(code => <li key={code}>{text.blockers[code] || text.error}</li>)}</ul>}
+    {state?.blockers?.length > 0 && <ul>{state.blockers.map(code => <li key={code}>{text.blockers[code] || text.error}</li>)}</ul>}
     <button type="button" className={`table-btn status ${opened ? 'active' : 'inactive'}`}
       disabled={busy || (!opened && !state?.canOpen)} onClick={toggle}>
       {busy ? text.saving : opened ? text.close : text.open}

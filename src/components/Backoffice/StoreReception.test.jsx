@@ -62,6 +62,15 @@ test('compact list shows only a status and never changes reception', async () =>
   expect(api.patch).not.toHaveBeenCalled();
 });
 
+test.each([['es','Horarios sin configurar'],['en','Opening hours not configured'],['it','Orari non configurati'],
+  ['fr','Horaires non configurés'],['pt','Horários por configurar']])('already enabled stores explain missing hours in %s without changing settings', async (language,label) => {
+  state = { ...state,acceptingOrders:true,status:'hours_missing',canOpen:false,blockers:['hours'],scheduledOrdersAvailable:false };
+  render(<StoreReception store={{...store,acceptingOrders:true}} language={language}/>);
+  await screen.findByText(label);
+  expect(screen.getByRole('listitem')).toBeInTheDocument();
+  expect(api.patch).not.toHaveBeenCalled();
+});
+
 test('compact failed status is unknown instead of claiming the store is closed', async () => {
   api.get.mockRejectedValueOnce(new Error('offline'));
   render(<StoreReception store={store} compact />);

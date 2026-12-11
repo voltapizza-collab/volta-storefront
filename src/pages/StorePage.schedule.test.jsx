@@ -71,6 +71,53 @@ test("no available slots keeps checkout blocked with a return to the cart", asyn
   expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
 });
 
+const missingHours = () => ({ ...availability, acceptingOrders:false, serviceOpen:false, hoursConfigured:false,
+  status:'hours_missing', requiresSchedule:false, days:[] });
+
+test('missing hours keeps the catalog and cart but disables payment and offers no invented slots', async () => {
+  availability = missingHours();
+  await openCart();
+  expect(await screen.findByRole('button',{name:'Horario pendiente de confirmar'})).toBeDisabled();
+  expect(screen.getByText(/Puedes seguir consultando la carta; conservamos tu carrito/)).toBeInTheDocument();
+  expect(screen.queryByText('Cierra en')).not.toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button',{name:'Seguir comprando'}));
+  fireEvent.click(screen.getAllByRole('button',{name:'Programar pedido'})[0]);
+  const modal = await screen.findByRole('dialog',{name:'Programar pedido'});
+  expect(within(modal).getByText(/No se pueden programar pedidos/)).toBeInTheDocument();
+  expect(within(modal).getByRole('button',{name:'Confirmar',exact:true})).toBeDisabled();
+  expect(within(modal).queryByRole('button',{name:'14:30'})).not.toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session',expect.anything());
+});
+
+test('hours removed after review block checkout on recheck and saved hours restore the same cart', async () => {
+  availability = { ...availability,serviceOpen:true,requiresSchedule:false };
+  await openCart();
+  const pay = await screen.findByRole('button',{name:'Pagar ahora'});
+  availability = missingHours();
+  fireEvent.click(pay);
+  await screen.findByText(/Conservamos tu carrito; no se puede pedir/);
+  expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session',expect.anything());
+  expect(screen.queryByRole('dialog',{name:'Programar pedido'})).not.toBeInTheDocument();
+  availability = { ...availability,acceptingOrders:true,serviceOpen:true,hoursConfigured:true,status:'open',requiresSchedule:false };
+  fireEvent(window,new Event('focus'));
+  expect(await screen.findByRole('button',{name:'Pagar ahora'})).toBeEnabled();
+  expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
+});
+
+test('server reports removed hours after the last client check without clearing the cart', async () => {
+  availability = { ...availability,serviceOpen:true,requiresSchedule:false };
+  api.post.mockImplementation(async path => {
+    if(path==='/api/checkout/session') throw {response:{data:{error:'store_hours_not_configured',availability:missingHours()}}};
+    return {};
+  });
+  await openCart();
+  fireEvent.click(await screen.findByRole('button',{name:'Pagar ahora'}));
+  await screen.findByText(/Conservamos tu carrito; no se puede pedir/);
+  expect(screen.getByRole('button',{name:'Horario pendiente de confirmar'})).toBeDisabled();
+  expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
+});
+
 test("a store closing after the cart opened is rechecked before payment", async () => {
   availability = { ...availability, serviceOpen: true, requiresSchedule: false };
   await openCart();

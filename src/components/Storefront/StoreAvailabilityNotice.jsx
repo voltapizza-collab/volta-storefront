@@ -6,6 +6,7 @@ import "../../styles/StoreAvailabilityNotice.css";
 export function availabilityCopy(availability, error) {
   if (error) return { title: "Disponibilidad sin confirmar", detail: "No pudimos comprobar los horarios. Vuelve a intentarlo." };
   if (!availability || typeof availability.serviceOpen !== "boolean") return { title: "Comprobando disponibilidad…", detail: "" };
+  if (availability.status === "hours_missing") return { title: "Horario pendiente de confirmar", detail: "Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados." };
   if (availability.acceptingOrders === false) return { title: "Pedidos online cerrados", detail: "Esta tienda no admite pedidos online en este momento." };
   if (availability.serviceOpen) return { title: "Disponible ahora", detail: "Puedes pedir para ahora." };
   const nextSlot = (availability.days || []).flatMap(day => day.slots || [])

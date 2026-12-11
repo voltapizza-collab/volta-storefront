@@ -12,6 +12,9 @@ test('server states distinguish closed reception, pause and opening hours withou
   expect(availabilityCopy({ ...open, serviceOpen: false, operationsPaused: true }).title).toBe('Pedidos para ahora en pausa');
   expect(availabilityCopy({ ...open, serviceOpen: false }).detail).toContain('No hay horarios disponibles');
   expect(availabilityCopy(open, true).title).toBe('Disponibilidad sin confirmar');
+  expect(availabilityCopy({ acceptingOrders:false, serviceOpen:false, status:'hours_missing', days:[] })).toEqual({
+    title:'Horario pendiente de confirmar', detail:'Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados.',
+  });
 });
 
 test('next slot uses the server timezone and never offers expired slots', () => {

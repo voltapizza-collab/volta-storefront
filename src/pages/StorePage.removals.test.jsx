@@ -69,7 +69,7 @@ test('choosing a base opens the local visual builder; quick mode preserves the r
   fireEvent.click(screen.getByRole('button', { name: 'Volver al armado visual' }));
   fireEvent.click(await screen.findByRole('button', { name: /Tu receta/ }));
   expect(await screen.findByText('Derecha · Doble')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Add to cart - EUR 10.00' }));
+  fireEvent.click(screen.getByRole('button', { name: /Add to cart - 10,00\s€/ }));
   await waitFor(() => expect(cartDraft()).toHaveLength(1));
   expect(cartDraft()[0]).toMatchObject({ type: 'CUSTOM_BUILD', size: 'M', qty: 1, price: 8, subtotal: 10,
     ingredients: [{ ingredientId: 10, placement: 'RIGHT', quantity: 'DOUBLE' }] });
@@ -118,9 +118,9 @@ test("selecting an extra prevents removing the same ingredient until the extra i
   render(<StorePage />);
   const modal = await openProduct();
   fireEvent.click(modal.getByRole("button", { name: /Extras/ }));
-  fireEvent.click(modal.getByRole("checkbox", { name: /Cebolla.*EUR/ }));
+  fireEvent.click(modal.getByRole("checkbox", { name: /Cebolla.*€/ }));
   expect(modal.getByRole("checkbox", { name: /Sin Cebolla/ })).toBeDisabled();
-  fireEvent.click(modal.getByRole("checkbox", { name: /Cebolla.*EUR/ }));
+  fireEvent.click(modal.getByRole("checkbox", { name: /Cebolla.*€/ }));
   expect(modal.getByRole("checkbox", { name: "Sin Cebolla" })).toBeEnabled();
 });
 
@@ -169,7 +169,7 @@ test.each([{categoryBasePriceBySize:{}},{categoryCustomizable:false},{categoryCu
   const previousGet=api.get.getMockImplementation();
   api.get.mockImplementation(async path=>{const result=await previousGet(path);return path.endsWith('/menu')?{...result,menu:[{...product,...change,priceBySize:{M:4.94}}]}:result;});
   render(<StorePage />);
-  fireEvent.click((await screen.findAllByRole('button',{name:'Arma tu pizza'}))[0]);
-  expect(await screen.findByText('No hay categorias personalizables en esta tienda.')).toBeVisible();
+  await screen.findByRole('button', { name: 'Comprar Barbacoa' });
+  expect(screen.queryByRole('button', { name: 'Arma tu pizza' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button',{name:/base desde/})).not.toBeInTheDocument();
 });

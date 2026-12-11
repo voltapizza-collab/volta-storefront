@@ -1,3 +1,4 @@
+import { formatMoney } from "../../utils/storefrontMoney";
 import { sortIngredientsForBuilding } from '../../utils/ingredientPresentationOrder';
 import { useMemo, useRef, useState } from 'react';
 import PizzaVisual, { IngredientMark } from '../../experiments/pizza-lab/PizzaVisual';
@@ -29,7 +30,7 @@ function IngredientBowl({ ingredient }) {
 }
 
 export default function VisualPizzaBuilder({ category, size, qty, catalog, ingredients, loading,
-  getUnitPrice, onSize, onQty, onIngredientsChange, onQuick, onChangeBase }) {
+  getUnitPrice, onSize, onQty, onIngredientsChange, onQuick, onChangeBase, currency }) {
   const [search, setSearch] = useState('');
   const [family, setFamily] = useState(null);
   const [page, setPage] = useState(0);
@@ -49,7 +50,7 @@ export default function VisualPizzaBuilder({ category, size, qty, catalog, ingre
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   const activePage = Math.min(page, pages - 1);
   const current = editing === null ? null : artCatalog.find(row => Number(row.id) === Number(editing));
-  const money = value => `EUR ${Number(value || 0).toFixed(2)}`;
+  const money = value => formatMoney(value, currency);
   const change = next => { setHistory(previous => [...previous, ingredients].slice(-50)); onIngredientsChange(next); };
   const close = () => { setEditing(null); requestAnimationFrame(() => backRef.current?.focus({ preventScroll: true })); };
   const edit = row => {

@@ -14,7 +14,7 @@ Pruebas de entrada por marca/estado, errores y reintentos, respuestas tardías e
 
 Resultado: 106 pruebas frontend de nueve suites aprobadas (incluye la repetición de las suites ajustadas), 11 pruebas del catálogo de avisos y compilación de producción con `CI=true` correcta. El código temporal del navegador quedó fuera del repositorio y de la compilación de producción.
 
-La prueba con USD detectó etiquetas EUR preexistentes en otros elementos de carta y carrito. El nuevo botón respeta `Partner.currency`; la normalización del resto de importes requiere una tarea aparte antes de habilitar negocios no EUR. No se convierte ningún importe ni se modifica la moneda del negocio.
+La prueba con USD detectó etiquetas EUR preexistentes en otros elementos de carta y carrito. El nuevo botón respeta `Partner.currency`. La corrección del resto de importes está implementada y verificada localmente en [SAS-04: moneda del storefront](storefront-currency.md), pendiente de publicación. No se convierte ningún importe ni se modifica la moneda del negocio.
 
 ## Publicación
 

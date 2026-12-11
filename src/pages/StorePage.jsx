@@ -41,6 +41,7 @@ import {
 } from "../constants/storefrontButtons";
 import { buildStorefrontSeo, usePublicSeo } from "../utils/seo";
 import { checkoutPresenceState } from "../utils/checkoutPresence";
+import { formatMoney, storefrontCurrency } from "../utils/storefrontMoney";
 import { formatCouponValidity } from "../utils/couponValidity";
 import { createCouponValidationController } from "../utils/couponValidation";
 
@@ -483,12 +484,6 @@ const getApiErrorMessage = (error, fallback) => {
   }
 };
 
-const formatMoney = (value, currency = "EUR") =>
-  new Intl.NumberFormat("es-ES", {
-    style: "currency",
-    currency: currency || "EUR",
-  }).format(Number(value || 0));
-
 const formatRepeatDate = (value) => {
   if (!value) return "Fecha no disponible";
   const date = new Date(value);
@@ -519,7 +514,7 @@ const priceForSize = (priceBySize = {}, size = "M") => {
   return 0;
 };
 
-const getDirectDiscountLabel = (discount) => {
+const getDirectDiscountLabel = (discount, currency) => {
   if (!discount) return "";
   const value = num(discount.value);
 
@@ -527,7 +522,7 @@ const getDirectDiscountLabel = (discount) => {
     return `${Math.round(value)}% off hoy`;
   }
 
-  return `EUR ${value.toFixed(2)} off hoy`;
+  return `${formatMoney(value, currency)} off hoy`;
 };
 
 const getOfferEndTargetMs = (offer, nowMs) => {
@@ -617,12 +612,12 @@ const getHighestPricedSize = (priceBySize = {}) => {
   return entries.sort((left, right) => right[1] - left[1])[0][0];
 };
 
-const renderDirectDiscountBadge = (item) => {
+const renderDirectDiscountBadge = (item, currency) => {
   if (!hasTopDealPolicy(item)) return null;
 
   return (
     <span className="lsf-directDiscountBadge">
-      <strong>{getDirectDiscountLabel(item.directDiscount)}</strong>
+      <strong>{getDirectDiscountLabel(item.directDiscount, currency)}</strong>
     </span>
   );
 };
@@ -873,7 +868,7 @@ function IncentiveFocusModal({
   );
 }
 
-export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseProducts, onCart, validating = false, data: validation, code = "", onCodeChange, onSubmitCode }) {
+export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseProducts, onCart, validating = false, data: validation, code = "", onCodeChange, onSubmitCode, currency }) {
   const data = validation || {};
   const [secondsLeft, setSecondsLeft] = useState(null);
   const dialogId = useId();
@@ -953,12 +948,12 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
   const pendingStatuses = new Set(["empty_cart", "waiting_for_cart", "min_not_met", "no_delivery_fee", "no_eligible_products"]);
   const statusTone = data.valid ? "is-valid" : pendingStatuses.has(String(data.status || "").toLowerCase()) ? "is-pending" : "is-invalid";
   const discountPreview = (() => {
-    if (!coupon) return "EUR 0.00";
-    if (data.valid) return `EUR ${num(data.discount).toFixed(2)}`;
+    if (!coupon) return formatMoney(0, currency);
+    if (data.valid) return formatMoney(num(data.discount), currency);
     if (isDeliveryFreeCouponData(coupon)) return "Envio gratis";
-    if (coupon.kind === "AMOUNT") return `EUR ${num(data.discountPotential ?? coupon.amount).toFixed(2)}`;
+    if (coupon.kind === "AMOUNT") return formatMoney(num(data.discountPotential ?? coupon.amount), currency);
     if (coupon.kind === "PERCENT") return `${num(coupon.percent)}%`;
-    return `EUR ${num(data.discountPotential || data.discount).toFixed(2)}`;
+    return formatMoney(num(data.discountPotential || data.discount), currency);
   })();
   const discountLabel = data.valid ? "Descuento aplicado" : "Descuento aplicable";
 
@@ -1003,7 +998,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
                 <strong>{coupon.code}</strong>
               </div>
               <div className="sf-couponSummary">
-                {coupon.id && <p><b>Beneficio:</b> {formatCouponBenefit(coupon)}</p>}
+                {coupon.id && <p><b>Beneficio:</b> {formatCouponBenefit(coupon, currency)}</p>}
                 {coupon.expiresAt && <p><b>Caduca:</b> {formatCouponExpiry(coupon.expiresAt)}</p>}
                 <p><b>{discountLabel}:</b> {discountPreview}</p>
               </div>
@@ -1020,7 +1015,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
               <ul>
                 <li>Valido por <b>1 cupon por pedido</b> y <b>no acumulable</b> con otros cupones.</li>
                 <li>{isDeliveryFreeCouponData(coupon) ? "Elimina los gastos de envío de un pedido con delivery." : "Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío."}</li>
-                {num(coupon.minAmount) > 0 && <li>Mínimo del cupón: <b>EUR {num(coupon.minAmount).toFixed(2)}</b> en productos compatibles, antes del descuento.</li>}
+                {num(coupon.minAmount) > 0 && <li>Mínimo del cupón: <b>{formatMoney(num(coupon.minAmount), currency)}</b> en productos compatibles, antes del descuento.</li>}
                 <li>El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.</li>
                 <li>Debe estar activo, dentro de horario y antes de su caducidad.</li>
                 <li>Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.</li>
@@ -1047,7 +1042,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
   );
 }
 
-function StorefrontTermsGateModal({ open, onAccept, partnerName }) {
+function StorefrontTermsGateModal({ open, onAccept, partnerName, currency }) {
   if (!open) return null;
 
   return (
@@ -1081,7 +1076,7 @@ function StorefrontTermsGateModal({ open, onAccept, partnerName }) {
 
           <h4>Terminos de compra</h4>
           <ul>
-            <li>Precios en EUR con impuestos incluidos salvo indicacion distinta.</li>
+            <li>Precios en {currency} con impuestos incluidos salvo indicacion distinta.</li>
             <li>Fotos, nombres, alergenos y descripciones buscan ser exactos, pero pueden existir pequenas variaciones.</li>
             <li>Revisa alergenos antes de confirmar; puede haber trazas por instalaciones compartidas.</li>
             <li>Productos sujetos a disponibilidad, stock, horario y zona de servicio de la tienda.</li>
@@ -1171,13 +1166,14 @@ const renderDiscountPrice = ({
   isTicking = false,
   className = "",
   sizeLabel = "",
+  currency,
 }) => {
   const hasDiscount = originalPrice > price && price > 0 && discountPercent > 0;
 
   if (!hasDiscount) {
     return (
       <span className={`lsf-card__priceCurrent ${isTicking ? "is-ticking" : ""} ${className}`}>
-        EUR {price.toFixed(2)}{sizeLabel && ` (${sizeLabel})`}
+        {formatMoney(price, currency)}{sizeLabel && ` (${sizeLabel})`}
       </span>
     );
   }
@@ -1186,24 +1182,24 @@ const renderDiscountPrice = ({
     <span
       className={`lsf-card__priceStack has-discount ${isTicking ? "is-ticking" : ""} ${className}`}
     >
-      <span className="lsf-card__priceOld">EUR {originalPrice.toFixed(2)}</span>
+      <span className="lsf-card__priceOld">{formatMoney(originalPrice, currency)}</span>
       <span className="lsf-card__priceRow">
-        <strong className="lsf-card__priceCurrent">EUR {price.toFixed(2)}{sizeLabel && ` (${sizeLabel})`}</strong>
+        <strong className="lsf-card__priceCurrent">{formatMoney(price, currency)}{sizeLabel && ` (${sizeLabel})`}</strong>
         <em>-{discountPercent}%</em>
       </span>
     </span>
   );
 };
 
-const renderStorefrontPrice = (item, size = "M", showSize = false) => {
+const renderStorefrontPrice = (item, size = "M", showSize = false, currency) => {
   const price = priceForSize(item?.priceBySize, size);
   const originalPrice = getOriginalPriceForSize(item, size);
   const discountPercent = getDiscountPercentForSize(item, size);
 
-  return renderDiscountPrice({ price, originalPrice, discountPercent, sizeLabel: showSize ? size : "" });
+  return renderDiscountPrice({ price, originalPrice, discountPercent, sizeLabel: showSize ? size : "", currency });
 };
 
-const renderTrendingPrice = (item, size = "M", isTicking = false, showSize = false) => {
+const renderTrendingPrice = (item, size = "M", isTicking = false, showSize = false, currency) => {
   const price = priceForSize(item?.priceBySize, size);
   const basePrice = priceForSize(getTrendingBasePriceBySize(item), size);
   const adjustment = roundMoney(price - basePrice);
@@ -1211,25 +1207,25 @@ const renderTrendingPrice = (item, size = "M", isTicking = false, showSize = fal
     adjustment > 0 ? "is-up" : adjustment < 0 ? "is-down" : "is-flat";
   const adjustmentLabel =
     adjustment > 0
-      ? `+EUR ${Math.abs(adjustment).toFixed(2)}`
+      ? `+${formatMoney(Math.abs(adjustment), currency)}`
       : adjustment < 0
-      ? `-EUR ${Math.abs(adjustment).toFixed(2)}`
-      : "+/- EUR 0.00";
+      ? `-${formatMoney(Math.abs(adjustment), currency)}`
+      : `+/- ${formatMoney(0, currency)}`;
 
   return (
     <span
       className={`lsf-topDealPrice lsf-trendingPriceStack ${trendTone} ${isTicking ? "is-ticking" : ""}`}
     >
-      <span className="lsf-card__priceOld">BASE EUR {basePrice.toFixed(2)}</span>
+      <span className="lsf-card__priceOld">BASE {formatMoney(basePrice, currency)}</span>
       <span className="lsf-card__priceRow">
-        <strong className="lsf-card__priceCurrent">EUR {price.toFixed(2)}{showSize && ` (${size})`}</strong>
+        <strong className="lsf-card__priceCurrent">{formatMoney(price, currency)}{showSize && ` (${size})`}</strong>
         <em>{adjustmentLabel}</em>
       </span>
     </span>
   );
 };
 
-const renderTopDealPrice = (item, size = "M", isTicking = false, showSize = false) => {
+const renderTopDealPrice = (item, size = "M", isTicking = false, showSize = false, currency) => {
   const price = priceForSize(item?.priceBySize, size);
   const originalPrice = getOriginalPriceForSize(item, size);
   const discountPercent = getDiscountPercentForSize(item, size);
@@ -1243,11 +1239,12 @@ const renderTopDealPrice = (item, size = "M", isTicking = false, showSize = fals
       isTicking,
       className: "lsf-topDealPrice",
       sizeLabel: showSize ? size : "",
+      currency,
     })
   );
 };
 
-const renderPromoPrice = (promo, menu = [], isTicking = false) => {
+const renderPromoPrice = (promo, menu = [], isTicking = false, currency) => {
   const promoPrice = num(promo?.totalPrice);
   const originalTotal = getPromoOriginalTotal(promo, menu);
   const discountPercent = getPromoDiscountPercent(promo, menu);
@@ -1260,6 +1257,7 @@ const renderPromoPrice = (promo, menu = [], isTicking = false) => {
       discountPercent,
       isTicking,
       className: "lsf-topDealPrice lsf-promoPriceStack",
+      currency,
     })
   );
 };
@@ -1614,16 +1612,16 @@ const freezeProductSelectionPrice = (item) => {
   };
 };
 
-const formatTrendingAdjustmentLabel = (trendingPricing) => {
+const formatTrendingAdjustmentLabel = (trendingPricing, currency) => {
   if (!trendingPricing) return "";
 
   const adjustment = roundMoney(trendingPricing.adjustment);
   if (adjustment === 0) return "Precio trending sin ajuste";
 
-  const abs = Math.abs(adjustment).toFixed(2);
+  const abs = formatMoney(Math.abs(adjustment), currency);
   return adjustment > 0
-    ? `Adicional trending +EUR ${abs}`
-    : `Abono trending -EUR ${abs}`;
+    ? `Adicional trending +${abs}`
+    : `Abono trending -${abs}`;
 };
 
 const formatDurationMs = (value) => {
@@ -2159,17 +2157,17 @@ function formatPromoDate(value) {
   }).format(date);
 }
 
-const formatCouponBenefit = (coupon) => {
+const formatCouponBenefit = (coupon, currency) => {
   if (!coupon) return "Sin beneficio disponible";
   if (isDeliveryFreeCouponData(coupon)) return "Envío gratis";
 
   if (coupon.kind === "AMOUNT") {
-    return `Descuento fijo (-EUR ${num(coupon.amount).toFixed(2)})`;
+    return `Descuento fijo (-${formatMoney(num(coupon.amount), currency)})`;
   }
 
   if (coupon.kind === "PERCENT") {
     const percent = num(coupon.percent);
-    const cap = coupon.maxAmount != null ? ` (tope EUR ${num(coupon.maxAmount).toFixed(2)})` : "";
+    const cap = coupon.maxAmount != null ? ` (tope ${formatMoney(num(coupon.maxAmount), currency)})` : "";
     return `Descuento ${percent}%${cap}`;
   }
 
@@ -2424,6 +2422,7 @@ function StorefrontSession() {
   const [promoPickerMessage, setPromoPickerMessage] = useState("");
   const [store, setStore] = useState(null);
   const [partner, setPartner] = useState(null);
+  const currency = storefrontCurrency(partner?.currency);
   const [error, setError] = useState("");
   const [portalReady, setPortalReady] = useState(false);
   const [search, setSearch] = useState("");
@@ -3245,11 +3244,11 @@ function StorefrontSession() {
       const baseKm = Number(partner.deliveryBaseKm || 0);
 
       if (baseFee > 0 && baseKm > 0) {
-        return `Delivery desde EUR${baseFee.toFixed(2)} · ${baseKm} km`;
+        return `Delivery desde ${formatMoney(baseFee, currency)} · ${baseKm} km`;
       }
 
       if (baseFee > 0) {
-        return `Delivery desde EUR${baseFee.toFixed(2)}`;
+        return `Delivery desde ${formatMoney(baseFee, currency)}`;
       }
 
       return "Delivery variable";
@@ -3258,11 +3257,11 @@ function StorefrontSession() {
     const fixedFee = Number(partner.deliveryFeeFixed || 0);
 
     if (fixedFee > 0) {
-      return `Delivery EUR${fixedFee.toFixed(2)}`;
+      return `Delivery ${formatMoney(fixedFee, currency)}`;
     }
 
     return "Delivery activo";
-  }, [partner]);
+  }, [partner, currency]);
   const deliveryMetaLabel = useMemo(() => {
     if (!partner) return "Modo activo";
 
@@ -3604,7 +3603,7 @@ function StorefrontSession() {
     0
   );
   const selectedExtrasLabel = selectedExtras.length
-    ? `${selectedExtras.length} seleccionados · +EUR ${selectedExtrasTotal.toFixed(2)}`
+    ? `${selectedExtras.length} seleccionados · +${formatMoney(selectedExtrasTotal, currency)}`
     : "Opcional";
   const selectedUnitTotal = selectedBasePrice + selectedExtrasTotal;
   const removableIngredients = useMemo(() => getRemovableIngredients(selectedProduct, productSelection.size), [selectedProduct, productSelection.size]);
@@ -4527,7 +4526,7 @@ function StorefrontSession() {
     if (cashPaymentEnabled) {
       methods.push({
         id: "cash",
-        icon: "€",
+        icon: currency,
         title: "Efectivo",
         description: "Paga al recibir o recoger.",
         ready: true,
@@ -4555,7 +4554,7 @@ function StorefrontSession() {
     }
 
     return methods;
-  }, [cashPaymentEnabled, onlinePaymentMethods, paymentPolicySettings, store?.id]);
+  }, [cashPaymentEnabled, onlinePaymentMethods, paymentPolicySettings, store?.id, currency]);
   const visiblePaymentMethods = availablePaymentMethods.filter(method =>
     paymentMethodModalPurpose === "cart" ? method.id !== "cash" : method.id !== "klarna"
   );
@@ -4831,7 +4830,7 @@ function StorefrontSession() {
         return;
       }
       if (cartBelowMinimumPayment) {
-        setCheckoutMessage(`El pedido mínimo en productos, sin portes, es ${formatMoney(minimumPaymentAmount, partner?.currency || "EUR")}. Faltan ${formatMoney(minimumPaymentMissing, partner?.currency || "EUR")}.`);
+        setCheckoutMessage(`El pedido mínimo en productos, sin portes, es ${formatMoney(minimumPaymentAmount, currency)}. Faltan ${formatMoney(minimumPaymentMissing, currency)}.`);
         setCartOpen(true);
         return;
       }
@@ -4910,7 +4909,7 @@ function StorefrontSession() {
         storeId: Number(store?.id),
         cart,
         total: cartTotal,
-        currency: partner?.currency || "EUR",
+        currency,
         paymentMode: normalizedPaymentMode,
         ...(normalizedPaymentMode === "card" ? { paymentMethod: selectedPaymentMethod } : {}),
         scheduledFor: scheduledAt || null,
@@ -5041,7 +5040,7 @@ function StorefrontSession() {
         amount_too_low: "El importe es demasiado bajo para procesar el pago.",
         minimum_payment_not_met: `El pedido mínimo en productos, después de descuentos y sin portes, es ${formatMoney(
           err.response?.data?.minimumPaymentAmount || minimumPaymentAmount,
-          partner?.currency || "EUR"
+          currency
         )}.`,
         stripe_session_url_missing: "No pudimos abrir la página de pago. Inténtalo de nuevo.",
         database_unavailable: "No pudimos conectar con la base de datos. Intentalo de nuevo en unos segundos.",
@@ -5096,7 +5095,7 @@ function StorefrontSession() {
     checkoutContextKey,
     serviceModeIssue,
     orderSelection,
-    partner?.currency,
+    currency,
     partner?.id,
     repeatPhone,
     scheduledAt,
@@ -5161,7 +5160,7 @@ function StorefrontSession() {
     () => cart.some((line) => line?.source === "queue_boost"),
     [cart]
   );
-  const boostCurrency = partner?.currency || "EUR";
+  const boostCurrency = currency;
   const bootsCurrentPosition = Number.isFinite(Number(bootsQueuePosition))
     ? Number(bootsQueuePosition)
     : null;
@@ -5289,7 +5288,7 @@ function StorefrontSession() {
       ? `${incentiveRewardLabel} desbloqueado`
       : `Faltan ${formatMoney(
           incentiveRemaining,
-          partner?.currency || "EUR"
+          currency
         )} para desbloquear ${incentiveRewardLabel}`
     : nextIncentive
     ? `Proximo incentivo: ${nextIncentive.name}`
@@ -5309,7 +5308,7 @@ function StorefrontSession() {
     ? "Sin horario"
     : `Disponible en ${formatDurationMs(nextIncentiveStartsInMs)}`;
   const hasGridIncentiveBanner = Boolean(activeIncentive || nextIncentive);
-  const incentiveCurrency = partner?.currency || "EUR";
+  const incentiveCurrency = currency;
   const gridIncentiveRemainingLabel = formatMoney(incentiveRemaining, incentiveCurrency);
   const gridIncentiveTargetLabel = formatMoney(incentiveTarget, incentiveCurrency);
   const gridIncentiveCurrentLabel = formatMoney(cartProductSubtotal, incentiveCurrency);
@@ -5753,14 +5752,14 @@ function StorefrontSession() {
         {showTrustMeta && renderProductApprovalMeta(item)}
         {availabilityPill ? (
           <div className="lsf-card__dealMeta">
-            <CardSizePrice item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize)}/>
+            <CardSizePrice currency={currency} item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize, currency)}/>
             {availabilityPill}
           </div>
         ) : (
           <div className="lsf-card__price">
-            <CardSizePrice item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => hasTrendingPolicy(item)
-              ? renderTrendingPrice(item, size, false, showSize)
-              : renderStorefrontPrice(item, size, showSize)}/>
+            <CardSizePrice currency={currency} item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => hasTrendingPolicy(item)
+              ? renderTrendingPrice(item, size, false, showSize, currency)
+              : renderStorefrontPrice(item, size, showSize, currency)}/>
           </div>
         )}
         {showTrustMeta && renderProductBuyMessage(item)}
@@ -5802,7 +5801,7 @@ function StorefrontSession() {
                 </div>
               )}
             </div>
-            {renderDirectDiscountBadge(item, incentiveNowMs)}
+            {renderDirectDiscountBadge(item, currency)}
             {renderTrendingBadge(item)}
             {renderTrendingKpis(item) || renderCategoryDealCountdown(item)}
             {renderProductTags(item)}
@@ -5895,7 +5894,7 @@ function StorefrontSession() {
                   </div>
                 </div>
                 <div className="lsf-card__dealMeta">
-                  <CardSizePrice item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize)}/>
+                  <CardSizePrice currency={currency} item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize, currency)}/>
                   {renderTopDealAvailabilityPill(item)}
                 </div>
               </div>
@@ -5979,7 +5978,7 @@ function StorefrontSession() {
         </svg>
       </span>
       <span className="lsf-cartbtn__count">{cartCount}</span>
-      <span className="lsf-cartbtn__total">â‚¬{cartTotal.toFixed(2)}</span>
+      <span className="lsf-cartbtn__total">{formatMoney(cartTotal, currency)}</span>
     </button>
   );
 
@@ -6010,7 +6009,7 @@ function StorefrontSession() {
         </svg>
       </span>
       <span className="lsf-cartbtn__count">{cartCount}</span>
-      <span className="lsf-cartbtn__total">{"\u20AC"}{cartTotal.toFixed(2)}</span>
+      <span className="lsf-cartbtn__total">{formatMoney(cartTotal, currency)}</span>
     </button>
   );
 
@@ -6144,7 +6143,7 @@ function StorefrontSession() {
                 </svg>
               </span>
               <span className="lsf-cartbtn__count">{cartCount}</span>
-              <span className="lsf-cartbtn__total">€{cartTotal.toFixed(2)}</span>
+              <span className="lsf-cartbtn__total">{formatMoney(cartTotal, currency)}</span>
             </button>
             {renderCallButtonSafe()}
           </div>
@@ -6370,7 +6369,7 @@ function StorefrontSession() {
                                     {promo.title}
                                   </div>
                                 </div>
-                                {renderPromoPrice(promo, menuCatalog)}
+                                {renderPromoPrice(promo, menuCatalog, false, currency)}
                               </div>
                             </div>
 
@@ -6455,7 +6454,7 @@ function StorefrontSession() {
                               </div>
 
                               <span className="lsf-upcomingBadge">Proximo</span>
-                              {renderDirectDiscountBadge(item, incentiveNowMs)}
+                              {renderDirectDiscountBadge(item, currency)}
                               {renderOfferRibbon(
                                 formatLaunchCountdown(item.launchAt, now),
                                 "Comienza en:",
@@ -6527,7 +6526,7 @@ function StorefrontSession() {
                                 </div>
                               )}
                             </div>
-                            {renderDirectDiscountBadge(item, incentiveNowMs)}
+                            {renderDirectDiscountBadge(item, currency)}
                             {renderTrendingBadge(item)}
                             {renderClearanceRibbon(item) || renderTrendingKpis(item) ||
                               renderOfferRibbon(
@@ -6575,7 +6574,7 @@ function StorefrontSession() {
       <div className="sf-stickyFooterShell" style={themeStyle}>
         {isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading) && (
           <div className="sf-catalogPayRow">
-            <ViewOrderButton count={cartCount} total={formatMoney(cartTotal, partner?.currency || "EUR")}
+            <ViewOrderButton count={cartCount} total={formatMoney(cartTotal, currency)}
               onClick={handleViewOrder} busy={checkoutLoading} />
           </div>
         )}
@@ -6852,7 +6851,7 @@ function StorefrontSession() {
 
                 {hasTopDealPolicy(selectedProduct) && (
                   <div className={`sf-directDiscountNotice ${isClearanceLine(selectedProduct) ? "sf-directDiscountNotice--clearance" : ""}`}>
-                    <strong>{isClearanceLine(selectedProduct) ? "Liquidación" : getDirectDiscountLabel(selectedProduct.directDiscount)}</strong>
+                    <strong>{isClearanceLine(selectedProduct) ? "Liquidación" : getDirectDiscountLabel(selectedProduct.directDiscount, currency)}</strong>
                     {isClearanceLine(selectedProduct) && <small>Recogida sin pedido mínimo</small>}
                     {isClearanceLine(selectedProduct) && formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs) && <small>Termina en: {formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs)}</small>}
                     {selectedTopDealRemainingQty != null && (
@@ -6927,9 +6926,9 @@ function StorefrontSession() {
                         >
                           <span>{size}</span>
                           {originalPrice > price && price > 0 && (
-                            <em className="sf-sizeChipOldPrice">EUR {originalPrice.toFixed(2)}</em>
+                            <em className="sf-sizeChipOldPrice">{formatMoney(originalPrice, currency)}</em>
                           )}
-                          <strong>EUR {price.toFixed(2)}</strong>
+                          <strong>{formatMoney(price, currency)}</strong>
                         </button>
                       );
                     })}
@@ -6978,7 +6977,7 @@ function StorefrontSession() {
                             <span>{extra.name || extra.ingredientName}
                               {selectedRemovals.some((item) => item.ingredientId === Number(extra.ingredientId)) && <small>Marcado para quitar</small>}
                             </span>
-                            <strong>+EUR {price.toFixed(2)}</strong>
+                            <strong>+{formatMoney(price, currency)}</strong>
                           </label>
                         );
                       })}
@@ -7018,7 +7017,7 @@ function StorefrontSession() {
                   {selectedProduct && productSelection.size && selectedProductMaxQty <= 0
                     ? "Sin unidades disponibles"
                     : productModalReady
-                    ? `Add to cart - EUR ${selectedLineTotal.toFixed(2)}`
+                    ? `Add to cart - ${formatMoney(selectedLineTotal, currency)}`
                     : "Selecciona size"}
                 </button>
               </div>
@@ -7121,7 +7120,7 @@ function StorefrontSession() {
                 Cancelar
               </button>
               <button type="button" className="sf-primaryBtn" onClick={confirmPromoPicker}>
-                Add to cart - EUR {num(pendingPromo.totalPrice).toFixed(2)}
+                Add to cart - {formatMoney(num(pendingPromo.totalPrice), currency)}
               </button>
             </div>
           </div>
@@ -7142,7 +7141,7 @@ function StorefrontSession() {
                     ? checkoutMessage.includes("efectivo")
                       ? "Pedido confirmado"
                       : "Pago recibido"
-                    : cart.length === 0 && checkoutMessage ? "Revisa tu pedido" : `EUR ${cartTotal.toFixed(2)}`}
+                    : cart.length === 0 && checkoutMessage ? "Revisa tu pedido" : `${formatMoney(cartTotal, currency)}`}
                 </h3>
               </div>
               <button
@@ -7255,7 +7254,7 @@ function StorefrontSession() {
                           </small>
                         )}
                         {line.trendingPricing && (
-                          <small>{formatTrendingAdjustmentLabel(line.trendingPricing)}</small>
+                          <small>{formatTrendingAdjustmentLabel(line.trendingPricing, currency)}</small>
                         )}
                         {line.removedIngredients?.length > 0 && <small className="sf-removedIngredients">{ingredientRemovalRows(line).join(" · ")}</small>}
                         {(supportsIngredientRemovals(line) || line.removedIngredients?.length > 0) && (
@@ -7279,10 +7278,10 @@ function StorefrontSession() {
                       <div className="sf-cartRowSide">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? `Ahorras EUR ${Math.abs(num(line.subtotal)).toFixed(2)}`
+                            ? `Ahorras ${formatMoney(Math.abs(num(line.subtotal)), currency)}`
                             : isCouponCartLine(line)
-                            ? `-EUR ${Math.abs(num(line.subtotal)).toFixed(2)}`
-                            : `EUR ${num(line.subtotal).toFixed(2)}`}
+                            ? `-${formatMoney(Math.abs(num(line.subtotal)), currency)}`
+                            : `${formatMoney(num(line.subtotal), currency)}`}
                         </strong>
                         <button
                           type="button"
@@ -7310,37 +7309,37 @@ function StorefrontSession() {
                 <div className="sf-cartFoot">
                   <div className="sf-cartFootLine">
                     <span>Subtotal</span>
-                    <strong>EUR {(cartSubtotal + couponDiscountTotal).toFixed(2)}</strong>
+                    <strong>{formatMoney((cartSubtotal + couponDiscountTotal), currency)}</strong>
                   </div>
                   {couponDiscountTotal > 0 && (
                     <div className="sf-cartFootLine">
                       <span>Descuento en productos</span>
-                      <strong>-EUR {couponDiscountTotal.toFixed(2)}</strong>
+                      <strong>-{formatMoney(couponDiscountTotal, currency)}</strong>
                     </div>
                   )}
                   {deliveryCheckoutFee > 0 && (
                     <div className="sf-cartFootLine">
                       <span>Envío</span>
-                      <strong>EUR {deliveryCheckoutFee.toFixed(2)}</strong>
+                      <strong>{formatMoney(deliveryCheckoutFee, currency)}</strong>
                     </div>
                   )}
                   {shippingCouponDiscount > 0 && (
                     <div className="sf-cartFootLine">
                       <span>Descuento de envío</span>
-                      <strong>-EUR {shippingCouponDiscount.toFixed(2)}</strong>
+                      <strong>-{formatMoney(shippingCouponDiscount, currency)}</strong>
                     </div>
                   )}
                   {hasDeliveryFreeCouponApplied && deliveryCheckoutFee > shippingBenefitFee && (
-                    <div className="sf-cartMinimumNotice">Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta {formatMoney(deliveryCheckoutFee - shippingBenefitFee, partner?.currency || "EUR")}.</div>
+                    <div className="sf-cartMinimumNotice">Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta {formatMoney(deliveryCheckoutFee - shippingBenefitFee, currency)}.</div>
                   )}
                   <div className="sf-cartFootLine sf-cartFootLine--total">
                     <span>Total</span>
-                    <strong>EUR {cartTotal.toFixed(2)}</strong>
+                    <strong>{formatMoney(cartTotal, currency)}</strong>
                   </div>
                   {cartBelowMinimumPayment && (
                     <div className="sf-cartMinimumNotice">
-                      Pedido mínimo {formatMoney(minimumPaymentAmount, partner?.currency || "EUR")} en productos, después de descuentos y sin portes.
-                      Faltan {formatMoney(minimumPaymentMissing, partner?.currency || "EUR")}.
+                      Pedido mínimo {formatMoney(minimumPaymentAmount, currency)} en productos, después de descuentos y sin portes.
+                      Faltan {formatMoney(minimumPaymentMissing, currency)}.
                       <div className="sf-cartMinimumActions">
                         <button type="button" className="sf-primaryBtn" onClick={() => setCartOpen(false)}>Seguir comprando</button>
                         {getStoreServiceMode(store, orderSelection) === "delivery" && storeAllowsPickup(store) && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>Cambiar a recogida</button>}
@@ -7452,7 +7451,7 @@ function StorefrontSession() {
             <div className="sf-cashConfirmBody">
               <div className="sf-cashConfirmAmount">
                 <span>Total a pagar</span>
-                <strong>{formatMoney(cartTotal, partner?.currency || "EUR")}</strong>
+                <strong>{formatMoney(cartTotal, currency)}</strong>
               </div>
               <p>
                 Pagarás en efectivo {getStoreServiceMode(store, orderSelection) === "delivery"
@@ -7493,7 +7492,7 @@ function StorefrontSession() {
       )}
 
       {paymentMethodModalOpen && (
-        <PaymentMethodModal methods={visiblePaymentMethods} total={formatMoney(cartTotal, partner?.currency || "EUR")}
+        <PaymentMethodModal methods={visiblePaymentMethods} total={formatMoney(cartTotal, currency)}
           orderConfirmation={renderOrderConfirmation()}
           busy={checkoutLoading} onClose={closePaymentMethodPicker} onSelect={selectPaymentMethod} />
       )}
@@ -7714,7 +7713,7 @@ function StorefrontSession() {
                             onClick={() => setHalfSize(size)}
                           >
                             <span>{size}</span>
-                            <strong>EUR {price.toFixed(2)}</strong>
+                            <strong>{formatMoney(price, currency)}</strong>
                           </button>
                         );
                       })}
@@ -7763,7 +7762,7 @@ function StorefrontSession() {
                                   onChange={() => toggleHalfExtra(side, extra.ingredientId)}
                                 />
                                 <span>{extra.name || extra.ingredientName}</span>
-                                <strong>+EUR {price.toFixed(2)}</strong>
+                                <strong>+{formatMoney(price, currency)}</strong>
                               </label>
                             );
                           })}
@@ -7779,7 +7778,7 @@ function StorefrontSession() {
               <div className="sf-productPickerActions sf-builderStickyActions">
                 <div className="sf-builderTotal">
                   <span>Total</span>
-                  <strong>EUR {halfGrandTotal.toFixed(2)}</strong>
+                  <strong>{formatMoney(halfGrandTotal, currency)}</strong>
                 </div>
                 <button
                   type="button"
@@ -7788,7 +7787,7 @@ function StorefrontSession() {
                   onClick={addHalfLine}
                 >
                   {halfModalReady
-                    ? `Add to cart - EUR ${halfGrandTotal.toFixed(2)}`
+                    ? `Add to cart - ${formatMoney(halfGrandTotal, currency)}`
                     : "Selecciona size"}
                 </button>
               </div>
@@ -7863,7 +7862,7 @@ function StorefrontSession() {
                             <span>{category.name}</span>
                             <small>
                               {category.selectSize.join(" / ")}
-                              {fromPrice ? ` - base desde EUR ${fromPrice.toFixed(2)}` : ""}
+                              {fromPrice ? ` - base desde ${formatMoney(fromPrice, currency)}` : ""}
                             </small>
                           </button>
                         );
@@ -7877,7 +7876,7 @@ function StorefrontSession() {
                 <>
                 {customVisualMode ? (
                   <Suspense fallback={<div className="sf-customEmptyLine">Abriendo el armado visual…</div>}>
-                    <VisualPizzaBuilder key={selectedCustomCategory.key}
+                    <VisualPizzaBuilder currency={currency} key={selectedCustomCategory.key}
                       category={selectedCustomCategory} size={customSize} qty={Number(customQty || 1)}
                       catalog={scopedCustomIngredientsCatalog} ingredients={customIngredients}
                       loading={customUsesLoading} getUnitPrice={getCustomIngredientUnitPrice}
@@ -7962,7 +7961,7 @@ function StorefrontSession() {
                                   }}
                                 >
                                   <span>{size}</span>
-                                  <strong>EUR {price.toFixed(2)}</strong>
+                                  <strong>{formatMoney(price, currency)}</strong>
                                 </button>
                               );
                             })}
@@ -8088,7 +8087,7 @@ function StorefrontSession() {
                                     <span>
                                       {customUsesLoading
                                         ? "..."
-                                        : `EUR ${getCustomIngredientUnitPrice(ingredient).toFixed(2)}`}
+                                        : `${formatMoney(getCustomIngredientUnitPrice(ingredient), currency)}`}
                                     </span>
                                   </div>
 
@@ -8168,7 +8167,7 @@ function StorefrontSession() {
                                           ))}
                                         </div>
                                         <strong>
-                                          EUR {getCustomIngredientPrice(activeSelection).toFixed(2)}
+                                          {formatMoney(getCustomIngredientPrice(activeSelection), currency)}
                                         </strong>
                                         <button
                                           type="button"
@@ -8195,7 +8194,7 @@ function StorefrontSession() {
                 <div className="sf-productPickerActions sf-builderStickyActions">
                   <div className="sf-builderTotal">
                     <span>Total armado</span>
-                    <strong>EUR {customGrandTotal.toFixed(2)}</strong>
+                    <strong>{formatMoney(customGrandTotal, currency)}</strong>
                   </div>
                   <button
                     type="button"
@@ -8204,7 +8203,7 @@ function StorefrontSession() {
                     onClick={addCustomLine}
                   >
                     {customReady
-                      ? `Add to cart - EUR ${customGrandTotal.toFixed(2)}`
+                      ? `Add to cart - ${formatMoney(customGrandTotal, currency)}`
                       : "Completa la personalizacion"}
                   </button>
                 </div>
@@ -8729,6 +8728,7 @@ function StorefrontSession() {
       />
 
       <CouponInfoModal
+        currency={currency}
         open={couponInfoOpen}
         data={couponInfoData}
         validating={couponLoading}
@@ -8762,6 +8762,7 @@ function StorefrontSession() {
       />
 
       <StorefrontTermsGateModal
+        currency={currency}
         open={portalReady && !termsAccepted}
         partnerName={partner?.name || store?.partnerName || store?.storeName}
         onAccept={acceptStorefrontTerms}

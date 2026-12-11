@@ -1,12 +1,12 @@
 # PRO-01 — acciones de producto y revisión del plan
 
-11 de diciembre de 2026. Implementada y verificada localmente; pendiente de publicación.
+11 de diciembre de 2026. Publicada y verificada en producción.
 
 ## Cambio
 
 «Volver al menú» cierra la selección sin añadir al carrito. «Añadir · importe» conserva el alta existente y el formato de `Partner.currency`. Se aplica a producto, promoción, mitad y mitad y armado personalizado; «Cantidad» y «Tamaño» sustituyen las etiquetas inglesas.
 
-Tras añadir aparece una confirmación con cantidad, nombre e importe de esa línea del carrito. No es el total final con descuentos o envío: «Ver pedido» conserva ese cálculo. El aviso es una región accesible, se puede cerrar y desaparece al abrir otra selección o el carrito. Solo se conserva en memoria dentro del contexto existente de partner/sucursal; no crea almacenamiento ni configuración.
+Tras añadir aparece una confirmación fija en pantalla con cantidad, nombre e importe de esa línea del carrito, visible aunque la carta esté desplazada. No es el total final con descuentos o envío: «Ver pedido» conserva ese cálculo. El aviso es una región accesible, se puede cerrar y desaparece al abrir otra selección o el carrito. Solo se conserva en memoria dentro del contexto existente de partner/sucursal; no crea almacenamiento ni configuración.
 
 Las selecciones incompletas indican tamaño, base o ingrediente pendiente. Las promociones señalan la categoría y cantidad que falta usando sus reglas actuales. Los constructores conservan la selección de bases, sus permisos, el catálogo, extras, ingredientes, precios y validaciones del servidor. Volver no confirma una receta; el constructor sigue reiniciando la selección al abrirse, como antes.
 
@@ -18,13 +18,22 @@ Las selecciones incompletas indican tamaño, base o ingrediente pendiente. Las p
 - Navegador local con componentes reales, dos negocios EUR/USD y modos comercial/Volta. Volver conserva el pedido; añadir incrementa y muestra confirmación; otra pizzería no hereda ese aviso. Botones, total y mensajes de mitad y mitad y armado revisados a 320 px.
 - Sin llamadas de pago ni pedidos reales. La entrada y API de prueba se excluyen de la compilación.
 
-La nota `storefrontProductNavigationAnnouncementDraft` está traducida a ES/EN/IT/FR/PT y fuera del feed. Publicarla solo cuando el storefront esté desplegado y verificado. No requiere migraciones ni cambios funcionales de backend.
+## Publicación y comprobación en producción
+
+Backend `62799e4` publicado primero (Railway `b57539ce-e7fd-4b0c-89df-fd8d658144b0`, SUCCESS), seguido por storefront `d454f74` (`0033d841-4ad6-4043-852e-7ddf4cde88e3`, SUCCESS). La revisión detectó que el aviso podía quedar fuera de pantalla al desplazar la carta. Corregido en `3bf9184` (`d7c09faf-b15c-49c9-b713-f8afe4647133`, SUCCESS), con aviso fijo comprobado a 320 px. Producción sirve `main.c610eabf.js` y `main.e7602e15.css`.
+
+- MyCrushPizza / Plaza Diario: volver mantiene el producto previo y 10,99 EUR. Añadir 4 Quesos incorpora exactamente una unidad a 10,19 EUR y muestra su confirmación; carrito de dos productos a 21,18 EUR. Retirada solo la unidad de prueba: vuelve a 10,99 EUR y conserva la programación. Comprobados retornos de mitades y armado personalizado, bloqueo sin ingredientes y categoría pendiente de promoción sin añadir productos.
+- Volta Pizza Demo / Demo Central: volver mantiene el carrito vacío; sin tamaño elegido, añadir está deshabilitado. Seleccionar M y añadir incorpora Demo Pepperoni Boost a 13,64 EUR y confirma ese importe. Retirado el producto de prueba; carrito vacío. No hereda carrito ni aviso de MyCrushPizza.
+- Comparados 24 campos de configuración pública, incluidas tiendas y horarios, en los 11 negocios: sin cambios. La disponibilidad calculada según la hora queda excluida de la comparación. Ambas marcas revisadas en navegador usan EUR; monedas distintas verificadas localmente.
+- Sin pedidos, cobros, migraciones ni configuraciones nuevas. Captura: `outputs/pro01-produccion-confirmacion.jpg`; comparación: `outputs/pro01-production-config-check.json`; registro: `outputs/storefront-pro01-publicacion.json` en el workspace de la auditoría.
+
+La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/PT, se incorpora al feed después de verificar el storefront, mediante backend `a8dce2b`. Las 12 pruebas del catálogo de avisos pasan tras activarla.
 
 ## Pendientes ajustados al código actual
 
 | Prioridad | Tarea | Estado y siguiente paso |
 | --- | --- | --- |
-| P1 | PRO-01: acciones de producto | Implementada localmente; publicar y comprobar producción. La moneda ya quedó publicada en SAS-04. |
+| P1 | PRO-01: acciones de producto | Publicada y comprobada en producción. La moneda ya quedó publicada en SAS-04. |
 | P1 | PAG-02: identidad en pago | `CHECKOUT_DISPLAY_NAME` sigue global en el resumen Stripe. Reutilizar `Partner.name` para el pedido y acordar cómo presentar al cobrador. Revisar también el titular fijo de los términos; no inventar una razón social a partir de un nombre comercial. |
 | P1 | ENT-03: tiendas sin horarios | El servidor permite compra inmediata y genera franjas de respaldo 14:00–23:30. Decidir la política y tratar los datos existentes antes de cambiarla. Reutilizar `StoreHours`. |
 | P1 | QA-01: aceptación | P0, disponibilidad, destino, botón y moneda ya tienen evidencia; PRO-01 añade las comprobaciones anteriores. Sigue abierta para PAG-02 y ENT-03, sin reconstruir suites. |

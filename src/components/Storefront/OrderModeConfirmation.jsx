@@ -1,6 +1,6 @@
 import "../../styles/OrderModeConfirmation.css";
 
-export default function OrderModeConfirmation({ serviceMode, address, addressLine2, storeName, onChange, busy, issue }) {
+export default function OrderModeConfirmation({ partnerName, serviceMode, address, addressLine2, storeName, onChange, busy, issue }) {
   const delivery = serviceMode === "delivery";
   return (
     <section className={`sf-orderMode sf-orderMode--${delivery ? "delivery" : "pickup"}`} aria-label="Modalidad del pedido">
@@ -15,6 +15,7 @@ export default function OrderModeConfirmation({ serviceMode, address, addressLin
           </div>
         </div>
         <div className="sf-orderMode__copy">
+          {partnerName && <p className="sf-orderMode__business">Pedido en <strong>{partnerName}</strong></p>}
           <p>{delivery ? "Tu pedido será entregado en:" : "Tendrás que recoger tu pedido en:"}</p>
           {!delivery && <strong className="sf-orderMode__destination">{storeName}</strong>}
           <span className="sf-orderMode__destination">{address || "Dirección pendiente de confirmar"}</span>

@@ -51,7 +51,7 @@ const TRENDING_TAB = "__TRENDING__";
 const TOP_DEAL_TAB = "__TOP_DEAL__";
 const PROMOS_TAB = "__PROMOS__";
 const UPCOMING_TAB = "__UPCOMING__";
-const STOREFRONT_TERMS_VERSION = "2026-05-full-legal-v3";
+const STOREFRONT_TERMS_VERSION = "2026-12-platform-identity-v4";
 const STOREFRONT_TERMS_KEY = `volta_storefront_terms_${STOREFRONT_TERMS_VERSION}`;
 const STOREFRONT_VISITOR_KEY = "volta_storefront_visitor_id";
 const DELIVERY_SELECTION_KEY = "volta_storefront_delivery_selection";
@@ -1042,7 +1042,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
   );
 }
 
-function StorefrontTermsGateModal({ open, onAccept, partnerName, currency }) {
+export function StorefrontTermsGateModal({ open, onAccept, partnerName, currency, paymentCollector }) {
   if (!open) return null;
 
   return (
@@ -1068,11 +1068,16 @@ function StorefrontTermsGateModal({ open, onAccept, partnerName, currency }) {
             esta aceptacion.
           </p>
 
-          <h4>Identificacion del responsable</h4>
+          <h4>Restaurante del pedido</h4>
           <p>
-            MYCRUSHPIZZA, S.L. - CIF B-21998257. Plaza San Antonio 1 - Local A,
-            32004 Ourense (Espana). Contacto: mycrushpizzaspain@gmail.com.
+            Tu pedido corresponde a <strong>{partnerName || "la pizzería seleccionada"}</strong>.
           </p>
+          <h4>Plataforma y cobro online</h4>
+          <p>{paymentCollector?.displayName || "Volta Pizza"} gestiona el cobro online y posteriormente liquida el importe correspondiente al restaurante.</p>
+          {paymentCollector?.legalName && <p>
+            {paymentCollector.legalName} - NIF {paymentCollector.taxId}. {paymentCollector.address}.
+            {paymentCollector.contactEmail && <> Contacto: {paymentCollector.contactEmail}.</>}
+          </p>}
 
           <h4>Terminos de compra</h4>
           <ul>
@@ -4657,6 +4662,7 @@ function StorefrontSession() {
 
   const renderOrderConfirmation = () => (
     <OrderModeConfirmation
+      partnerName={partner?.name || store?.partnerName || store?.storeName}
       serviceMode={selectedServiceMode}
       storeName={store?.storeName || orderSelection?.storeName || storeSlug}
       address={selectedServiceMode === "delivery"
@@ -7374,6 +7380,7 @@ function StorefrontSession() {
                   )}
                   {renderOrderConfirmation()}
                   <div className="sf-cartPaymentPanel">
+                    {selectedCheckoutPaymentMode !== "cash" && <p className="sf-paymentCollector">Cobro gestionado por {partner?.paymentCollector?.displayName || "Volta Pizza"}.</p>}
                     <div className="sf-cartPaymentHead">
                       <span>Método de pago</span>
                       <small>
@@ -7463,7 +7470,7 @@ function StorefrontSession() {
           >
             <div className="sf-cashConfirmHero">
               <h3 id="sf-cashConfirmTitle">Pagar en efectivo</h3>
-              <span>Confirma tu pedido</span>
+              <span>Confirma tu pedido en {partner?.name || store?.partnerName || store?.storeName}</span>
             </div>
 
             <div className="sf-cashConfirmBody">
@@ -7511,6 +7518,7 @@ function StorefrontSession() {
 
       {paymentMethodModalOpen && (
         <PaymentMethodModal methods={visiblePaymentMethods} total={formatMoney(cartTotal, currency)}
+          collectorName={partner?.paymentCollector?.displayName || "Volta Pizza"}
           orderConfirmation={renderOrderConfirmation()}
           busy={checkoutLoading} onClose={closePaymentMethodPicker} onSelect={selectPaymentMethod} />
       )}
@@ -8786,6 +8794,7 @@ function StorefrontSession() {
       />
 
       <StorefrontTermsGateModal
+        paymentCollector={partner?.paymentCollector}
         currency={currency}
         open={portalReady && !termsAccepted}
         partnerName={partner?.name || store?.partnerName || store?.storeName}

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import StorePage from './StorePage';
+import StorePage, { StorefrontTermsGateModal } from './StorePage';
 import api from '../services/api';
 
 let mockSlug = 'a';
@@ -22,7 +22,7 @@ beforeEach(()=>{
   window.scrollTo=jest.fn();Element.prototype.scrollTo=jest.fn();
   api.post.mockResolvedValue({});
   api.get.mockImplementation(async path=>{
-    if(path.startsWith('/partners/')) return {id:mockSlug==='a'?1:2,slug:mockSlug,name:`Negocio ${mockSlug}`,currency:mockSlug==='a'?'EUR':'USD'};
+    if(path.startsWith('/partners/')) return {id:mockSlug==='a'?1:2,slug:mockSlug,name:`Negocio ${mockSlug}`,currency:mockSlug==='a'?'EUR':'USD',paymentCollector:{displayName:'Plataforma común'}};
     if(path.endsWith('/menu')) return {store:{id:mockSlug==='a'?1:2,partnerId:mockSlug==='a'?1:2,slug:'centro',storeName:'Centro',pickupEnabled:true},menu:[product(mockSlug),product(mockSlug,2)]};
     if(path.includes('/availability/'))return {acceptingOrders:true,serviceOpen:true,days:[],paymentMethods:['card']};
     return [];
@@ -51,6 +51,30 @@ test.each([['a','€'],['b','US$']])('return does not add; a completed product a
   fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
   expect(document.querySelector('.sf-cartList')).toHaveTextContent(`20,00 ${symbol}`);
   expect(status()).not.toBeInTheDocument();
+  expect(screen.getByRole('region', {name:'Modalidad del pedido'})).toHaveTextContent(`Pedido en Negocio ${slug}`);
+  fireEvent.click(screen.getByRole('radio', {name:/Tarjeta/}));
+  const payment = screen.getByRole('dialog', {name:'¿Cómo quieres pagar?'});
+  expect(within(payment).getByRole('region', {name:'Modalidad del pedido'})).toHaveTextContent(`Pedido en Negocio ${slug}`);
+  expect(payment).not.toHaveTextContent(`Negocio ${slug === 'a' ? 'b' : 'a'}`);
+  expect(payment).toHaveTextContent('Cobro gestionado por Plataforma común.');
+  expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session', expect.anything());
+});
+
+test('terms use the selected commercial identity and the platform identity from the API',()=>{
+  const collector = {displayName:'Plataforma común',legalName:'Operador de prueba SL',taxId:'TEST-123',address:'Dirección de prueba',contactEmail:'soporte@example.test'};
+  const onAccept = jest.fn();
+  const view = render(<StorefrontTermsGateModal open partnerName="Pizzería A" currency="EUR" paymentCollector={collector} onAccept={onAccept}/>);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('Tu pedido corresponde a Pizzería A');
+  expect(dialog).toHaveTextContent('Plataforma común gestiona el cobro online');
+  expect(dialog).toHaveTextContent('Operador de prueba SL - NIF TEST-123');
+  expect(dialog).not.toHaveTextContent('MYCRUSHPIZZA');
+  view.rerender(<StorefrontTermsGateModal open partnerName="Pizzería B" currency="USD" paymentCollector={collector} onAccept={onAccept}/>);
+  expect(dialog).toHaveTextContent('Tu pedido corresponde a Pizzería B');
+  expect(dialog).not.toHaveTextContent('Pizzería A');
+  expect(dialog).toHaveTextContent('Precios en USD');
+  fireEvent.click(screen.getByRole('button',{name:'Acepto y entrar'}));
+  expect(onAccept).toHaveBeenCalledTimes(1);
 });
 
 test('half-and-half returns without adding and keeps its existing price rule when added',async()=>{

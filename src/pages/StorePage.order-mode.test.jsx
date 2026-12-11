@@ -76,12 +76,13 @@ async function changeTo(mode) {
 test.each(['delivery', 'pickup'])('%s shows its full destination immediately before payment choices', async mode => {
   const block = await openCart(mode);
   expect(block).toHaveTextContent(mode === 'delivery' ? 'ENTREGA A DOMICILIO' : 'RECOGIDA EN TIENDA');
+  expect(block).toHaveTextContent('Pedido en Test');
   expect(block).toHaveTextContent(mode === 'delivery' ? 'Tu pedido será entregado en:Calle Mayor 122B' : 'Tendrás que recoger tu pedido en:CentroPlaza del Sol 5, Madrid');
   expect(block.nextElementSibling).toHaveClass('sf-cartPaymentPanel');
   expect(total()).toBe(mode === 'delivery' ? '23,00 €' : '20,00 €');
   fireEvent.click(screen.getByRole('radio', { name: /Tarjeta/ }));
   const picker = screen.getByRole('dialog', { name: '¿Cómo quieres pagar?' });
-  expect(within(picker).getByRole('region').nextElementSibling).toHaveClass('sf-paymentMethodGrid');
+  expect(within(picker).getByRole('region').nextElementSibling).toHaveTextContent('Cobro gestionado por Volta Pizza.');
 });
 
 test.each(['delivery', 'pickup'])('%s switches through the existing editor, preserving products and chosen payment', async from => {
@@ -95,6 +96,7 @@ test.each(['delivery', 'pickup'])('%s switches through the existing editor, pres
   expect(JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro')).items).toEqual([expect.objectContaining({ pizzaId: 1, qty: 2 })]);
   expect(mockLocation.state.checkoutResume).toBeUndefined();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+  expect(await screen.findByText('Confirma tu pedido en Test')).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pedido en efectivo' }));
   await waitFor(() => expect(sessions()).toHaveLength(1));
   expect(sessions()[0][1]).toEqual(expect.objectContaining({ total: to === 'delivery' ? 23 : 20, paymentMode: 'cash',

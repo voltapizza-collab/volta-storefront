@@ -34,7 +34,7 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | Prioridad | Tarea | Estado y siguiente paso |
 | --- | --- | --- |
 | P1 | PRO-01: acciones de producto | Publicada y comprobada en producción. La moneda ya quedó publicada en SAS-04. |
-| P1 | PAG-02: identidad en pago | `CHECKOUT_DISPLAY_NAME` sigue global en el resumen Stripe. Reutilizar `Partner.name` para el pedido y acordar cómo presentar al cobrador. Revisar también el titular fijo de los términos; no inventar una razón social a partir de un nombre comercial. |
+| P1 | PAG-02: identidad en pago | Implementada localmente: `Partner.name` identifica el pedido y Volta figura como gestor del cobro, según modelo confirmado. Términos reutilizan identidad de Volta del contrato. Pendientes publicación y pantalla alojada Stripe en modo de prueba. Véase [PAG-02](storefront-payment-identity.md). |
 | P1 | ENT-03: tiendas sin horarios | El servidor permite compra inmediata y genera franjas de respaldo 14:00–23:30. Decidir la política y tratar los datos existentes antes de cambiarla. Reutilizar `StoreHours`. |
 | P1 | QA-01: aceptación | P0, disponibilidad, destino, botón y moneda ya tienen evidencia; PRO-01 añade las comprobaciones anteriores. Sigue abierta para PAG-02 y ENT-03, sin reconstruir suites. |
 | P2 | CFG-01: marca de entrada | `StoreGate` usa nombre/logo; faltan los colores/tipografía del tema existente. |

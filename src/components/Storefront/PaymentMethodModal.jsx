@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import "../../styles/PaymentMethods.css";
 
-export default function PaymentMethodModal({ methods, total, busy, onClose, onSelect, orderConfirmation }) {
+export default function PaymentMethodModal({ methods, total, busy, onClose, onSelect, orderConfirmation, collectorName }) {
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -39,6 +39,7 @@ export default function PaymentMethodModal({ methods, total, busy, onClose, onSe
           <button type="button" className="sf-modalCloseBtn" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
         </div>
         {orderConfirmation}
+        {collectorName && <p className="sf-paymentCollector">Cobro gestionado por {collectorName}.</p>}
         <div className="sf-paymentMethodGrid">
           {methods.map((method) => (
             <button key={method.id} type="button"

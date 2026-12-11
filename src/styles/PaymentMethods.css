@@ -16,6 +16,7 @@
 }
 
 .sf-paymentMethodModal .sf-paymentMethodCard { min-height: 84px; }
+.sf-paymentCollector { margin: 0 0 12px; font-size: .88rem; line-height: 1.4; overflow-wrap: anywhere; }
 .sf-paymentMethodModal .sf-paymentMethodCard:focus-visible {
   outline: 3px solid #8034ef;
   outline-offset: 3px;

@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
+import { useCallback, useState } from "react";
 import PartnerLogo from "./PartnerLogo";
+import LiveStoreAvailability from "./Storefront/StoreAvailabilityNotice";
 import "../styles/Storefront.css";
 
 export default function StoreGate({ partner: suppliedPartner, store, loading = false, error = "" }) {
@@ -7,14 +9,23 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
   const partner = suppliedPartner || store?.partner;
   const name = partner?.name || store?.storeName || partner?.slug || "Pizzería";
   const canOrder = Boolean(partner?.slug && !loading && !error);
+  const [availabilityByStore, setAvailabilityByStore] = useState({});
+  const rememberAvailability = useCallback((id, availability) => {
+    setAvailabilityByStore(previous => ({ ...previous, [id]: availability }));
+  }, []);
+  const activeStores = (partner?.stores || []).filter(candidate => candidate.active !== false);
+  const availableStores = activeStores.filter(candidate => candidate.acceptingOrders !== false &&
+    (candidate.pickupEnabled !== false || candidate.deliveryEnabled !== false));
+  const targetStore = store || (availableStores.length === 1 ? availableStores[0] : activeStores.length === 1 ? activeStores[0] : null);
+  const availability = availabilityByStore[targetStore?.id];
+  const canSchedule = availability?.acceptingOrders && availability?.requiresSchedule &&
+    availability?.days?.some(day => day.slots?.some(slot => Date.parse(slot.scheduledFor) > Date.now()));
+  const actionLabel = targetStore
+    ? availability?.acceptingOrders && availability?.serviceOpen ? "Pedir en línea" : canSchedule ? "Ver carta y programar" : "Ver carta"
+    : "Elegir tienda";
 
   const handleOrder = () => {
     if (!canOrder) return;
-    const availableStores = (partner.stores || []).filter(
-      (candidate) => candidate.active !== false && candidate.acceptingOrders !== false &&
-        (candidate.pickupEnabled !== false || candidate.deliveryEnabled !== false)
-    );
-    const targetStore = store || (availableStores.length === 1 ? availableStores[0] : null);
     const deliveryOnly = targetStore?.pickupEnabled === false && targetStore?.deliveryEnabled !== false;
     const directPickup = targetStore?.slug && !deliveryOnly;
     if (directPickup) {
@@ -50,9 +61,13 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
             />
           )}
         </div>
+        {!loading && !error && <div className="sf-availabilityList">
+          {(store ? [store] : partner?.stores || []).filter(candidate => candidate.active !== false).map(candidate =>
+            <LiveStoreAvailability key={`${partner?.slug}:${candidate.id}`} store={candidate} onAvailabilityChange={rememberAvailability} />)}
+        </div>}
         <button type="button" className="mcp-orderButton" onClick={handleOrder}
-          disabled={!canOrder} aria-label={`Pedir en línea - ${name}`}>
-          Pedir en línea
+          disabled={!canOrder} aria-label={`${actionLabel} - ${name}`}>
+          {actionLabel}
         </button>
       </section>
     </main>

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import PartnerOrderPage from './PartnerOrderPage';
 import StoreGate from '../components/StoreGate';
@@ -52,8 +52,8 @@ test('switching partners clears the address and ignores the old delivery respons
 test.each([ourense, vigo])('city $city with one store enters immediately without a store list', async store => {
   localStorage.setItem('volta-pickup-stores:test', '["ary"]');
   await show([ourense, vigo]); pickup();
-  expect(screen.queryByText('Plaza de Ary')).not.toBeInTheDocument();
-  expect(screen.queryByText('Vigo demo')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).queryByText('Plaza de Ary')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).queryByText('Vigo demo')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: new RegExp(store.city) }));
   expect(mockNavigate).toHaveBeenCalledTimes(1);
   expect(mockNavigate).toHaveBeenCalledWith(`/test/${store.slug}`, expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'pickup', storeName: store.storeName }) }));
@@ -65,20 +65,20 @@ test('multiple stores show names and addresses only after selecting their city; 
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(screen.getByText('Plaza de Ary 1')).toBeInTheDocument();
   expect(screen.getByText('Calle Centro 3')).toBeInTheDocument();
-  expect(screen.queryByText('Vigo demo')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).queryByText('Vigo demo')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   pickup();
-  expect(screen.queryByText('Plaza de Ary')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).queryByText('Plaza de Ary')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Ourense/ }));
-  fireEvent.click(screen.getByRole('button', { name: /Disponible Centro/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Ver carta Centro/ }));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/centro');
 });
 test('a single city skips city selection and missing-city stores remain reachable', async () => {
   await show([ourense, { ...second, city: ' OURENSE ' }]); pickup();
   expect(screen.queryByText('Ciudades disponibles')).not.toBeInTheDocument();
-  expect(screen.getByText('Plaza de Ary')).toBeInTheDocument();
-  expect(screen.getByText('Centro')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).getByText('Plaza de Ary')).toBeInTheDocument();
+  expect(within(screen.getByRole('dialog')).getByText('Centro')).toBeInTheDocument();
 });
 test('stores without a city have their own reachable choice', async () => {
   await show([ourense, { ...vigo, city: '' }]); pickup();
@@ -95,12 +95,12 @@ test('return from delivery with one pickup store skips the modal and clears deli
 });
 test.each(['paused', 'outside_hours'])('single-store gate keeps %s available and ignores disabled stores', orderStatus => {
   render(<StoreGate partner={{ slug: 'test', name: 'Test', stores: [{ ...ourense, orderStatus }, { ...vigo, active: false }] }} />);
-  fireEvent.click(screen.getByRole('button', { name: /Pedir en línea/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Ver carta|Elegir tienda/ }));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/ary');
 });
 test('single delivery-only store still asks for coverage and never forces pickup', () => {
   render(<StoreGate partner={{ slug: 'test', name: 'Test', stores: [{ ...ourense, pickupEnabled: false }] }} />);
-  fireEvent.click(screen.getByRole('button', { name: /Pedir en línea/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Ver carta|Elegir tienda/ }));
   expect(mockNavigate).toHaveBeenCalledWith('/test/order', expect.objectContaining({ state: expect.objectContaining({ startServiceMode: 'delivery' }) }));
 });
 test('no eligible stores and errors do not navigate; loading gate is disabled', async () => {
@@ -108,7 +108,7 @@ test('no eligible stores and errors do not navigate; loading gate is disabled', 
   expect(screen.getByText('Cerrado')).toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
   render(<StoreGate loading partner={{ slug: 'test', stores: [ourense] }} />);
-  expect(screen.getByRole('button', { name: /Pedir en línea/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /Ver carta|Elegir tienda/ })).toBeDisabled();
 });
 test('failed or unfinished partner loading cannot open selection', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});

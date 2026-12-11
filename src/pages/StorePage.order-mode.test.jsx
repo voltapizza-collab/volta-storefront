@@ -101,9 +101,13 @@ test.each(['delivery', 'pickup'])('%s switches through the existing editor, pres
     delivery: expect.objectContaining({ method: to === 'delivery' ? 'COURIER' : 'PICKUP', address: to === 'delivery' ? 'Calle Nueva 8' : '', deliveryFee: to === 'delivery' ? 3 : 0 }) }));
 });
 
-test('Pay now also shows the confirmation and returns from editing to checkout', async () => {
+test('Ver pedido keeps quantity and total visible and opens cart review before payment', async () => {
   render(<App />);
-  fireEvent.click((await screen.findAllByRole('button', { name: /Pay now/ }))[0]);
+  const viewOrder = (await screen.findAllByRole('button', { name: /Ver pedido, 2 productos, 23,00\s€/ }))[0];
+  expect(viewOrder).toHaveTextContent('2Ver pedido23,00 €');
+  fireEvent.click(viewOrder);
+  expect(screen.queryByRole('dialog', { name: '¿Cómo quieres pagar?' })).not.toBeInTheDocument();
+  expect(sessions()).toHaveLength(0);
   expect(screen.getByRole('region', { name: 'Modalidad del pedido' })).toHaveTextContent('Calle Mayor 12');
   await changeTo('pickup');
   expect(screen.getByRole('radiogroup', { name: 'Método de pago' })).toBeInTheDocument();
@@ -229,7 +233,7 @@ test('changing stores preserves the source cart and checks the new store minimum
   partner.minimumPaymentAmount = 25;
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar modalidad' }));
   fireEvent.click(await screen.findByRole('button', { name: /Recoger En tienda/ }));
-  fireEvent.click(screen.getByRole('button', { name: /Disponible Norte/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Ver carta Norte/ }));
   const block = await screen.findByRole('region', { name: 'Modalidad del pedido' });
   expect(block).toHaveTextContent('NorteCalle Norte 9');
   expect(screen.getByText(/Has cambiado de tienda/)).toBeInTheDocument();
@@ -295,7 +299,7 @@ test('a cart change while availability is pending cannot submit an outdated chec
   fireEvent.click(screen.getByRole('button', { name: 'Pagar ahora' }));
   expect(screen.getByRole('button', { name: 'Cambiar modalidad' })).toBeDisabled();
   fireEvent.click(document.querySelector('.sf-cartRemoveBtn'));
-  await act(async () => finish({ acceptingOrders: true, days: [] }));
+  await act(async () => finish({ acceptingOrders: true, serviceOpen: true, days: [] }));
   expect(sessions()).toHaveLength(0);
   expect(await screen.findByText(/El pedido ha cambiado/)).toBeInTheDocument();
 });

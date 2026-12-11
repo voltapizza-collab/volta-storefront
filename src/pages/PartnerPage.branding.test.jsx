@@ -12,6 +12,22 @@ jest.mock("react-router-dom", () => ({ useNavigate: jest.fn(), useParams: jest.f
 const partner = { id: 20, slug: "pizzeria-nueva", name: "Pizzería Nueva", brandLogoUrl: "https://example.com/nueva.png" };
 const navigate = jest.fn();
 
+test.each([
+  [{ acceptingOrders: true, serviceOpen: true }, 'Disponible ahora', 'Pedir en línea'],
+  [{ acceptingOrders: false, serviceOpen: false }, 'Pedidos online cerrados', 'Ver carta'],
+  [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true, operationsPaused: true }, 'Pedidos para ahora en pausa', 'Ver carta y programar'],
+  [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true }, 'Fuera de horario', 'Ver carta y programar'],
+])('entrance uses server availability and offers the appropriate action: %s', async (availability, title, action) => {
+  const store = { id: 8, slug: 'centro', storeName: 'Centro' };
+  api.get.mockImplementation(async path => path.startsWith('/partners/') ? { ...partner, stores: [store] } : {
+    ...availability, timeZone: 'Europe/Madrid', days: [{ slots: [{ scheduledFor: '2099-01-02T17:00:00Z' }] }],
+  });
+  render(<PartnerPage />);
+  await screen.findByText(title);
+  expect(screen.getByRole('button', { name: `${action} - ${partner.name}` })).toBeEnabled();
+  expect(api.get).toHaveBeenCalledWith('/api/checkout/availability/8');
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   useParams.mockReturnValue({ partnerSlug: partner.slug });
@@ -22,7 +38,7 @@ beforeEach(() => {
 test("a new business shows its uploaded logo and opens its own order route", async () => {
   render(<PartnerPage />);
   expect(await screen.findByRole("img", { name: partner.name })).toHaveAttribute("src", partner.brandLogoUrl);
-  fireEvent.click(screen.getByRole("button", { name: `Pedir en línea - ${partner.name}` }));
+  fireEvent.click(screen.getByRole("button", { name: `Elegir tienda - ${partner.name}` }));
   expect(navigate).toHaveBeenCalledWith(`/${partner.slug}/order`, expect.objectContaining({ state: { orderTrail: "landing", partnerName: partner.name } }));
 });
 
@@ -31,7 +47,7 @@ test("a business without a logo displays its own name and can receive orders", a
   render(<PartnerPage />);
   expect(await screen.findByRole("heading", { name: partner.name })).toBeVisible();
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: `Pedir en línea - ${partner.name}` })).toBeEnabled();
+  expect(screen.getByRole("button", { name: `Elegir tienda - ${partner.name}` })).toBeEnabled();
   expect(screen.queryByText(/MyCrush/)).not.toBeInTheDocument();
 });
 
@@ -40,7 +56,7 @@ test("a broken logo disappears while the business name and order button remain",
   fireEvent.error(await screen.findByRole("img", { name: partner.name }));
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: partner.name })).toBeVisible();
-  expect(screen.getByRole("button", { name: `Pedir en línea - ${partner.name}` })).toBeEnabled();
+  expect(screen.getByRole("button", { name: `Elegir tienda - ${partner.name}` })).toBeEnabled();
 });
 
 test("MyCrushPizza uses the same gate and gives priority to a new uploaded logo", async () => {
@@ -49,7 +65,7 @@ test("MyCrushPizza uses the same gate and gives priority to a new uploaded logo"
   render(<PartnerPage />);
   expect(await screen.findByRole("img", { name: "MyCrushPizza" })).toHaveAttribute("src", partner.brandLogoUrl);
   expect(screen.getByRole("main")).toHaveClass("mcp-landing");
-  expect(screen.getByRole("button", { name: "Pedir en línea - MyCrushPizza" })).toHaveClass("mcp-orderButton");
+  expect(screen.getByRole("button", { name: "Elegir tienda - MyCrushPizza" })).toHaveClass("mcp-orderButton");
 });
 
 test("a slow response never flashes a temporary MyCrushPizza logo before the definitive image", async () => {
@@ -70,7 +86,7 @@ test("every new business uses the same entrance design and Spanish order button"
   render(<PartnerPage />);
   await screen.findByRole("img", { name: partner.name });
   expect(screen.getByRole("main")).toHaveClass("mcp-landing");
-  expect(screen.getByRole("button", { name: `Pedir en línea - ${partner.name}` })).toHaveClass("mcp-orderButton");
+  expect(screen.getByRole("button", { name: `Elegir tienda - ${partner.name}` })).toHaveClass("mcp-orderButton");
   expect(screen.queryByText("Order Here")).not.toBeInTheDocument();
 });
 

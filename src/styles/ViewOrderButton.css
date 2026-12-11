@@ -1,0 +1,6 @@
+.sf-shell .sf-viewOrderBtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-width: 0; min-height: 52px; box-sizing: border-box; border: 0; border-radius: 14px; padding: 10px 14px; background: var(--sf-theme-primary, #3b008b); color: var(--sf-theme-on-primary, #fff); font: inherit; font-size: 14px; font-weight: 750; cursor: pointer; }
+.sf-viewOrderBtn > strong { margin-left: auto; white-space: nowrap; }
+.sf-viewOrderBtn__count { min-width: 24px; padding: 3px; border-radius: 6px; background: #ffffff26; }
+.sf-shell .sf-viewOrderBtn:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+.sf-shell .sf-viewOrderBtn:disabled { cursor: wait; }
+.sf-shell .sf-catalogPayRow { box-sizing: border-box; width: min(var(--sf-lsf-content-width, 1200px), calc(100% - 16px)); margin: 0 auto 8px; pointer-events: auto; }

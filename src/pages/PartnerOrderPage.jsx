@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import OrderPortalTransition from "../components/Storefront/OrderPortalTransition";
 import { ReactComponent as PizzaBg } from "../assets/logo/pizza.svg";
 import PartnerLogo from "../components/PartnerLogo";
+import LiveStoreAvailability from "../components/Storefront/StoreAvailabilityNotice";
 import api from "../services/api";
 import "../styles/Storefront.css";
 import { buildPartnerSeo, usePublicSeo } from "../utils/seo";
@@ -632,6 +633,9 @@ function PartnerOrderSession() {
             </div>
           ) : (
             <>
+              <div className="sf-availabilityList">
+                {stores.map(store => <LiveStoreAvailability key={store.id} store={store} />)}
+              </div>
               <div className={`sf-serviceSplit ${pickupAvailable !== deliveryAvailable ? "sf-serviceSplit--single" : ""}`}>
                 {pickupAvailable && (
                   <button
@@ -816,7 +820,7 @@ function PartnerOrderSession() {
                     onClick={() => goToPickupStore(store)}
                   >
                     <span>
-                      {recentStoreSlugs.includes(store.slug) ? "Reciente" : "Disponible"}
+                      {recentStoreSlugs.includes(store.slug) ? "Reciente" : "Ver carta"}
                     </span>
                     <strong>{store.storeName}</strong>
                     {store.address && <small>{store.address}</small>}

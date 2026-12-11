@@ -19,6 +19,8 @@ import "../styles/CatalogDesktop.css";
 import "../styles/StorefrontDark.css";
 import { STOREFRONT_MODE_THEMES } from "../constants/storefrontModes";
 import DeliveryMethodSelector from "../components/Storefront/DeliveryMethodSelector";
+import { StoreAvailabilityNotice } from "../components/Storefront/StoreAvailabilityNotice";
+import ViewOrderButton from "../components/Storefront/ViewOrderButton";
 import OrderModeConfirmation from "../components/Storefront/OrderModeConfirmation";
 import CatalogNavigation, { CatalogFocusCategory, CatalogSearch, CatalogTools } from "../components/Storefront/CatalogNavigation";
 import useCatalogSwipe from "../components/Storefront/useCatalogSwipe";
@@ -2440,6 +2442,7 @@ function StorefrontSession() {
   const [scheduleDate, setScheduleDate] = useState("");
   const [availability, setAvailability] = useState(null);
   const [availabilityError, setAvailabilityError] = useState("");
+  const availabilityRequestRef = useRef(0);
   const [pendingScheduleCheckout, setPendingScheduleCheckout] = useState(null);
   const [reservationOpen, setReservationOpen] = useState(false);
   const [reservationDate, setReservationDate] = useState(null);
@@ -3285,8 +3288,11 @@ function StorefrontSession() {
   const closingSnapshot = useMemo(() => buildClosingSnapshot(now), [now]);
   const refreshAvailability = useCallback(async () => {
     if (!store?.id) return null;
+    const request = ++availabilityRequestRef.current;
     try {
       const result = await api.get(`/api/checkout/availability/${store.id}`);
+      if (typeof result?.serviceOpen !== "boolean" || typeof result?.acceptingOrders !== "boolean") throw new Error("Invalid availability");
+      if (!sessionActiveRef.current || request !== availabilityRequestRef.current) return result;
       if (Array.isArray(result?.paymentMethods)) {
         setOnlinePaymentMethods(result.paymentMethods.filter(method => ["card", "klarna"].includes(method)));
       }
@@ -3294,7 +3300,9 @@ function StorefrontSession() {
       setAvailabilityError("");
       return result;
     } catch (error) {
-      setAvailabilityError("No pudimos comprobar los horarios. Vuelve a intentarlo antes de pagar.");
+      if (sessionActiveRef.current && request === availabilityRequestRef.current) {
+        setAvailabilityError("No pudimos comprobar los horarios. Vuelve a intentarlo antes de pagar.");
+      }
       throw error;
     }
   }, [store?.id]);
@@ -3304,10 +3312,15 @@ function StorefrontSession() {
     const refresh = () => { refreshAvailability().catch(() => {}); };
     refresh();
     const timer = window.setInterval(refresh, 30000);
+    const onVisible = () => { if (!document.hidden) refresh(); };
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [store?.id, refreshAvailability]);
   useEffect(() => {
@@ -5097,9 +5110,7 @@ function StorefrontSession() {
     store?.deliveryEnabled,
   ]);
 
-  const handlePrimaryCheckout = useCallback(() => {
-    openPaymentMethodPicker();
-  }, [openPaymentMethodPicker]);
+  const handleViewOrder = () => setCartOpen(true);
 
   const selectPaymentMethod = useCallback(
     (method) => {
@@ -5926,13 +5937,14 @@ function StorefrontSession() {
   const renderStoreInfoTicker = () => {
     const serviceMode = getStoreServiceMode(store, orderSelection);
     const destination = serviceMode === "delivery"
-      ? orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "Dirección pendiente"
-      : orderSelection?.storeName || store.storeName || storeSlug;
+      ? [orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "Dirección pendiente", orderSelection?.deliveryAddressLine2].filter(Boolean).join(", ")
+      : [orderSelection?.storeName || store.storeName || storeSlug, store.address, store.city].filter(Boolean).join(", ");
 
     return (
       <DeliveryMethodSelector
         serviceMode={serviceMode}
         destination={destination}
+        scheduledLabel={scheduledOrderLabel}
         onChange={changeOrderMode}
       />
     );
@@ -6101,6 +6113,8 @@ function StorefrontSession() {
       )}
 
       <div className="sf-wrap sf-menu">
+        <StoreAvailabilityNotice availability={availability} error={availabilityError}
+          onRetry={() => refreshAvailability().catch(() => {})} />
         <section className="sf-storeHeader sf-storeHeader--desktop">
 
           <div className="lsf-top__actions">
@@ -6559,13 +6573,10 @@ function StorefrontSession() {
       </div>
 
       <div className="sf-stickyFooterShell" style={themeStyle}>
-        {isCommercialMode && isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading) && (
+        {isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading) && (
           <div className="sf-catalogPayRow">
-            <button type="button" className="sf-engineBottomBtn sf-engineBottomBtn--pay"
-              onClick={handlePrimaryCheckout} disabled={cartCount === 0 || checkoutLoading}>
-              <span>{checkoutLoading ? "Estas muy cerca" : "Pay now"}</span>
-              {cartCount > 0 && !checkoutLoading && <small>EUR {cartTotal.toFixed(2)}</small>}
-            </button>
+            <ViewOrderButton count={cartCount} total={formatMoney(cartTotal, partner?.currency || "EUR")}
+              onClick={handleViewOrder} busy={checkoutLoading} />
           </div>
         )}
         <div className="sf-stickyFooter">
@@ -6704,18 +6715,6 @@ function StorefrontSession() {
                 <span>Reserva</span>
                 <span>Mesa</span>
               </small>
-            </button>
-          )}
-
-          {isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading) && (
-            <button
-              type="button"
-              className="sf-engineBottomBtn sf-engineBottomBtn--pay"
-              onClick={handlePrimaryCheckout}
-              disabled={cartCount === 0 || checkoutLoading}
-            >
-              <span>{checkoutLoading ? "Estas muy cerca" : "Pay now"}</span>
-              {cartCount > 0 && !checkoutLoading && <small>EUR {cartTotal.toFixed(2)}</small>}
             </button>
           )}
 

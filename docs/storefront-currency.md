@@ -1,6 +1,6 @@
 # Moneda de la carta y el carrito — 11 de diciembre de 2026
 
-SAS-04 implementada y verificada localmente. Pendiente de publicación.
+SAS-04 publicada y verificada en producción el 11 de diciembre de 2026.
 
 `Partner.currency` es la única configuración de moneda. `storefrontCurrency` normaliza el código y mantiene EUR como valor de compatibilidad cuando falta; no añade campos ni una moneda por sucursal. `formatMoney` reutiliza el formato `Intl.NumberFormat` en español que ya usaban «Ver pedido» y el selector de pago.
 
@@ -20,4 +20,10 @@ La comprobación de pago se limita a EUR, USD y GBP. Esta entrega no amplía la 
 
 ## Publicación
 
-`storefrontCurrencyAnnouncementDraft` está preparada en el backend, traducida a ES/EN/IT/FR/PT y fuera del feed. Activar tras desplegar y verificar el storefront. El backend funcional no necesita cambios para esta presentación. La compilación no incluye el entorno temporal de revisión.
+Se publicó primero backend `64eb4cd` (Railway `fc1b6427-905a-450a-b9e1-924c45c1d284`, SUCCESS) y después storefront `833a35e` (Railway `006b8fa4-6b05-4466-9f0d-4807b79ef304`, SUCCESS). Producción sirve `main.8427e4c7.js`. La compilación no incluye el entorno temporal de revisión. La nota `storefrontCurrencyAnnouncementDraft` en ES/EN/IT/FR/PT se incorpora al feed después de verificar la mejora; sus 12 pruebas pasan.
+
+Consulta de solo lectura de los 11 negocios y sus endpoints públicos: todos tienen EUR configurado y la API devuelve esa misma moneda. Comprobados en navegador carta, producto, minicart, «Ver pedido», subtotal y total para las cinco marcas con productos: MyCrushPizza (10,99 EUR), Volta Pizza Demo (13,85 EUR), pizza luigi (5,25 EUR), magic pizza (12,03 EUR) y Parrillas Ssergio (20,54 EUR). Los importes de prueba con trending corresponden al precio fijado al añadir. Los ajustes y descuentos usan también EUR. Se mantienen los bloqueos por cierre y la programación según horarios.
+
+Las otras seis marcas tienen tiendas inactivas o carta vacía; no se afirma una comprobación de carrito con productos en ellas. Tampoco se afirma una prueba de USD/GBP en producción: esas monedas solo están en las pruebas locales, sin modificar los negocios reales.
+
+Comparación antes/después de 24 campos de marca, moneda, botones y políticas para los 11 negocios, además de su configuración de tiendas y horarios: sin cambios (se excluye el estado de disponibilidad calculado según la hora). Sin pedidos ni cobros. Se retiraron los cuatro productos añadidos a carritos vacíos para la prueba y se conservó el carrito previo de MyCrushPizza.

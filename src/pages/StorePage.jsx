@@ -7520,6 +7520,7 @@ function StorefrontSession() {
 
             <form
               className="sf-checkoutProfileForm"
+              onChange={() => setCheckoutMessage("")}
               onSubmit={(event) => {
                 event.preventDefault();
                 const nextProfile = {

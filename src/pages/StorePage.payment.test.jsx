@@ -118,6 +118,7 @@ test("Klarna survives scheduling and the contact form", async () => {
   expect(checkoutCalls()).toHaveLength(0);
   expect(screen.getByText(/Revisa tu nombre y teléfono/)).toBeInTheDocument();
   fireEvent.change(phone, { target: { value: "0033 6 12 34 56 78" } });
+  expect(screen.queryByText(/Revisa tu nombre y teléfono/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Continuar al pago" }));
   await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
   expect(checkoutCalls()[0][1]).toEqual(expect.objectContaining({ paymentMode: "card", paymentMethod: "klarna", scheduledFor: slot.scheduledFor, locale: "es", customer: expect.objectContaining({ phone: "+33612345678" }) }));

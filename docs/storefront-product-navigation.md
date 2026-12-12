@@ -42,6 +42,6 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P1 | ENT-05 · Selección con Enter | Publicada y verificada en MyCrushPizza y Magic Pizza. La geocodificación manual con distancia sigue pendiente de una credencial de servidor de Volta. Véase [ENT-05](storefront-address-selection.md). |
 | P2 | CON-02 · Idioma y contacto | Publicada y verificada en MyCrushPizza y Magic Pizza. Diez recorridos en cinco idiomas con prefijos internacionales. Configuración de los 11 negocios intacta. Véase [CON-02](storefront-contact-internationalization.md). |
 | P2 | SAS-02: reglas operativas | Extender zonas/excepciones solo cuando el mercado lo requiera, sobre `Store`/`StoreHours`. |
-| P2 | MET-01: abandono | Revisar medición externa antes de crear embudo. La búsqueda de código sigue mostrando analítica de reseñas, no un embudo completo. |
+| P2 | [MET-01 · Abandono](storefront-funnel-inventory.md) | Inventario realizado. Hay presencia en directo y ventas, falta enlazar pasos, bloqueos e intentos. Pendientes MET-01A, B y C. |
 
 SAS-03, PAG-03, INI-01, MEN-01, MEN-02 y SAS-04 están publicados. Los JSON del workspace contienen las evidencias de cada entrega; el PDF inicial conserva el estado de la auditoría original.

@@ -1,3 +1,5 @@
+import { storefrontPhone } from "../utils/storefrontPhone";
+import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { usesPizzaBuilder, foodButtonVisible } from '../utils/foodCapabilities';
 import { sortIngredientsForBuilding } from '../utils/ingredientPresentationOrder';
 import { scaleIngredientPriceForSize, buildCustomIngredientDetail, getCustomIngredientPrice, buildCustomPizzaLine } from '../utils/customPizza';
@@ -63,7 +65,7 @@ const DEFAULT_BOOST_SETTINGS = {
   partnerSharePercent: 75,
 };
 const DEFAULT_TRENDING_PRICE_BAND = 0.5;
-const PRODUCT_TAG_LABELS = productNoticeLabels("es");
+const PRODUCT_TAG_LABELS = productNoticeLabels(storefrontLocale);
 const RANDOM_SELECTION_CANONICAL_KEYS = new Set([
   "random_selection_1",
   "random_selection_2",
@@ -87,13 +89,6 @@ const PayPalLogo = () => (
   </svg>
 );
 
-const normalizeCheckoutPhoneInput = (value) => {
-  const digits = String(value || "").replace(/\D/g, "");
-  if (digits.length === 9) return digits;
-  if (digits.length === 11 && digits.startsWith("34")) return digits.slice(2);
-  if (digits.length > 9) return digits.slice(-9);
-  return digits;
-};
 
 const normalizeCheckoutEmailInput = (value) => String(value || "").trim().toLowerCase();
 
@@ -205,14 +200,8 @@ const isDeliveryFreeCouponData = (coupon) => {
   );
 };
 
-const hasCheckoutIdentity = (profile) =>
-  Boolean(
-    String(profile?.name || "").trim() &&
-      normalizeCheckoutPhoneInput(profile?.phone).length === 9
-  );
-
-const hasBasicCustomerProfile = (profile) =>
-  hasCheckoutIdentity(profile);
+const hasBasicCustomerProfile = (profile, country) =>
+  Boolean(String(profile?.name || "").trim() && storefrontPhone(profile?.phone, country));
 
 const getStorefrontVisitorId = () => {
   const fallback = () => `visitor-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -270,20 +259,20 @@ const CUSTOM_CATEGORY_ORDER = ["SALSAS_CONDIMENTOS_BASES", "QUESOS", ...getTaxon
 const INCENTIVE_TIME_ZONE = "Europe/Madrid";
 
 function formatCountdown(totalMinutes) {
-  if (totalMinutes <= 0) return "Cerrando ahora";
+  if (totalMinutes <= 0) return sfText("Cerrando ahora");
 
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
 
   if (hours > 0 && minutes > 0) {
-    return `Cierra en ${hours}h ${minutes}m`;
+    return sfText("Cierra en {}h {}m", hours, minutes);
   }
 
   if (hours > 0) {
-    return `Cierra en ${hours}h`;
+    return sfText("Cierra en {}h", hours);
   }
 
-  return `Cierra en ${minutes}m`;
+  return sfText("Cierra en {}m", minutes);
 }
 
 function buildClosingSnapshot(now, closeHour = 23, closeMinute = 30) {
@@ -300,7 +289,7 @@ function buildClosingSnapshot(now, closeHour = 23, closeMinute = 30) {
   return {
     countdownLabel: formatCountdown(diffMinutes),
     countdownValue,
-    closingLabel: `Hoy ${String(closeHour).padStart(2, "0")}:${String(closeMinute).padStart(2, "0")}`,
+    closingLabel: sfText("Hoy {}:{}", String(closeHour).padStart(2, "0"), String(closeMinute).padStart(2, "0")),
   };
 }
 
@@ -359,14 +348,12 @@ function buildScheduleDays(nowDate) {
     date.setDate(nowDate.getDate() + index);
     date.setHours(0, 0, 0, 0);
 
-    const weekDays = ["dom", "lun", "mar", "mie", "jue", "vie", "sab"];
-    const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
     const label =
       index === 0
-        ? "Hoy"
+        ? sfText("Hoy")
         : index === 1
-        ? "Manana"
-        : `${weekDays[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]}`;
+        ? sfText("Mañana")
+        : new Intl.DateTimeFormat(storefrontLocale, { weekday: "short", day: "numeric", month: "short" }).format(date);
 
     return {
       date,
@@ -397,10 +384,10 @@ function isFutureReservationSlot(selectedDate, time, nowDate) {
 
 function formatLaunchCountdown(launchAt, now) {
   const launchDate = new Date(launchAt);
-  if (!launchAt || Number.isNaN(launchDate.getTime())) return "MUY PRONTO";
+  if (!launchAt || Number.isNaN(launchDate.getTime())) return sfText("MUY PRONTO");
 
   const diffMs = launchDate.getTime() - now.getTime();
-  if (diffMs <= 0) return "DISPONIBLE";
+  if (diffMs <= 0) return sfText("DISPONIBLE");
 
   const totalMinutes = Math.ceil(diffMs / 60000);
   const days = Math.floor(totalMinutes / 1440);
@@ -414,9 +401,9 @@ function formatLaunchCountdown(launchAt, now) {
 
 function formatLaunchDate(launchAt) {
   const launchDate = new Date(launchAt);
-  if (!launchAt || Number.isNaN(launchDate.getTime())) return "Fecha por anunciar";
+  if (!launchAt || Number.isNaN(launchDate.getTime())) return sfText("Fecha por anunciar");
 
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(storefrontLocale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -485,11 +472,11 @@ const getApiErrorMessage = (error, fallback) => {
 };
 
 const formatRepeatDate = (value) => {
-  if (!value) return "Fecha no disponible";
+  if (!value) return sfText("Fecha no disponible");
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+  if (Number.isNaN(date.getTime())) return sfText("Fecha no disponible");
 
-  return new Intl.DateTimeFormat("es-ES", {
+  return new Intl.DateTimeFormat(storefrontLocale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -519,10 +506,10 @@ const getDirectDiscountLabel = (discount, currency) => {
   const value = num(discount.value);
 
   if (discount.discountType === "PERCENT") {
-    return `${Math.round(value)}% off hoy`;
+    return sfText("{}% de descuento hoy", Math.round(value));
   }
 
-  return `${formatMoney(value, currency)} off hoy`;
+  return sfText("{} de descuento hoy", formatMoney(value, currency));
 };
 
 const getOfferEndTargetMs = (offer, nowMs) => {
@@ -565,7 +552,7 @@ const getOfferEndTargetMs = (offer, nowMs) => {
 
 const formatOfferCountdown = (offer, nowMs) => {
   const targetMs = getOfferEndTargetMs(offer, nowMs);
-  if (!targetMs) return "Limitada";
+  if (!targetMs) return sfText("Limitada");
 
   const diffMs = Math.max(0, targetMs - nowMs);
 
@@ -627,8 +614,8 @@ const renderTopDealAvailabilityPill = (item) => {
   if (remaining == null) return null;
 
   return (
-    <span className="lsf-topDealAvailabilityPill" aria-label={`${remaining} unidades disponibles`}>
-      <span>hoy</span><strong>{remaining}</strong><span>disp.</span>
+    <span className="lsf-topDealAvailabilityPill" aria-label={sfText("{} unidades disponibles", remaining)}>
+      <span>{sfText("hoy")}</span><strong>{remaining}</strong><span>{sfText("disp.")}</span>
     </span>
   );
 };
@@ -760,18 +747,18 @@ const IncentiveBanner = ({
           </strong>
         </div>
         {!unlocked && (
-          <div className="sf-incentiveSignal" aria-label="Estado del incentivo">
+          <div className="sf-incentiveSignal" aria-label={sfText("Estado del incentivo")}>
             <span className="sf-incentiveTimer">{counterLabel}</span>
           </div>
         )}
       </div>
 
       {unlocked ? (
-        <div className="sf-incentiveRewardStage" aria-label="Incentivo desbloqueado">
-          <span>Felicidades</span>
+        <div className="sf-incentiveRewardStage" aria-label={sfText("Incentivo desbloqueado")}>
+          <span>{sfText("Felicidades")}</span>
           <strong>
             {rewardLabel}
-            <span className="sf-incentiveRewardDesktopSuffix"> listo para este pedido</span>
+            <span className="sf-incentiveRewardDesktopSuffix"> {sfText("listo para este pedido")}</span>
           </strong>
           <span>Volta reward</span>
         </div>
@@ -779,7 +766,7 @@ const IncentiveBanner = ({
         <div
           className="sf-incentiveProgress"
           role="progressbar"
-          aria-label="Progreso del incentivo"
+          aria-label={sfText("Progreso del incentivo")}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow={displayPercent}
@@ -823,12 +810,12 @@ function IncentiveFocusModal({
   if (!open) return null;
 
   const title = unlocked
-    ? "Incentivo listo"
+    ? sfText("Incentivo listo")
     : active
-    ? "Te falta poco"
+    ? sfText("Te falta poco")
     : waiting
-    ? "Proximo incentivo"
-    : "Incentivo";
+    ? sfText("Próximo incentivo")
+    : sfText("Incentivo");
 
   return (
     <div className="sf-modalOverlay" onClick={onClose}>
@@ -839,11 +826,11 @@ function IncentiveFocusModal({
         aria-labelledby="sf-incentiveFocusTitle"
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label="Cerrar">
+        <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
           x
         </button>
         <div className="sf-incentiveFocusModal__badge">
-          <span>{unlocked ? "Premio" : active ? "Faltan" : "Incentivo"}</span>
+          <span>{unlocked ? sfText("Premio") : active ? sfText("Faltan") : sfText("Incentivo")}</span>
           <strong>{unlocked ? rewardLabel : active ? remainingLabel : counterLabel}</strong>
         </div>
         <div className="sf-incentiveFocusModal__copy">
@@ -852,14 +839,14 @@ function IncentiveFocusModal({
           <p>{message}</p>
         </div>
         {active && !unlocked && (
-          <div className="sf-incentiveFocusModal__stats" aria-label="Detalle del incentivo">
+          <div className="sf-incentiveFocusModal__stats" aria-label={sfText("Detalle del incentivo")}>
             <span>
               <b>{currentLabel}</b>
-              Pedido elegible
+              {sfText("Pedido elegible")}
             </span>
             <span>
               <b>{targetLabel}</b>
-              Meta
+              {sfText("Meta")}
             </span>
           </div>
         )}
@@ -929,43 +916,43 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
   const severity =
     secondsLeft == null ? "ok" : secondsLeft <= 15 * 60 ? "critical" : secondsLeft <= 2 * 60 * 60 ? "warning" : "ok";
   const readableStatus = {
-    valid: "APLICADO",
-    empty_cart: "LISTO PARA PRODUCTOS",
-    waiting_for_cart: "LISTO PARA PRODUCTOS",
-    no_eligible_products: "PRODUCTOS NO COMPATIBLES",
-    outside_window: "FUERA DE HORARIO",
-    error: "REINTENTAR",
-    reserved: "PAGO PENDIENTE",
-    no_delivery_fee: "REQUIERE DELIVERY",
-    min_not_met: "MINIMO PENDIENTE",
-    wrong_area: "NO DISPONIBLE AQUI",
-    not_started: "AUN NO ACTIVO",
-    expired: "CADUCADO",
-    used: "USADO",
-    disabled: "DETENIDO",
-    not_found: "NO ENCONTRADO",
-  }[String(data.status || "").toLowerCase()] || String(data.status || "sin_estado").replace(/_/g, " ").toUpperCase();
+    valid: sfText("APLICADO"),
+    empty_cart: sfText("LISTO PARA PRODUCTOS"),
+    waiting_for_cart: sfText("LISTO PARA PRODUCTOS"),
+    no_eligible_products: sfText("PRODUCTOS NO COMPATIBLES"),
+    outside_window: sfText("FUERA DE HORARIO"),
+    error: sfText("REINTENTAR"),
+    reserved: sfText("PAGO PENDIENTE"),
+    no_delivery_fee: sfText("REQUIERE REPARTO"),
+    min_not_met: sfText("MÍNIMO PENDIENTE"),
+    wrong_area: sfText("NO DISPONIBLE AQUÍ"),
+    not_started: sfText("AÚN NO ACTIVO"),
+    expired: sfText("CADUCADO"),
+    used: sfText("USADO"),
+    disabled: sfText("DETENIDO"),
+    not_found: sfText("NO ENCONTRADO"),
+  }[String(data.status || "").toLowerCase()] || sfText("Revisa el estado del cupón.");
   const pendingStatuses = new Set(["empty_cart", "waiting_for_cart", "min_not_met", "no_delivery_fee", "no_eligible_products"]);
   const statusTone = data.valid ? "is-valid" : pendingStatuses.has(String(data.status || "").toLowerCase()) ? "is-pending" : "is-invalid";
   const discountPreview = (() => {
     if (!coupon) return formatMoney(0, currency);
     if (data.valid) return formatMoney(num(data.discount), currency);
-    if (isDeliveryFreeCouponData(coupon)) return "Envio gratis";
+    if (isDeliveryFreeCouponData(coupon)) return sfText("Envío gratis");
     if (coupon.kind === "AMOUNT") return formatMoney(num(data.discountPotential ?? coupon.amount), currency);
     if (coupon.kind === "PERCENT") return `${num(coupon.percent)}%`;
     return formatMoney(num(data.discountPotential || data.discount), currency);
   })();
-  const discountLabel = data.valid ? "Descuento aplicado" : "Descuento aplicable";
+  const discountLabel = data.valid ? sfText("Descuento aplicado") : sfText("Descuento aplicable");
 
   return (
     <div className="sf-modalOverlay sf-centeredOverlay" onClick={onClose}>
       <div className="sf-modalCard sf-couponInfoModal" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby={dialogId} onClick={(event) => event.stopPropagation()}>
         <div className="sf-cartModalHead">
           <div>
-            <span>{data.valid ? "Cupón aplicado" : "Cupones"}</span>
-            <h3 id={dialogId}>{validation ? "Condiciones de la oferta" : "Introduce tu cupón"}</h3>
+            <span>{data.valid ? sfText("Cupón aplicado") : sfText("Cupones")}</span>
+            <h3 id={dialogId}>{validation ? sfText("Condiciones de la oferta") : sfText("Introduce tu cupón")}</h3>
           </div>
-          <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
             x
           </button>
         </div>
@@ -974,66 +961,66 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
           event.preventDefault();
           if (code.trim() && !validating) onSubmitCode?.(event);
         }}>
-          <label htmlFor={`${dialogId}-code`}>Código del cupón</label>
+          <label htmlFor={`${dialogId}-code`}>{sfText("Código del cupón")}</label>
           <div className="sf-couponCodeForm__field">
             <input id={`${dialogId}-code`} type="text" value={code} onChange={event => onCodeChange(event.target.value)}
-              placeholder="Escribe o pega tu código" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="done" />
+              placeholder={sfText("Escribe o pega tu código")} autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="done" />
             <button type="submit" className="sf-primaryBtn" disabled={validating || !code.trim()}>
-              {validating ? "Validando…" : "Validar cupón"}
+              {validating ? sfText("Validando…") : sfText("Validar cupón")}
             </button>
           </div>
-          {!validation && !validating && <p>Comprueba tu código para ver el descuento y sus condiciones.</p>}
+          {!validation && !validating && <p>{sfText("Comprueba tu código para ver el descuento y sus condiciones.")}</p>}
         </form>}
 
         {(validation || validating) && <div className="sf-couponInfoBody">
           <div className={`sf-couponInfoStatus ${validating ? "is-pending" : statusTone}`} role="status" aria-live="polite">
-            <strong>{validating ? "Comprobando tu descuento..." : data.message || "Revisa el estado del cupon."}</strong>
-            {!validating && <span>Estado: {readableStatus}</span>}
+            <strong>{validating ? sfText("Comprobando tu descuento...") : storefrontLocale === "es" && data.message ? data.message : readableStatus}</strong>
+            {!validating && <span>{sfText("Estado:")} {readableStatus}</span>}
           </div>
 
           {coupon ? (
             <>
               <div className={`sf-couponCodeHero${String(coupon.code || "").length > 16 ? " sf-couponCodeHero--long" : ""}`}>
-                <span>Codigo del cupon</span>
+                <span>{sfText("Código del cupón")}</span>
                 <strong>{coupon.code}</strong>
               </div>
               <div className="sf-couponSummary">
-                {coupon.id && <p><b>Beneficio:</b> {formatCouponBenefit(coupon, currency)}</p>}
-                {coupon.expiresAt && <p><b>Caduca:</b> {formatCouponExpiry(coupon.expiresAt)}</p>}
+                {coupon.id && <p><b>{sfText("Beneficio:")}</b> {formatCouponBenefit(coupon, currency)}</p>}
+                {coupon.expiresAt && <p><b>{sfText("Caduca:")}</b> {formatCouponExpiry(coupon.expiresAt)}</p>}
                 <p><b>{discountLabel}:</b> {discountPreview}</p>
               </div>
 
               {coupon.expiresAt && (
                 <div className={`sf-couponTimer sf-couponTimer--${severity}`} role="status" aria-live="polite">
-                  <span>Validez del cupón</span>
+                  <span>{sfText("Validez del cupón")}</span>
                   <strong>{formatCouponValidity(secondsLeft)}</strong>
                 </div>
               )}
 
-              <section className="sf-couponConditions" aria-label="Condiciones del cupón">
-              <h4>Condiciones</h4>
+              <section className="sf-couponConditions" aria-label={sfText("Condiciones del cupón")}>
+              <h4>{sfText("Condiciones")}</h4>
               <ul>
-                <li>Valido por <b>1 cupon por pedido</b> y <b>no acumulable</b> con otros cupones.</li>
-                <li>{isDeliveryFreeCouponData(coupon) ? "Elimina los gastos de envío de un pedido con delivery." : "Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío."}</li>
-                {num(coupon.minAmount) > 0 && <li>Mínimo del cupón: <b>{formatMoney(num(coupon.minAmount), currency)}</b> en productos compatibles, antes del descuento.</li>}
-                <li>El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.</li>
-                <li>Debe estar activo, dentro de horario y antes de su caducidad.</li>
-                <li>Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.</li>
+                <li>{sfText("Válido por")} <b>{sfText("1 cupón por pedido")}</b> {sfText("y")} <b>{sfText("no acumulable")}</b> {sfText("con otros cupones.")}</li>
+                <li>{isDeliveryFreeCouponData(coupon) ? sfText("Elimina los gastos de envío.") : sfText("Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío.")}</li>
+                {num(coupon.minAmount) > 0 && <li>{sfText("Mínimo del cupón:")} <b>{formatMoney(num(coupon.minAmount), currency)}</b> {sfText("en productos compatibles, antes del descuento.")}</li>}
+                <li>{sfText("El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.")}</li>
+                <li>{sfText("Debe estar activo, dentro de horario y antes de su caducidad.")}</li>
+                <li>{sfText("Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.")}</li>
               </ul>
               </section>
             </>
           ) : (
-            <p>Introduce un codigo valido para ver las condiciones y aplicar el descuento.</p>
+            <p>{sfText("Introduce un código válido para ver las condiciones y aplicar el descuento.")}</p>
           )}
         </div>}
 
         {validation && <div className="sf-cartActions sf-couponInfoActions">
           <button type="button" className="sf-primaryBtn" onClick={data.valid || data.status === "no_delivery_fee" ? onCart : pendingStatuses.has(data.status) ? onChooseProducts : onValidate} disabled={validating}>
-            {validating ? "Validando..." : data.valid || data.status === "no_delivery_fee" ? "Ir al carrito" : pendingStatuses.has(data.status) ? "Elegir productos" : "Reintentar"}
+            {validating ? sfText("Validando...") : data.valid || data.status === "no_delivery_fee" ? sfText("Ir al carrito") : pendingStatuses.has(data.status) ? sfText("Elegir productos") : sfText("Reintentar")}
           </button>
           {data && (
             <button type="button" className="sf-secondaryBtn" onClick={onRemove}>
-              Quitar cupon
+              {sfText("Quitar cupón")}
             </button>
           )}
         </div>}
@@ -1056,11 +1043,11 @@ export function StorefrontTermsGateModal({ open, onAccept, partnerName, currency
         <div className="sf-cartModalHead">
           <div>
             <span>{partnerName || "Volta Storefront"}</span>
-            <h3 id="sf-terms-title">Terminos, privacidad, cookies y bases legales</h3>
+            <h3 id="sf-terms-title">{sfText("Términos, privacidad, cookies y bases legales")}</h3>
           </div>
         </div>
 
-        <div className="sf-termsGateBody">
+        <div className="sf-termsGateBody" lang="es">
           <p>
             Antes de entrar, acepta en un solo acto las condiciones de compra,
             privacidad, cookies esenciales y bases legales de promociones. Las
@@ -1068,12 +1055,14 @@ export function StorefrontTermsGateModal({ open, onAccept, partnerName, currency
             esta aceptacion.
           </p>
 
-          <h4>Restaurante del pedido</h4>
+          <div lang={storefrontLocale}>
+          <h4>{sfText("Restaurante del pedido")}</h4>
           <p>
-            Tu pedido corresponde a <strong>{partnerName || "la pizzería seleccionada"}</strong>.
+            {sfText("Tu pedido corresponde a")} <strong>{partnerName || sfText("la pizzería seleccionada")}</strong>.
           </p>
-          <h4>Plataforma y cobro online</h4>
-          <p>{paymentCollector?.displayName || "Volta Pizza"} gestiona el cobro online y posteriormente liquida el importe correspondiente al restaurante.</p>
+          <h4>{sfText("Plataforma y cobro online")}</h4>
+          <p>{paymentCollector?.displayName || "Volta Pizza"} {sfText("gestiona el cobro online y posteriormente liquida el importe correspondiente al restaurante.")}</p>
+          </div>
           {paymentCollector?.legalName && <p>
             {paymentCollector.legalName} - NIF {paymentCollector.taxId}. {paymentCollector.address}.
             {paymentCollector.contactEmail && <> Contacto: {paymentCollector.contactEmail}.</>}
@@ -1147,16 +1136,14 @@ export function StorefrontTermsGateModal({ open, onAccept, partnerName, currency
             <li>Puedes borrar o bloquear cookies desde el navegador; algunas funciones podrian dejar de funcionar.</li>
           </ul>
 
-          <p className="sf-termsGateNote">
-            Al pulsar "Acepto y entrar" confirmas que has leido y aceptas estos
-            terminos, condiciones promocionales, politica de privacidad, cookies
-            necesarias y bases legales del portal.
+          <p className="sf-termsGateNote" lang={storefrontLocale}>
+            {sfText("Al continuar, confirmas que has leído y aceptas las condiciones de compra, privacidad, cookies necesarias y bases legales de promociones.")}
           </p>
         </div>
 
         <div className="sf-termsGateActions">
           <button type="button" className="sf-primaryBtn" onClick={onAccept}>
-            Acepto y entrar
+            {sfText("Acepto y entrar")}
           </button>
         </div>
       </div>
@@ -1328,7 +1315,7 @@ const renderProductApprovalMeta = (item) => {
   const likeLabel = likes === 1 ? "1 like" : `${likes} likes`;
 
   return (
-    <div className="lsf-card__approval" aria-label={`Aprobacion ${percent}% con ${likeLabel}`}>
+    <div className="lsf-card__approval" aria-label={sfText("Aprobación {}% con {}", percent, likeLabel)}>
       <LikeIcon />
       <span>Like {percent}%</span>
       <strong>({likeLabel})</strong>
@@ -1337,11 +1324,11 @@ const renderProductApprovalMeta = (item) => {
 };
 
 const PRODUCT_BUY_MESSAGES = [
-  "Hazte un regalo",
-  "Esta es la tuya",
-  "Hoy te lo mereces",
-  "Date un capricho",
-  "Vamos, a por ella",
+  sfText("Hazte un regalo"),
+  sfText("Esta es la tuya"),
+  sfText("Hoy te lo mereces"),
+  sfText("Date un capricho"),
+  sfText("Vamos, a por ella"),
 ];
 
 const renderProductBuyMessage = (item) => {
@@ -1544,7 +1531,7 @@ const sortFeedItems = (items = []) =>
 
       const byName = String(left.item?.name || "").localeCompare(
         String(right.item?.name || ""),
-        "es",
+        storefrontLocale,
         { sensitivity: "base" }
       );
       if (byName !== 0) return byName;
@@ -1621,12 +1608,12 @@ const formatTrendingAdjustmentLabel = (trendingPricing, currency) => {
   if (!trendingPricing) return "";
 
   const adjustment = roundMoney(trendingPricing.adjustment);
-  if (adjustment === 0) return "Precio trending sin ajuste";
+  if (adjustment === 0) return sfText("Precio trending sin ajuste");
 
   const abs = formatMoney(Math.abs(adjustment), currency);
   return adjustment > 0
-    ? `Adicional trending +${abs}`
-    : `Abono trending -${abs}`;
+    ? sfText("Adicional trending +{}", abs)
+    : sfText("Abono trending -{}", abs);
 };
 
 const formatDurationMs = (value) => {
@@ -1729,13 +1716,13 @@ const joinWithY = (items = []) => {
   const clean = items.filter(Boolean);
   if (!clean.length) return "";
   if (clean.length === 1) return clean[0];
-  if (clean.length === 2) return `${clean[0]} y ${clean[1]}`;
-  return `${clean.slice(0, -1).join(", ")} y ${clean[clean.length - 1]}`;
+  if (clean.length === 2) return sfText("{} y {}", clean[0], clean[1]);
+  return sfText("{} y {}", clean.slice(0, -1).join(", "), clean[clean.length - 1]);
 };
 
 const formatCustomBuilderSubject = (categoryName) => {
   const clean = String(categoryName || "").trim();
-  if (!clean) return "producto";
+  if (!clean) return sfText("producto");
 
   return clean;
 };
@@ -1747,30 +1734,30 @@ const seededPick = (seed, items) => {
 };
 
 const CRUSH_CLOSERS = [
-  "First taste, first love.",
-  "Sabor que no se olvida.",
-  "Te mira y caes.",
-  "Una mordida y listo.",
-  "Crush confirmado en 10 segundos.",
-  "Te enamora sin avisar.",
+  sfText("Amor al primer bocado."),
+  sfText("Sabor que no se olvida."),
+  sfText("Te mira y caes."),
+  sfText("Una mordida y listo."),
+  sfText("Crush confirmado en 10 segundos."),
+  sfText("Te enamora sin avisar."),
 ];
 
 const ALLERGEN_LABELS = {
-  CELERY: "apio",
-  CRUSTACEANS: "crustaceos",
-  EGG: "huevo",
-  FISH: "pescado",
-  GLUTEN: "gluten",
-  LUPIN: "altramuces",
-  MILK: "leche",
-  MOLLUSCS: "moluscos",
-  MUSTARD: "mostaza",
-  NUTS: "frutos secos",
-  PEANUTS: "cacahuetes",
-  SESAME: "sesamo",
-  SHELLFISH: "marisco",
-  SOY: "soja",
-  SULFITES: "sulfitos",
+  CELERY: sfText("apio"),
+  CRUSTACEANS: sfText("crustáceos"),
+  EGG: sfText("huevo"),
+  FISH: sfText("pescado"),
+  GLUTEN: sfText("gluten"),
+  LUPIN: sfText("altramuces"),
+  MILK: sfText("leche"),
+  MOLLUSCS: sfText("moluscos"),
+  MUSTARD: sfText("mostaza"),
+  NUTS: sfText("frutos secos"),
+  PEANUTS: sfText("cacahuetes"),
+  SESAME: sfText("sésamo"),
+  SHELLFISH: sfText("marisco"),
+  SOY: sfText("soja"),
+  SULFITES: sfText("sulfitos"),
 };
 
 const normalizeAllergenLabel = (value) => {
@@ -1790,7 +1777,7 @@ const getProductAllergens = (item) => {
   });
 
   return [...allergenSet].sort((left, right) =>
-    left.localeCompare(right, "es", { sensitivity: "base" })
+    left.localeCompare(right, storefrontLocale, { sensitivity: "base" })
   );
 };
 
@@ -1807,7 +1794,7 @@ const normalizeAllergenList = (allergens = []) =>
         .filter(Boolean)
     ),
   ].sort((left, right) =>
-    left.localeCompare(right, "es", { sensitivity: "base" })
+    left.localeCompare(right, storefrontLocale, { sensitivity: "base" })
   );
 
 const getAllergensFromIngredients = (ingredients = []) => {
@@ -1820,7 +1807,7 @@ const getAllergensFromIngredients = (ingredients = []) => {
   });
 
   return [...allergenSet].sort((left, right) =>
-    left.localeCompare(right, "es", { sensitivity: "base" })
+    left.localeCompare(right, storefrontLocale, { sensitivity: "base" })
   );
 };
 
@@ -1829,8 +1816,8 @@ const renderAllergenNotice = (allergens = []) => {
   if (normalizedAllergens.length === 0) return null;
 
   return (
-    <div className="sf-allergenAlert" role="note" aria-label="Aviso de alergenos">
-      <span>Alergenos</span>
+    <div className="sf-allergenAlert" role="note" aria-label={sfText("Aviso de alérgenos")}>
+      <span>{sfText("Alérgenos")}</span>
       <div>
         {normalizedAllergens.map((allergen) => (
           <strong key={allergen}>{allergen}</strong>
@@ -1857,8 +1844,8 @@ const renderProductTagNotice = (productTags = []) => {
   if (tags.length === 0) return null;
 
   return (
-    <div className="sf-productTagNotice" role="note" aria-label="Avisos especiales">
-      <span>Avisos especiales</span>
+    <div className="sf-productTagNotice" role="note" aria-label={sfText("Avisos especiales")}>
+      <span>{sfText("Avisos especiales")}</span>
       <div>
         {tags.map((tag) => (
           <strong key={tag.value} className={`sf-productTagNotice__chip sf-productTagNotice__chip--${tag.value}`}>
@@ -1896,7 +1883,7 @@ const hasRandomSelectionIngredients = (item = {}) =>
 const buildPizzaLine = (item) => {
   if (hasRandomSelectionIngredients(item)) {
     return {
-      line: "Pizza con ingredientes de random selection.",
+      line: sfText("Ingredientes elegidos al azar."),
       closer: "",
     };
   }
@@ -1909,7 +1896,7 @@ const buildPizzaLine = (item) => {
     ? item.description
     : ingredients.length
     ? `${joinWithY(ingredients)}.`
-    : "Ingredientes seleccionados a mano.";
+    : sfText("Ingredientes seleccionados a mano.");
 
   return {
     line,
@@ -1950,19 +1937,6 @@ const getTopDealCartQuantity = (cartLines = [], discountId = null) => {
   );
 };
 
-const normalizeRepeatPhoneInput = (value) => {
-  let digits = String(value || "").replace(/\D/g, "");
-
-  if (digits.startsWith("0034") && digits.length > 9) {
-    digits = digits.slice(4);
-  }
-
-  if (digits.startsWith("34") && digits.length === 11) {
-    digits = digits.slice(2);
-  }
-
-  return digits.slice(0, 9);
-};
 
 const normalizeSearchText = (value = "") =>
   String(value || "")
@@ -1991,7 +1965,7 @@ const buildCatalogCategories = (menu) => {
     });
   });
   return [...uniques.values()].sort((left, right) =>
-    left.position - right.position || left.name.localeCompare(right.name, "es", { sensitivity: "base" })
+    left.position - right.position || left.name.localeCompare(right.name, storefrontLocale, { sensitivity: "base" })
   );
 };
 
@@ -2029,7 +2003,7 @@ const normalizeCartLine = (line, index = 0) => {
     ? line.ingredients.map((ingredient) => ({
         id: ingredient?.id ?? ingredient?.ingredientId ?? null,
         ingredientId: ingredient?.ingredientId ?? ingredient?.id ?? null,
-        name: ingredient?.name ?? ingredient?.label ?? "Ingrediente",
+        name: ingredient?.name ?? ingredient?.label ?? sfText("Ingrediente"),
         category: ingredient?.category || "OTROS",
         placement: ingredient?.placement || "",
         quantity: ingredient?.quantity || "SIMPLE",
@@ -2066,7 +2040,7 @@ const normalizeCartLine = (line, index = 0) => {
     rightPizzaId: line?.rightPizzaId ?? null,
     leftName: line?.leftName || "",
     rightName: line?.rightName || "",
-    name: line?.name || line?.label || "Producto",
+    name: line?.name || line?.label || sfText("Producto"),
     categoryId: line?.categoryId ?? null,
     category: line?.category || "",
     size: line?.size || line?.selectedSize || "M",
@@ -2156,35 +2130,35 @@ function formatPromoDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
-  return new Intl.DateTimeFormat("es", {
+  return new Intl.DateTimeFormat(storefrontLocale, {
     day: "2-digit",
     month: "short",
   }).format(date);
 }
 
 const formatCouponBenefit = (coupon, currency) => {
-  if (!coupon) return "Sin beneficio disponible";
-  if (isDeliveryFreeCouponData(coupon)) return "Envío gratis";
+  if (!coupon) return sfText("Sin beneficio disponible");
+  if (isDeliveryFreeCouponData(coupon)) return sfText("Envío gratis");
 
   if (coupon.kind === "AMOUNT") {
-    return `Descuento fijo (-${formatMoney(num(coupon.amount), currency)})`;
+    return sfText("Descuento fijo (-{})", formatMoney(num(coupon.amount), currency));
   }
 
   if (coupon.kind === "PERCENT") {
     const percent = num(coupon.percent);
-    const cap = coupon.maxAmount != null ? ` (tope ${formatMoney(num(coupon.maxAmount), currency)})` : "";
-    return `Descuento ${percent}%${cap}`;
+    const cap = coupon.maxAmount != null ? sfText(" (tope {})", formatMoney(num(coupon.maxAmount), currency)) : "";
+    return sfText("Descuento {}%{}", percent, cap);
   }
 
-  return coupon.title || "Cupon";
+  return coupon.title || sfText("Cupón");
 };
 
 const formatCouponExpiry = (value) => {
-  if (!value) return "Sin caducidad definida";
+  if (!value) return sfText("Sin caducidad definida");
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Sin caducidad definida";
+  if (Number.isNaN(date.getTime())) return sfText("Sin caducidad definida");
 
-  return new Intl.DateTimeFormat("es-ES", {
+  return new Intl.DateTimeFormat(storefrontLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -2198,7 +2172,7 @@ const isPromoCategoryItem = (promoItem) =>
   ["CATEGORY", "CHOICE"].includes(String(promoItem?.type || "").trim().toUpperCase());
 
 const getPromoCategoryName = (promoItem) =>
-  String(promoItem?.categoryName || promoItem?.category || promoItem?.name || "Categoria").trim();
+  String(promoItem?.categoryName || promoItem?.category || promoItem?.name || sfText("Categoría")).trim();
 
 const getPromoOptionIds = (promoItem) =>
   Array.isArray(promoItem?.optionProductIds)
@@ -2245,7 +2219,7 @@ const getPromoCategoryOptions = (promoItem, menu = []) => {
       return getAvailableSizes(item).includes(requestedSize);
     })
     .sort((left, right) =>
-      String(left.name || "").localeCompare(String(right.name || ""), "es", {
+      String(left.name || "").localeCompare(String(right.name || ""), storefrontLocale, {
         sensitivity: "base",
       })
     );
@@ -2253,7 +2227,7 @@ const getPromoCategoryOptions = (promoItem, menu = []) => {
 
 const getPromoItemLabel = (item) =>
   isPromoCategoryItem(item)
-    ? `Elige ${getPromoRequiredChoiceCount(item)} de ${getPromoCategoryName(item)}${item.size ? ` ${item.size}` : ""}`
+    ? sfText("Elige {} de {}{}", getPromoRequiredChoiceCount(item), getPromoCategoryName(item), item.size ? ` ${item.size}` : "")
     : `${item.quantity || 1}x ${item.name}${item.size ? ` ${item.size}` : ""}`;
 
 const isPromoAvailable = (promo, menu) =>
@@ -2472,10 +2446,11 @@ function StorefrontSession() {
   const lastAddedLine = cart.find((line) => line.cartLineId === lastAddedLineId);
   const [cartOpen, setCartOpen] = useState(Boolean(checkoutResume?.open));
   const [checkoutMessage, setCheckoutMessage] = useState(checkoutResume?.sourceStoreSlug && checkoutResume.sourceStoreSlug !== storeSlug
-    ? "Has cambiado de tienda. Conservamos tu carrito; se comprobarán los productos y las ofertas disponibles antes de confirmar el pedido."
+    ? sfText("Has cambiado de tienda. Conservamos tu carrito; se comprobarán los productos y las ofertas disponibles antes de confirmar el pedido.")
     : "");
   const [checkoutTrackingCode, setCheckoutTrackingCode] = useState("");
-  const [checkoutConfirmed, setCheckoutConfirmed] = useState(false);
+  const [checkoutResult, setCheckoutResult] = useState(null);
+  const checkoutConfirmed = checkoutResult === "cash" || checkoutResult === "paid";
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutProfileOpen, setCheckoutProfileOpen] = useState(false);
   const [paymentMethodModalOpen, setPaymentMethodModalOpen] = useState(false);
@@ -2680,7 +2655,7 @@ function StorefrontSession() {
 
       } catch (err) {
         console.error(err);
-        if (!cancelled && !initialized) setError("Error loading menu");
+        if (!cancelled && !initialized) setError(sfText("No pudimos cargar la carta"));
       } finally {
         pending = null;
       }
@@ -2826,11 +2801,11 @@ function StorefrontSession() {
     try {
       const stored = window.localStorage.getItem(customerProfileStorageKey);
       const parsed = stored ? JSON.parse(stored) : null;
-      if (hasCheckoutIdentity(parsed)) {
+      if (partner?.id && hasBasicCustomerProfile(parsed, partner.country)) {
         const normalized = {
           id: parsed.id || parsed.customerId || null,
           name: String(parsed.name || "").trim(),
-          phone: normalizeCheckoutPhoneInput(parsed.phone),
+          phone: storefrontPhone(parsed.phone, partner?.country),
           email: normalizeCheckoutEmailInput(parsed.email),
         };
         setSavedCustomerProfile(normalized);
@@ -2842,7 +2817,7 @@ function StorefrontSession() {
     } catch {
       setSavedCustomerProfile(null);
     }
-  }, [customerProfileStorageKey]);
+  }, [customerProfileStorageKey, partner?.country, partner?.id]);
 
   useEffect(() => {
     // Consume the navigation snapshot so browser Back cannot restore a paid cart.
@@ -2877,20 +2852,20 @@ function StorefrontSession() {
     const paymentStatus = params.get("payment");
     const sessionId = params.get("session_id") || "";
     let cancelled = false;
-    const rejectedPaymentStatuses = new Set(["failed", "failure", "rejected", "declined", "error"]);
-    const rejectedPaymentMessage =
-      "Pago rechazado. Tu banco o la pasarela no pudo aprobar el cobro. No hemos pasado el pedido a cocina; revisa la tarjeta, saldo o metodo de pago e intentalo de nuevo.";
+    const rejectedPaymentStatuses = new Set(["rejected", "declined"]);
+    const rejectedPaymentMessage = sfText("Pago rechazado. Revisa los datos o elige otro método de pago.");
+    const pendingPaymentMessage = sfText("Pago pendiente de confirmación. Conservamos tu carrito. Comprueba el cobro antes de volver a pagar.");
 
     if (paymentStatus === "success") {
-      setCheckoutConfirmed(false);
+      setCheckoutResult(null);
       setCheckoutTrackingCode("");
       setCartOpen(true);
       if (!sessionId) {
-        setCheckoutMessage("No pudimos confirmar el pago: falta la referencia de Stripe. Conservamos tu carrito. Si ya pagaste, revisa el enlace de seguimiento antes de volver a pagar.");
+        setCheckoutMessage(sfText("No pudimos confirmar el pago: falta la referencia de Stripe. Conservamos tu carrito. Si ya pagaste, revisa el enlace de seguimiento antes de volver a pagar."));
         return;
       }
       if (!partner?.id || !store?.id) return;
-      setCheckoutMessage("Confirmando el pago con Stripe para pasar el pedido a cocina...");
+      setCheckoutMessage(sfText("Confirmando el pago con Stripe…"));
 
       const confirmPayment = async () => {
         try {
@@ -2903,9 +2878,9 @@ function StorefrontSession() {
             throw new Error("payment_confirmation_mismatch");
           }
           setCheckoutTrackingCode(confirmation.orderCode);
-          setCheckoutConfirmed(true);
+          setCheckoutResult("paid");
           if (confirmation.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, confirmation.repeatReceipt);
-          setCheckoutMessage("Pago recibido. Tu pedido ya entro en cocina. Puedes consultar su seguimiento.");
+          setCheckoutMessage(sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento."));
           setCart([]);
           try {
             window.localStorage.removeItem(cartDraftStorageKey);
@@ -2919,8 +2894,8 @@ function StorefrontSession() {
             setCheckoutTrackingCode("");
             setCheckoutMessage(
               errorCode === "payment_not_paid"
-                ? rejectedPaymentMessage
-                : "No pudimos confirmar el pago con Stripe. Si el banco aprobo el cobro, espera unos segundos y vuelve a intentarlo desde seguimiento."
+                ? pendingPaymentMessage
+                : sfText("No pudimos confirmar el pago con Stripe. Comprueba el cobro antes de volver a pagar.")
             );
           }
         }
@@ -2929,17 +2904,24 @@ function StorefrontSession() {
       confirmPayment();
     }
 
+    if (["pending", "processing", "failed", "failure", "error"].includes(paymentStatus)) {
+      setCheckoutResult(null);
+      setCheckoutTrackingCode("");
+      setCheckoutMessage(pendingPaymentMessage);
+      setCartOpen(true);
+    }
+
     if (rejectedPaymentStatuses.has(paymentStatus)) {
-      setCheckoutConfirmed(false);
+      setCheckoutResult("rejected");
       setCheckoutTrackingCode("");
       setCheckoutMessage(rejectedPaymentMessage);
       setCartOpen(true);
     }
 
     if (paymentStatus === "cancel") {
-      setCheckoutConfirmed(false);
+      setCheckoutResult(null);
       setCheckoutTrackingCode("");
-      setCheckoutMessage("Pago cancelado. Puedes seguir comprando o intentarlo de nuevo.");
+      setCheckoutMessage(sfText("Pago cancelado. Puedes seguir comprando o intentarlo de nuevo."));
       setCartOpen(true);
     }
 
@@ -3004,7 +2986,7 @@ function StorefrontSession() {
       { id: TRENDING_TAB, label: "Trending", tone: "trending" },
       ...(topDeals.length ? [{ id: TOP_DEAL_TAB, label: "Top Deal", tone: "deal" }] : []),
       ...(visiblePromos.length ? [{ id: PROMOS_TAB, label: "Promos", tone: "promo" }] : []),
-      ...(upcoming.length ? [{ id: UPCOMING_TAB, label: "Proximos", tone: "upcoming" }] : []),
+      ...(upcoming.length ? [{ id: UPCOMING_TAB, label: sfText("Próximos"), tone: "upcoming" }] : []),
     ],
     [topDeals.length, upcoming.length, visiblePromos.length]
   );
@@ -3076,7 +3058,7 @@ function StorefrontSession() {
           trendDelta: 0,
           trendPercent: 0,
           lastOrderedAt: null,
-          lastOrderedLabel: "Aun sin ventas",
+          lastOrderedLabel: sfText("Aún sin ventas"),
           rankingBasis: "menuFallback",
         },
       })),
@@ -3108,7 +3090,7 @@ function StorefrontSession() {
 
     if (cleanSearch) {
       return {
-        eyebrow: "Busqueda",
+        eyebrow: sfText("Búsqueda"),
         label: cleanSearch,
         count: baseFilteredMenu.length,
         tone: "search",
@@ -3117,7 +3099,7 @@ function StorefrontSession() {
 
     if (activeTab === TOP_DEAL_TAB) {
       return {
-        eyebrow: "Oferta",
+        eyebrow: sfText("Oferta"),
         label: "Top Deal",
         count: filteredTopDeals.length,
         tone: "deal",
@@ -3126,7 +3108,7 @@ function StorefrontSession() {
 
     if (activeTab === PROMOS_TAB) {
       return {
-        eyebrow: "Oferta",
+        eyebrow: sfText("Oferta"),
         label: "Promos",
         count: filteredPromos.length,
         tone: "promo",
@@ -3135,7 +3117,7 @@ function StorefrontSession() {
 
     if (activeTab === TRENDING_TAB) {
       return {
-        eyebrow: "Oferta",
+        eyebrow: sfText("Oferta"),
         label: "Trending",
         count: filteredTrending.length,
         tone: "trending",
@@ -3144,15 +3126,15 @@ function StorefrontSession() {
 
     if (activeTab === UPCOMING_TAB) {
       return {
-        eyebrow: "Oferta",
-        label: "Proximos",
+        eyebrow: sfText("Oferta"),
+        label: sfText("Próximos"),
         count: filteredUpcoming.length,
         tone: "upcoming",
       };
     }
 
     return {
-      eyebrow: "Categoria",
+      eyebrow: sfText("Categoría"),
       label: activeTabLabel,
       count: visibleMenu.length,
       tone: "category",
@@ -3189,7 +3171,7 @@ function StorefrontSession() {
     window.requestAnimationFrame(() => {
       const previous = catalogSearchTriggerRef.current;
       const target = previous?.isConnected && previous.getClientRects().length ? previous
-        : Array.from(catalogRootRef.current?.querySelectorAll('[aria-label="Buscar productos"]') || []).find(button => button.getClientRects().length);
+        : Array.from(catalogRootRef.current?.querySelectorAll(".sf-catalogSearchToggle") || []).find(button => button.getClientRects().length);
       target?.focus({ preventScroll: true });
     });
   }, []);
@@ -3219,42 +3201,42 @@ function StorefrontSession() {
   const reservationEnabled = Boolean(store?.acceptsReservations);
   const storePhone = String(store?.tlf || "").trim();
   const phoneHref = storePhone
-    ? `tel:${storePhone.replace(/[^\d+]/g, "")}`
+    ? `tel:${storefrontPhone(storePhone, partner?.country) || storePhone.replace(/[^\d+]/g, "")}`
     : null;
   const deliveryLabel = useMemo(() => {
-    if (!partner) return "Delivery activo";
+    if (!partner) return sfText("Reparto activo");
 
     if (partner.deliveryPricingMode === "VARIABLE") {
       const baseFee = Number(partner.deliveryFeeBase || 0);
       const baseKm = Number(partner.deliveryBaseKm || 0);
 
       if (baseFee > 0 && baseKm > 0) {
-        return `Delivery desde ${formatMoney(baseFee, currency)} · ${baseKm} km`;
+        return sfText("Reparto desde {} · {} km", formatMoney(baseFee, currency), baseKm);
       }
 
       if (baseFee > 0) {
-        return `Delivery desde ${formatMoney(baseFee, currency)}`;
+        return sfText("Reparto desde {}", formatMoney(baseFee, currency));
       }
 
-      return "Delivery variable";
+      return sfText("Reparto variable");
     }
 
     const fixedFee = Number(partner.deliveryFeeFixed || 0);
 
     if (fixedFee > 0) {
-      return `Delivery ${formatMoney(fixedFee, currency)}`;
+      return sfText("Reparto {}", formatMoney(fixedFee, currency));
     }
 
-    return "Delivery activo";
+    return sfText("Reparto activo");
   }, [partner, currency]);
   const deliveryMetaLabel = useMemo(() => {
-    if (!partner) return "Modo activo";
+    if (!partner) return sfText("Modo activo");
 
     const radiusKm = Number(partner.deliveryRadiusKm || 0);
     const pricingLabel =
       partner.deliveryPricingMode === "VARIABLE"
-        ? "Tarifa variable"
-        : "Tarifa fija";
+        ? sfText("Tarifa variable")
+        : sfText("Tarifa fija");
 
     if (radiusKm > 0) {
       return `${pricingLabel} - ${radiusKm} km`;
@@ -3265,7 +3247,7 @@ function StorefrontSession() {
   const countryBadgeLabel = useMemo(() => {
     const countryCode = String(partner?.country || "").trim().toUpperCase();
 
-    if (!countryCode) return "Zona activa";
+    if (!countryCode) return sfText("Zona activa");
 
     return countryCode;
   }, [partner?.country]);
@@ -3285,7 +3267,7 @@ function StorefrontSession() {
       return result;
     } catch (error) {
       if (sessionActiveRef.current && request === availabilityRequestRef.current) {
-        setAvailabilityError("No pudimos comprobar los horarios. Vuelve a intentarlo antes de pagar.");
+        setAvailabilityError(sfText("No pudimos comprobar los horarios. Vuelve a intentarlo antes de pagar."));
       }
       throw error;
     }
@@ -3315,9 +3297,9 @@ function StorefrontSession() {
   const scheduledSlot = scheduleDays.flatMap((day) => day.slots).find((slot) => slot.scheduledFor === scheduledAt);
   const scheduledAtIsValid = Boolean(scheduledSlot && new Date(scheduledAt) > now);
   const scheduledOrderLabel = scheduledAtIsValid
-    ? `Pedido programado: ${new Intl.DateTimeFormat("es-ES", {
+    ? sfText("Pedido programado: {} ({})", new Intl.DateTimeFormat(storefrontLocale, {
         timeZone: availability.timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-      }).format(new Date(scheduledAt))} (${availability.timeZone})`
+      }).format(new Date(scheduledAt)), availability.timeZone)
     : "";
   const reservationDays = useMemo(() => buildScheduleDays(now), [now]);
   const reservationDateValue = reservationDate ? toLocalDateValue(reservationDate) : "";
@@ -3333,7 +3315,7 @@ function StorefrontSession() {
     Boolean(reservationDateValue) &&
     Boolean(reservationTime) &&
     reservationName.trim().length > 0 &&
-    normalizeRepeatPhoneInput(reservationPhone).length >= 7;
+    Boolean(storefrontPhone(reservationPhone, partner?.country));
   const reservationMissingSet = useMemo(
     () => new Set(reservationMissingFields),
     [reservationMissingFields]
@@ -3352,7 +3334,7 @@ function StorefrontSession() {
     if (!reservationDateValue) missingFields.push("date");
     if (!reservationTime) missingFields.push("time");
     if (reservationName.trim().length === 0) missingFields.push("name");
-    if (normalizeRepeatPhoneInput(reservationPhone).length < 7) missingFields.push("phone");
+    if (!storefrontPhone(reservationPhone, partner?.country)) missingFields.push("phone");
 
     setReservationMissingFields(missingFields);
 
@@ -3361,9 +3343,9 @@ function StorefrontSession() {
     setReservationShaking(false);
     window.setTimeout(() => setReservationShaking(true), 0);
     window.setTimeout(() => setReservationShaking(false), 560);
-    setReservationMessage("Completa los campos marcados para confirmar la reserva.");
+    setReservationMessage(sfText("Completa los campos marcados para confirmar la reserva."));
     return true;
-  }, [reservationDateValue, reservationName, reservationPhone, reservationTime, store?.id]);
+  }, [partner?.country, reservationDateValue, reservationName, reservationPhone, reservationTime, store?.id]);
 
   useEffect(() => {
     if (!scheduleOpen || scheduleDate) return;
@@ -3416,7 +3398,7 @@ function StorefrontSession() {
         console.error(err);
         setReservationAvailability([]);
         setReservationCapacity(0);
-        setReservationMessage("No pudimos cargar la disponibilidad.");
+        setReservationMessage(sfText("No pudimos cargar la disponibilidad."));
       })
       .finally(() => {
         if (!cancelled) {
@@ -3452,7 +3434,7 @@ function StorefrontSession() {
       await api.post("/api/reservations", {
         storeId: Number(store.id),
         customerName: reservationName.trim(),
-        customerPhone: normalizeRepeatPhoneInput(reservationPhone),
+        customerPhone: storefrontPhone(reservationPhone, partner?.country),
         partySize: Number(reservationPartySize),
         reservationDate: reservationDateValue,
         reservationTime,
@@ -3463,7 +3445,7 @@ function StorefrontSession() {
       setReservationOpen(false);
     } catch (err) {
       console.error(err);
-      setReservationMessage("No se pudo crear la reserva. Revisa la hora o la capacidad.");
+      setReservationMessage(sfText("No se pudo crear la reserva. Revisa la hora o la capacidad."));
     } finally {
       setReservationLoading(false);
     }
@@ -3473,6 +3455,7 @@ function StorefrontSession() {
     reservationName,
     reservationPartySize,
     reservationPhone,
+    partner?.country,
     reservationTime,
     store?.id,
     triggerReservationMissingShake,
@@ -3497,15 +3480,15 @@ function StorefrontSession() {
             {
               key: "reservations",
               tone: "accent live",
-              primary: "Reserva",
-              secondary: "Hoy",
+              primary: sfText("Reserva"),
+              secondary: sfText("Hoy"),
             },
           ]
         : []),
       ...(availability?.hoursConfigured === false ? [] : [{
         key: "closing",
         tone: "dark live",
-        primary: "Cierra en",
+        primary: sfText("Cierra en"),
         secondary: closingSnapshot.countdownValue,
       }]),
     ],
@@ -3588,8 +3571,8 @@ function StorefrontSession() {
     0
   );
   const selectedExtrasLabel = selectedExtras.length
-    ? `${selectedExtras.length} seleccionados · +${formatMoney(selectedExtrasTotal, currency)}`
-    : "Opcional";
+    ? sfText("{} seleccionados · +{}", selectedExtras.length, formatMoney(selectedExtrasTotal, currency))
+    : sfText("Opcional");
   const selectedUnitTotal = selectedBasePrice + selectedExtrasTotal;
   const removableIngredients = useMemo(() => getRemovableIngredients(selectedProduct, productSelection.size), [selectedProduct, productSelection.size]);
   const selectedRemovals = useMemo(() => normalizeRemovedIngredients(productSelection.removedIngredients)
@@ -3617,7 +3600,7 @@ function StorefrontSession() {
           ...getAllergensFromIngredients(selectedExtras),
         ]),
       ].sort((left, right) =>
-        left.localeCompare(right, "es", { sensitivity: "base" })
+        left.localeCompare(right, storefrontLocale, { sensitivity: "base" })
       ),
     [selectedExtras, selectedProductAllergens]
   );
@@ -3725,7 +3708,7 @@ function StorefrontSession() {
           ...getAllergensFromIngredients(halfSelectedExtras),
         ]),
       ].sort((left, right) =>
-        left.localeCompare(right, "es", { sensitivity: "base" })
+        left.localeCompare(right, storefrontLocale, { sensitivity: "base" })
       ),
     [halfA, halfB, halfSelectedExtras]
   );
@@ -3733,7 +3716,7 @@ function StorefrontSession() {
     const grouped = new Map();
 
     menu.forEach((item) => {
-      const categoryName = item?.category || "Productos";
+      const categoryName = item?.category || sfText("Productos");
       const isCustomizable = usesPizzaBuilder(item);
 
       if (!isCustomizable) return;
@@ -3774,7 +3757,7 @@ function StorefrontSession() {
         const byPosition = left.position - right.position;
         if (byPosition !== 0) return byPosition;
 
-        return left.name.localeCompare(right.name, "es", {
+        return left.name.localeCompare(right.name, storefrontLocale, {
           sensitivity: "base",
         });
       });
@@ -3791,11 +3774,11 @@ function StorefrontSession() {
     selectedCustomCategory?.name
   );
   const customBuilderKicker = selectedCustomCategory
-    ? `Arma tu ${customBuilderSubject}`
-    : "Personalizar";
+    ? sfText("Arma tu {}", customBuilderSubject)
+    : sfText("Personalizar");
   const customBuilderTitle = selectedCustomCategory
-    ? `Construye tu ${customBuilderSubject}`
-    : "Que quieres personalizar";
+    ? sfText("Construye tu {}", customBuilderSubject)
+    : sfText("¿Qué quieres personalizar?");
   const customBasePrice = useMemo(() => {
     if (!selectedCustomBase || !customSize) return 0;
     return priceForSize(selectedCustomBase.priceBySize, customSize);
@@ -3826,7 +3809,7 @@ function StorefrontSession() {
         ...(catalogIngredient || {}),
         ...use,
         id: use.ingredientId ?? use.id,
-        name: use.name || catalogIngredient?.name || "Ingrediente",
+        name: use.name || catalogIngredient?.name || sfText("Ingrediente"),
         category: use.category || catalogIngredient?.category || "OTROS",
         costPrice: use.costPrice ?? catalogIngredient?.costPrice,
       };
@@ -4507,22 +4490,22 @@ function StorefrontSession() {
       {
         id: "card",
         icon: "▰",
-        title: "Tarjeta",
-        description: "Tarjeta de débito o crédito.",
+        title: sfText("Tarjeta"),
+        description: sfText("Tarjeta de débito o crédito."),
         ready: true,
       },
     ];
 
     if (onlinePaymentMethods.includes("klarna")) {
-      methods.push({ id: "klarna", icon: "K.", title: "Klarna", description: "Consulta sus opciones de pago.", ready: true });
+      methods.push({ id: "klarna", icon: "K.", title: "Klarna", description: sfText("Consulta sus opciones de pago."), ready: true });
     }
 
     if (cashPaymentEnabled) {
       methods.push({
         id: "cash",
         icon: currency,
-        title: "Efectivo",
-        description: "Paga al recibir o recoger.",
+        title: sfText("Efectivo"),
+        description: sfText("Paga al recibir o recoger."),
         ready: true,
       });
     }
@@ -4532,7 +4515,7 @@ function StorefrontSession() {
         id: "paypal",
         icon: <PayPalLogo />,
         title: "PayPal",
-        description: "Próximamente disponible.",
+        description: sfText("Próximamente disponible."),
         ready: false,
       });
     }
@@ -4541,8 +4524,8 @@ function StorefrontSession() {
       methods.push({
         id: "crypto",
         icon: "₿",
-        title: "Cartera virtual",
-        description: "Próximamente disponible.",
+        title: sfText("Cartera virtual"),
+        description: sfText("Próximamente disponible."),
         ready: false,
       });
     }
@@ -4609,9 +4592,9 @@ function StorefrontSession() {
   const hasDeliveryFreeCouponApplied = shippingCouponDiscount > 0;
   const cartTotal = roundMoney(cartSubtotal + deliveryCheckoutFee - shippingCouponDiscount);
   const serviceModeIssue = (selectedServiceMode === "delivery" ? !storeAllowsDelivery(store) : !storeAllowsPickup(store))
-    ? "Esta modalidad no está disponible en esta tienda. Pulsa Cambiar modalidad para elegir otra opción."
+    ? sfText("Esta modalidad no está disponible en esta tienda. Pulsa Cambiar modalidad para elegir otra opción.")
     : selectedServiceMode === "delivery" && !String(orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "").trim()
-      ? "Confirma la dirección de entrega antes de pagar."
+      ? sfText("Confirma la dirección de entrega antes de pagar.")
       : "";
   const checkoutContextKey = JSON.stringify([deliverySelectionKey, orderSelection?.deliveryAddressLine2, cart, cartTotal, scheduledAt, serviceModeIssue, currentCouponKey, couponBlocksPayment]);
   checkoutContextRef.current = checkoutContextKey;
@@ -4675,7 +4658,7 @@ function StorefrontSession() {
     if (retry) couponValidationRef.current.invalidate();
     return couponValidationRef.current.run(key, async () => {
       setCouponLoading(true);
-      setCouponStatus("Comprobando tu descuento...");
+      setCouponStatus(sfText("Comprobando tu descuento..."));
       try {
         const response = await api.post("/api/coupons/validate", {
           partnerId: Number(partner?.id || store?.partnerId), storeId: Number(store?.id),
@@ -4685,18 +4668,18 @@ function StorefrontSession() {
         if (isDeliveryFreeCouponData(data.coupon) && shippingBenefitFee <= 0 &&
           (data.valid || data.status === "no_delivery_fee")) {
           return { ...data, valid: false, status: "no_delivery_fee", discount: 0,
-            message: "Cupón de envío guardado. No se aplica a este pedido ni se consume. Se aplicará cuando el pedido tenga gastos de envío compatibles." };
+            message: sfText("Cupón de envío guardado. No se aplica a este pedido ni se consume. Se aplicará cuando el pedido tenga gastos de envío compatibles.") };
         }
         return data;
       } catch {
         return { valid: false, status: "error", discount: 0,
-          message: "No pudimos comprobar el descuento. Reintenta o quita el cupón para continuar." };
+          message: sfText("No pudimos comprobar el descuento. Reintenta o quita el cupón para continuar.") };
       }
     }, data => {
       setCouponLoading(false);
       setCouponResultKey(key);
       setCouponInfoData(data);
-      setCouponStatus(data.message || "Cupón revisado.");
+      setCouponStatus((storefrontLocale === "es" && data.message) || sfText("Cupón revisado."));
       setCart(current => {
         const products = current.filter(line => !isCouponCartLine(line));
         if (!data.valid || num(data.discount) <= 0 || !data.coupon?.code) return products;
@@ -4772,7 +4755,7 @@ function StorefrontSession() {
       return;
     }
     checkoutInFlightRef.current = true;
-    setCheckoutConfirmed(false);
+    setCheckoutResult(null);
     setCheckoutLoading(true);
     try {
       const selectedPaymentMethod = paymentMode === "klarna" ? "klarna" : paymentMode === "cash" ? "cash" : "card";
@@ -4787,13 +4770,13 @@ function StorefrontSession() {
       try {
         latestAvailability = await refreshAvailability();
       } catch {
-        setCheckoutMessage("No pudimos comprobar los horarios. Intentalo de nuevo.");
+        setCheckoutMessage(sfText("No pudimos comprobar los horarios. Inténtalo de nuevo."));
         setCartOpen(true);
         return;
       }
       if (!sessionActiveRef.current) return;
       if (checkoutContextRef.current !== checkoutContextKey) {
-        setCheckoutMessage("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar.");
+        setCheckoutMessage(sfText("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar."));
         setCartOpen(true);
         return;
       }
@@ -4804,8 +4787,8 @@ function StorefrontSession() {
       }
       if (!latestAvailability?.acceptingOrders) {
         setCheckoutMessage(latestAvailability?.status === "hours_missing"
-          ? "Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios."
-          : "La tienda ha cerrado los pedidos online temporalmente.");
+          ? sfText("Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios.")
+          : sfText("La tienda ha cerrado los pedidos online temporalmente."));
         setCartOpen(true);
         return;
       }
@@ -4822,24 +4805,24 @@ function StorefrontSession() {
       const serviceMode = getStoreServiceMode(store, orderSelection);
 
       if (couponBlocksPayment || couponContextRef.current !== currentCouponKey) {
-        setCheckoutMessage(couponNeedsValidation ? "Espera mientras comprobamos tu descuento." : "Revisa el cupón o quítalo antes de continuar sin descuento.");
+        setCheckoutMessage(couponNeedsValidation ? sfText("Espera mientras comprobamos tu descuento.") : sfText("Revisa el cupón o quítalo antes de continuar sin descuento."));
         setCartOpen(true);
         return;
       }
       if (cartBelowMinimumPayment) {
-        setCheckoutMessage(`El pedido mínimo en productos, sin portes, es ${formatMoney(minimumPaymentAmount, currency)}. Faltan ${formatMoney(minimumPaymentMissing, currency)}.`);
+        setCheckoutMessage(sfText("El pedido mínimo en productos, sin portes, es {}. Faltan {}.", formatMoney(minimumPaymentAmount, currency), formatMoney(minimumPaymentMissing, currency)));
         setCartOpen(true);
         return;
       }
 
       if (normalizedPaymentMode === "cash" && !cashPaymentEnabled) {
-        setCheckoutMessage("Esta tienda no tiene efectivo activo para pedidos online.");
+        setCheckoutMessage(sfText("Esta tienda no tiene efectivo activo para pedidos online."));
         setCartOpen(true);
         return;
       }
 
       if (!cartCount || cartTotal <= 0) {
-        setCheckoutMessage("Agrega productos al carrito antes de pagar.");
+        setCheckoutMessage(sfText("Agrega productos al carrito antes de pagar."));
         return;
       }
 
@@ -4847,14 +4830,14 @@ function StorefrontSession() {
         serviceMode === "delivery" &&
         !String(orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "").trim()
       ) {
-        setCheckoutMessage("Confirma la direccion de entrega antes de pagar.");
+        setCheckoutMessage(sfText("Confirma la dirección de entrega antes de pagar."));
         setCartOpen(true);
         return;
       }
 
-      const basicProfile = hasBasicCustomerProfile(profileOverride)
+      const basicProfile = hasBasicCustomerProfile(profileOverride, partner?.country)
         ? profileOverride
-        : hasBasicCustomerProfile(savedCustomerProfile)
+        : hasBasicCustomerProfile(savedCustomerProfile, partner?.country)
         ? savedCustomerProfile
         : null;
 
@@ -4864,7 +4847,7 @@ function StorefrontSession() {
         setCashConfirmationOpen(false);
         setCheckoutProfileForm((current) => ({
           name: current.name || "",
-          phone: normalizeCheckoutPhoneInput(current.phone || repeatPhone),
+          phone: current.phone || repeatPhone,
         }));
         setCheckoutProfileOpen(true);
         setCartOpen(false);
@@ -4897,7 +4880,7 @@ function StorefrontSession() {
       const checkoutProfile = {
         id: basicProfile.id || basicProfile.customerId || null,
         name: String(basicProfile.name || "").trim(),
-        phone: normalizeCheckoutPhoneInput(basicProfile.phone),
+        phone: storefrontPhone(basicProfile.phone, partner?.country),
         email: normalizeCheckoutEmailInput(basicProfile.email),
         address_1: [deliveryAddress, deliveryAddressLine2].filter(Boolean).join(", "),
       };
@@ -4907,6 +4890,7 @@ function StorefrontSession() {
         cart,
         total: cartTotal,
         currency,
+        locale: storefrontLocale,
         paymentMode: normalizedPaymentMode,
         ...(normalizedPaymentMode === "card" ? { paymentMethod: selectedPaymentMethod } : {}),
         scheduledFor: scheduledAt || null,
@@ -4970,11 +4954,11 @@ function StorefrontSession() {
         }
         setSavedCustomerProfile(nextProfile);
         setCheckoutTrackingCode(checkoutData.orderCode);
-        setCheckoutConfirmed(true);
+        setCheckoutResult("cash");
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
         setPendingCashProfile(null);
-        setCheckoutMessage("Pedido confirmado. Pagaras en efectivo al recibir o recoger.");
+        setCheckoutMessage(sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger."));
         setCart([]);
         try {
           window.localStorage.removeItem(cartDraftStorageKey);
@@ -4989,7 +4973,7 @@ function StorefrontSession() {
       checkoutRedirectingRef.current = false;
       setCheckoutProfileOpen(false);
       setCashConfirmationOpen(false);
-      setCheckoutMessage("No pudimos abrir el metodo de pago. Intentalo de nuevo.");
+      setCheckoutMessage(sfText("No pudimos abrir el método de pago. Inténtalo de nuevo."));
       setCartOpen(true);
     } catch (err) {
       checkoutRedirectingRef.current = false;
@@ -4999,51 +4983,59 @@ function StorefrontSession() {
       const errorCode = err.response?.data?.error;
       setDeliveryNeedsReview(["delivery_address_required", "delivery_outside_area", "delivery_unavailable"].includes(errorCode));
       const messages = {
-        stripe_not_configured: "El pago online no está disponible en esta tienda.",
-        payment_method_not_available: "Este método ya no está disponible. Elige otra opción de pago.",
-        store_closed: "La tienda ha cerrado los pedidos online temporalmente.",
-        store_hours_not_configured: "Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios.",
-        schedule_required: "Fuera del horario de servicio debes programar tu pedido.",
-        schedule_invalid: "La fecha ya no esta disponible. Elige otra franja.",
-        cash_payment_not_allowed: "Esta tienda no tiene efectivo activo para pedidos online.",
-        delivery_method_not_allowed: "Esta tienda no tiene activo ese metodo de entrega.",
-        delivery_address_required: "Confirma la dirección de entrega antes de pagar.",
-        delivery_outside_area: "La dirección está fuera del área de reparto de esta tienda. Revisa la dirección o elige recogida.",
-        delivery_unavailable: "No podemos confirmar el reparto ahora. Revisa la dirección o elige recogida.",
-        delivery_policy_changed: "Las condiciones de reparto han cambiado. Vuelve a confirmar para revisar la tarifa actualizada.",
+        stripe_not_configured: sfText("El pago online no está disponible en esta tienda."),
+        payment_method_not_available: sfText("Este método ya no está disponible. Elige otra opción de pago."),
+        store_closed: sfText("La tienda ha cerrado los pedidos online temporalmente."),
+        store_hours_not_configured: sfText("Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios."),
+        schedule_required: sfText("Fuera del horario de servicio debes programar tu pedido."),
+        schedule_invalid: sfText("La fecha ya no está disponible. Elige otra franja."),
+        cash_payment_not_allowed: sfText("Esta tienda no tiene efectivo activo para pedidos online."),
+        delivery_method_not_allowed: sfText("Esta tienda no tiene activo ese método de entrega."),
+        delivery_address_required: sfText("Confirma la dirección de entrega antes de pagar."),
+        delivery_outside_area: sfText("La dirección está fuera del área de reparto de esta tienda. Revisa la dirección o elige recogida."),
+        delivery_unavailable: sfText("No podemos confirmar el reparto ahora. Revisa la dirección o elige recogida."),
+        delivery_policy_changed: sfText("Las condiciones de reparto han cambiado. Vuelve a confirmar para revisar la tarifa actualizada."),
         delivery_price_changed: err.response?.data?.deliveryQuote?.manualReviewRequired
-          ? "No pudimos validar la ruta. Se aplicará la tarifa base y la tienda deberá confirmar el reparto contigo. Revisa el total antes de volver a confirmar."
-          : "Hemos actualizado el coste del reparto. Revisa el total antes de volver a confirmar el pedido.",
-        coupon_not_available: "El cupon ya no esta disponible. Quitalo y valida de nuevo.",
-        coupon_not_applicable: "El cupon ya no aplica a este carrito.",
-        coupon_reserved: "El cupón está reservado en un pago pendiente. Vuelve a ese pago o espera a que caduque.",
-        coupon_changed: "Las condiciones del cupón cambiaron. Valídalo de nuevo.",
-        coupon_not_stackable: "Solo puedes usar un cupon por pedido.",
-        coupon_customer_mismatch: "Usa el teléfono que recibió este cupón de envío gratis o quita el cupón para continuar.",
-        top_deal_not_available: "Ese Top Deal ya no esta disponible. Quitalo y vuelve a elegirlo.",
-        top_deal_quantity_unavailable: `Quedan ${
-          err.response?.data?.remainingQuantity ?? 0
-        } unidades de ese Top Deal. Ajusta el carrito y vuelve a intentarlo.`,
-        customer_profile_required: "Necesitamos tu nombre y telefono para hacer seguimiento al pedido.",
+          ? sfText("No pudimos validar la ruta. Se aplicará la tarifa base y la tienda deberá confirmar el reparto contigo. Revisa el total antes de volver a confirmar.")
+          : sfText("Hemos actualizado el coste del reparto. Revisa el total antes de volver a confirmar el pedido."),
+        coupon_not_available: sfText("El cupón ya no está disponible. Quítalo y valida de nuevo."),
+        coupon_not_applicable: sfText("El cupón ya no se aplica a este carrito."),
+        coupon_reserved: sfText("El cupón está reservado en un pago pendiente. Vuelve a ese pago o espera a que caduque."),
+        coupon_changed: sfText("Las condiciones del cupón cambiaron. Valídalo de nuevo."),
+        coupon_not_stackable: sfText("Solo puedes usar un cupón por pedido."),
+        coupon_customer_mismatch: sfText("Usa el teléfono que recibió este cupón de envío gratis o quita el cupón para continuar."),
+        top_deal_not_available: sfText("Ese Top Deal ya no está disponible. Quítalo y vuelve a elegirlo."),
+        top_deal_quantity_unavailable: sfText("Quedan {} unidades de ese Top Deal. Ajusta el carrito y vuelve a intentarlo.", err.response?.data?.remainingQuantity ?? 0),
+        customer_profile_required: sfText("Revisa tu nombre y teléfono."),
         custom_build_missing_ingredients:
-          "La pizza personalizada no tiene ingredientes guardados. Quitala y vuelve a armarla.",
-        invalid_ingredient_removals: "Revisa los ingredientes que has elegido quitar de la pizza.",
-        ingredient_removals_not_supported: "Esta opción solo está disponible para pizzas enteras de carta. Revisa el carrito.",
-        ingredient_removal_unavailable: "La receta ha cambiado. Revisa las retiradas de ingredientes en el carrito antes de pagar.",
-        ingredient_removal_extra_conflict: "Un ingrediente no puede estar como extra y como retirado. Revisa el carrito.",
-        cart_item_unavailable: "Un producto o ingrediente de tu carrito ya no está disponible. Revisa el artículo señalado antes de volver a pagar.",
-        cart_price_changed: "El precio de un artículo ha cambiado. Elimínalo del carrito y vuelve a añadirlo con el precio actualizado.",
-        cart_offer_unavailable: "Una oferta del carrito ya no cumple sus condiciones. Revisa el artículo señalado y vuelve a añadirlo desde la carta.",
-        cart_line_invalid: "No podemos confirmar la composición de un artículo. Elimínalo del carrito y vuelve a añadirlo.",
-        amount_too_low: "El importe es demasiado bajo para procesar el pago.",
-        minimum_payment_not_met: `El pedido mínimo en productos, después de descuentos y sin portes, es ${formatMoney(
+          sfText("Faltan ingredientes. Vuelve a preparar tu pizza."),
+        invalid_ingredient_removals: sfText("Revisa los ingredientes que has elegido quitar de la pizza."),
+        ingredient_removals_not_supported: sfText("Esta opción solo está disponible para pizzas enteras de carta. Revisa el carrito."),
+        ingredient_removal_unavailable: sfText("La receta ha cambiado. Revisa las retiradas de ingredientes en el carrito antes de pagar."),
+        ingredient_removal_extra_conflict: sfText("Un ingrediente no puede estar como extra y como retirado. Revisa el carrito."),
+        cart_item_unavailable: sfText("Un producto o ingrediente de tu carrito ya no está disponible. Revisa el artículo señalado antes de volver a pagar."),
+        cart_price_changed: sfText("El precio de un artículo ha cambiado. Elimínalo del carrito y vuelve a añadirlo con el precio actualizado."),
+        cart_offer_unavailable: sfText("Una oferta del carrito ya no cumple sus condiciones. Revisa el artículo señalado y vuelve a añadirlo desde la carta."),
+        cart_line_invalid: sfText("No podemos confirmar la composición de un artículo. Elimínalo del carrito y vuelve a añadirlo."),
+        amount_too_low: sfText("El importe es demasiado bajo para procesar el pago."),
+        minimum_payment_not_met: sfText("El pedido mínimo en productos, después de descuentos y sin portes, es {}.", formatMoney(
           err.response?.data?.minimumPaymentAmount || minimumPaymentAmount,
           currency
-        )}.`,
-        stripe_session_url_missing: "No pudimos abrir la página de pago. Inténtalo de nuevo.",
-        database_unavailable: "No pudimos conectar con la base de datos. Intentalo de nuevo en unos segundos.",
-        checkout_failed: "No pudimos iniciar el pago. Inténtalo de nuevo.",
+        )),
+        stripe_session_url_missing: sfText("No pudimos abrir la página de pago. Inténtalo de nuevo."),
+        database_unavailable: sfText("No pudimos conectar. Inténtalo de nuevo en unos segundos."),
+        checkout_failed: sfText("No pudimos iniciar el pago. Inténtalo de nuevo."),
       };
+      if (errorCode === "customer_profile_required") {
+        // A stored customer reference may be stale. Let the buyer correct it before retrying.
+        setSavedCustomerProfile(null);
+        setPendingCashProfile(null);
+        setCheckoutPaymentMode(paymentMode);
+        setCheckoutProfileOpen(true);
+        setCartOpen(false);
+        setCheckoutMessage(messages.customer_profile_required);
+        return;
+      }
       if (err.response?.data?.availability) setAvailability(err.response.data.availability);
       const quotedDelivery = err.response?.data?.deliveryQuote;
       if (errorCode === "delivery_price_changed" && quotedDelivery && Number.isFinite(Number(quotedDelivery.deliveryFee)) && Number(quotedDelivery.deliveryFee) >= 0) {
@@ -5064,11 +5056,11 @@ function StorefrontSession() {
         setScheduleOpen(true);
       }
       if (String(errorCode || "").startsWith("coupon_")) {
-        const message = err.response?.data?.message || messages[errorCode] || "Revisa el cupón antes de pagar.";
+        const message = (storefrontLocale === "es" && err.response?.data?.message) || messages[errorCode] || sfText("Revisa el cupón antes de pagar.");
         setCouponStatus(message);
         setCouponInfoData(current => ({ ...current, valid: false, status: "error", message }));
       }
-      setCheckoutMessage(messages[errorCode] || "No pudimos iniciar el pago.");
+      setCheckoutMessage(messages[errorCode] || sfText("No pudimos iniciar el pago."));
       setCartOpen(true);
     } finally {
       checkoutInFlightRef.current = false;
@@ -5096,6 +5088,7 @@ function StorefrontSession() {
     currency,
     partner?.id,
     repeatPhone,
+    partner?.country,
     scheduledAt,
     refreshAvailability,
     refreshMenu,
@@ -5113,7 +5106,7 @@ function StorefrontSession() {
     (method) => {
       if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
       if (!method?.ready) {
-        setCheckoutMessage(`${method?.title || "Este metodo"} aun no esta conectado.`);
+        setCheckoutMessage(sfText("{} aún no está disponible.", method?.title || sfText("Este método")));
         return;
       }
 
@@ -5142,7 +5135,7 @@ function StorefrontSession() {
   const selectedCheckoutPaymentMode =
     cashPaymentEnabled && checkoutPaymentMode === "cash" ? "cash" : checkoutPaymentMode === "klarna" ? "klarna" : "card";
   const cartCheckoutLabel =
-    selectedCheckoutPaymentMode === "cash" ? "Confirmar pedido" : selectedCheckoutPaymentMode === "klarna" ? "Pagar con Klarna" : "Pagar ahora";
+    selectedCheckoutPaymentMode === "cash" ? sfText("Confirmar pedido") : selectedCheckoutPaymentMode === "klarna" ? sfText("Pagar con Klarna") : sfText("Pagar ahora");
 
   const cartProductSubtotal = useMemo(
     () => {
@@ -5192,9 +5185,9 @@ function StorefrontSession() {
     ) || bootsOptions[0];
   const selectedBootsJumpLabel = selectedBootsOption
     ? selectedBootsOption.jumps === 1
-      ? "1 puesto"
-      : `${selectedBootsOption.jumps} puestos`
-    : "Sin salto";
+      ? sfText("1 puesto")
+      : sfText("{} puestos", selectedBootsOption.jumps)
+    : sfText("Sin salto");
   const selectedBootsTargetLabel = selectedBootsOption
     ? `#${selectedBootsOption.targetPosition}`
     : "--";
@@ -5241,8 +5234,8 @@ function StorefrontSession() {
   const incentiveRemaining = Math.max(incentiveTarget - cartProductSubtotal, 0);
   const incentiveUnlocked = activeIncentive && incentiveTarget > 0 && incentiveRemaining <= 0;
   const incentiveRewardName =
-    activeIncentive?.rewardPizza?.name || "tu recompensa";
-  const incentiveRewardLabel = `${incentiveRewardName} GRATIS`;
+    activeIncentive?.rewardPizza?.name || sfText("tu recompensa");
+  const incentiveRewardLabel = sfText("{} GRATIS", incentiveRewardName);
   const incentiveRewardPizza = useMemo(() => {
     const rewardId = Number(activeIncentive?.rewardPizzaId || activeIncentive?.rewardPizza?.id);
     if (!rewardId) return null;
@@ -5253,7 +5246,7 @@ function StorefrontSession() {
         ? {
             pizzaId: rewardId,
             name: activeIncentive.rewardPizza.name,
-            category: activeIncentive.rewardPizza.category || "Incentivo",
+            category: activeIncentive.rewardPizza.category || sfText("Incentivo"),
             image: activeIncentive.rewardPizza.image || "",
             selectSize: activeIncentive.rewardPizza.selectSize || ["M"],
             priceBySize: activeIncentive.rewardPizza.priceBySize || {},
@@ -5283,45 +5276,45 @@ function StorefrontSession() {
     : 0;
   const incentiveMessage = activeIncentive
     ? incentiveUnlocked
-      ? `${incentiveRewardLabel} desbloqueado`
-      : `Faltan ${formatMoney(
+      ? sfText("{} desbloqueado", incentiveRewardLabel)
+      : sfText("Faltan {} para desbloquear {}", formatMoney(
           incentiveRemaining,
           currency
-        )} para desbloquear ${incentiveRewardLabel}`
+        ), incentiveRewardLabel)
     : nextIncentive
-    ? `Proximo incentivo: ${nextIncentive.name}`
-    : "No hay incentivo activo ahora";
+    ? sfText("Próximo incentivo {}", nextIncentive.name)
+    : sfText("No hay incentivo activo ahora");
   const incentiveEyebrow = activeIncentive
     ? incentiveUnlocked
-      ? "Premio conseguido"
-      : "Incentivo activo"
+      ? sfText("Premio conseguido")
+      : sfText("Incentivo activo")
     : nextIncentive
-    ? "Proximo incentivo"
-    : "Proximo incentivo";
+    ? sfText("Próximo incentivo")
+    : sfText("Próximo incentivo");
   const incentiveCounterLabel = activeIncentive
     ? activeIncentiveTimeLeftMs == null
-      ? "Activo ahora"
-      : `Termina en ${formatDurationMs(activeIncentiveTimeLeftMs)}`
+      ? sfText("Activo ahora")
+      : sfText("Termina en {}", formatDurationMs(activeIncentiveTimeLeftMs))
     : nextIncentiveStartsInMs == null
-    ? "Sin horario"
-    : `Disponible en ${formatDurationMs(nextIncentiveStartsInMs)}`;
+    ? sfText("Sin horario")
+    : sfText("Disponible en {}", formatDurationMs(nextIncentiveStartsInMs));
   const hasGridIncentiveBanner = Boolean(activeIncentive || nextIncentive);
   const incentiveCurrency = currency;
   const gridIncentiveRemainingLabel = formatMoney(incentiveRemaining, incentiveCurrency);
   const gridIncentiveTargetLabel = formatMoney(incentiveTarget, incentiveCurrency);
   const gridIncentiveCurrentLabel = formatMoney(cartProductSubtotal, incentiveCurrency);
   const gridIncentiveButtonLabel = incentiveUnlocked
-    ? "Premio listo"
+    ? sfText("Premio listo")
     : activeIncentive
-    ? `Faltan ${gridIncentiveRemainingLabel}`
-    : `Próximo: ${nextIncentive?.name || "Incentivo"}`;
+    ? sfText("Faltan {}", gridIncentiveRemainingLabel)
+    : sfText("Próximo: {}", nextIncentive?.name || "Incentivo");
   const gridIncentiveButtonValue = incentiveUnlocked
     ? incentiveRewardName
     : activeIncentive
-    ? `para ${incentiveRewardName}`
+    ? sfText("para {}", incentiveRewardName)
     : nextIncentiveStartsInMs == null
-    ? nextIncentive?.name || "Incentivo"
-    : `en ${formatDurationMs(nextIncentiveStartsInMs)}`;
+    ? nextIncentive?.name || sfText("Incentivo")
+    : sfText("en {}", formatDurationMs(nextIncentiveStartsInMs));
   useEffect(() => {
     if (!partner?.id) return undefined;
 
@@ -5409,7 +5402,7 @@ function StorefrontSession() {
             activeIncentive.rewardPizzaId || incentiveRewardPizza.pizzaId
           ),
           name: incentiveRewardName,
-          category: incentiveRewardPizza.category || "Incentivo",
+          category: incentiveRewardPizza.category || sfText("Incentivo"),
           size: incentiveRewardSize,
           qty: 1,
           price: -incentiveRewardPrice,
@@ -5433,14 +5426,9 @@ function StorefrontSession() {
   const loadRepeatOrder = async (event) => {
     event?.preventDefault();
 
-    const phone = normalizeRepeatPhoneInput(repeatPhone);
+    const phone = storefrontPhone(repeatPhone, partner?.country);
     if (!phone) {
-      setRepeatMessage("Escribe el telefono usado en el pedido anterior.");
-      return;
-    }
-
-    if (phone.length !== 9) {
-      setRepeatMessage("Introduce un telefono de 9 digitos.");
+      setRepeatMessage(sfText("Revisa el teléfono e incluye el prefijo internacional si corresponde."));
       return;
     }
 
@@ -5458,7 +5446,7 @@ function StorefrontSession() {
       if (!receipts.length) {
         setRepeatOptions([]);
         setRepeatSearched(true);
-        setRepeatMessage("Para proteger tus datos, aquí aparecen los pedidos pagados desde este navegador con el nuevo acceso seguro. Puedes hacer un pedido nuevo desde la carta.");
+        setRepeatMessage(sfText("Para proteger tus datos, aquí aparecen los pedidos pagados desde este navegador con el nuevo acceso seguro. Puedes hacer un pedido nuevo desde la carta."));
         return;
       }
       const data = await api.get(`/api/myorders/repeat/recent?${params.toString()}`, { headers: { "X-Volta-Receipts": JSON.stringify(receipts) } });
@@ -5470,8 +5458,8 @@ function StorefrontSession() {
       setRepeatSearched(true);
       setRepeatMessage(
         drafts.length
-          ? "Elige uno de tus ultimos pedidos para repetirlo."
-          : "No encontramos pedidos anteriores para este telefono."
+          ? sfText("Elige uno de tus últimos pedidos para repetirlo.")
+          : sfText("No encontramos pedidos anteriores para este teléfono.")
       );
     } catch (err) {
       console.error(err);
@@ -5479,7 +5467,7 @@ function StorefrontSession() {
       setRepeatOptions([]);
       setRepeatSearched(true);
       setRepeatMessage(
-        getApiErrorMessage(err, "No encontramos un pedido anterior para repetir.")
+        getApiErrorMessage(err, sfText("No encontramos un pedido anterior para repetir."))
       );
     } finally {
       setRepeatLoading(false);
@@ -5499,11 +5487,11 @@ function StorefrontSession() {
     } catch {
       // The in-memory draft is enough if storage is unavailable.
     }
-    if (hasBasicCustomerProfile(draft?.customerData)) {
+    if (hasBasicCustomerProfile(draft?.customerData, partner?.country)) {
       const repeatProfile = {
         id: draft.customerData.id || draft.customerId || null,
         name: String(draft.customerData.name || "").trim(),
-        phone: normalizeCheckoutPhoneInput(draft.customerData.phone),
+        phone: storefrontPhone(draft.customerData.phone, partner?.country),
         email: normalizeCheckoutEmailInput(draft.customerData.email),
       };
 
@@ -5518,7 +5506,7 @@ function StorefrontSession() {
         // Current state is enough if storage is unavailable.
       }
     }
-    setRepeatMessage("Pedido repetido y anadido al carrito.");
+    setRepeatMessage(sfText("Pedido añadido al carrito."));
     setRepeatOpen(false);
   };
 
@@ -5583,7 +5571,7 @@ function StorefrontSession() {
           return {
             promoItemType: "PRODUCT",
             pizzaId: item?.pizzaId ?? null,
-            name: item?.name || `Producto ${index + 1}`,
+            name: item?.name || sfText("Producto {}", index + 1),
             categoryId: item?.categoryId ?? null,
             category: item?.category || "",
             size: item?.size || "",
@@ -5636,7 +5624,7 @@ function StorefrontSession() {
     );
 
     if (missingChoice) {
-      setPromoPickerMessage(`Elige ${getPromoRequiredChoiceCount(missingChoice)} de ${getPromoCategoryName(missingChoice)} para completar la promoción.`);
+      setPromoPickerMessage(sfText("Elige {} de {} para completar la promoción.", getPromoRequiredChoiceCount(missingChoice), getPromoCategoryName(missingChoice)));
       return;
     }
 
@@ -5647,7 +5635,7 @@ function StorefrontSession() {
   const activateBoots = () => {
     if (!selectedBootsOption) return;
     if (cartHasBoost) {
-      setBootsMessage("Ya tienes un Boost en el carrito. Borralo para elegir otro.");
+      setBootsMessage(sfText("Quita el Boost del carrito para elegir otro."));
       return;
     }
 
@@ -5657,7 +5645,7 @@ function StorefrontSession() {
       source: "queue_boost",
       name: "Boost de emergencia",
       category: "Boost",
-      size: `Posicion #${selectedBootsOption.targetPosition}`,
+      size: sfText("Posición #{}", selectedBootsOption.targetPosition),
       qty: 1,
       price: selectedBootsOption.amount,
       subtotal: selectedBootsOption.amount,
@@ -5675,7 +5663,7 @@ function StorefrontSession() {
     };
 
     setCart((current) => [...current, boostLine]);
-    setBootsMessage("Boost anadido al carrito. Se cobrara al finalizar la compra.");
+    setBootsMessage(sfText("Boost añadido al carrito. Se cobrará al finalizar la compra."));
     setBootsOpen(false);
   };
 
@@ -5699,16 +5687,16 @@ function StorefrontSession() {
     const soldTotal = Number(trend.soldAllTime || 0);
 
     return (
-      <div className="lsf-trendingRibbon" aria-label="Demanda trending">
+      <div className="lsf-trendingRibbon" aria-label={sfText("Demanda trending")}>
         <span className="lsf-trendingDemand">
           <strong>{soldTotal}</strong>
-          <span>vendidos</span>
+          <span>{sfText("vendidos")}</span>
         </span>
       </div>
     );
   };
 
-  const renderOfferRibbon = (label, prefix = "Termina en:", variant = "deal") => {
+  const renderOfferRibbon = (label, prefix = sfText("Termina en:"), variant = "deal") => {
     if (!label) return null;
 
     return (
@@ -5720,7 +5708,7 @@ function StorefrontSession() {
   };
 
   const renderClearanceRibbon = (item, className = "lsf-offerRibbon lsf-offerRibbon--deal") =>
-    isClearanceLine(item) ? <div className={`${className} lsf-clearanceRibbon`}><span className="lsf-clearanceRibbonText">Liquidación</span></div> : null;
+    isClearanceLine(item) ? <div className={`${className} lsf-clearanceRibbon`}><span className="lsf-clearanceRibbonText">{sfText("Liquidación")}</span></div> : null;
 
   const renderCategoryDealCountdown = (item) => {
     if (isClearanceLine(item)) return renderClearanceRibbon(item, "lsf-categoryDealCountdown");
@@ -5732,7 +5720,7 @@ function StorefrontSession() {
 
     return (
       <div className="lsf-categoryDealCountdown">
-        <span>Termina en:</span>
+        <span>{sfText("Termina en:")}</span>
         <strong>{label}</strong>
       </div>
     );
@@ -5812,7 +5800,7 @@ function StorefrontSession() {
                 event.stopPropagation();
                 openProductModal(item);
               }}
-              aria-label={`Comprar ${item.name}`}
+              aria-label={sfText("Comprar {}", item.name)}
             >
               <CartPlusIcon />
             </button>
@@ -5824,7 +5812,7 @@ function StorefrontSession() {
 
           <div className="lsf-flip__back">
             <div className="lsf-flip-desc">
-              <div className="lsf-flip-title">Tu crush sin filtro</div>
+              <div className="lsf-flip-title">{sfText("Tu crush sin filtro")}</div>
               <div className="lsf-flip-line">{line}</div>
               <div className="lsf-flip-closer">{closer}</div>
             </div>
@@ -5866,11 +5854,11 @@ function StorefrontSession() {
 
               <span className="lsf-topDealBadge">Top Deal</span>
               {renderTrendingBadge(item)}
-              {renderClearanceRibbon(item) || renderTrendingKpis(item) || renderOfferRibbon(countdownLabel, "Termina en:", "deal")}
+              {renderClearanceRibbon(item) || renderTrendingKpis(item) || renderOfferRibbon(countdownLabel, sfText("Termina en:"), "deal")}
               {discountSticker && (
                 <span className="lsf-topDealDiscountSticker">
                   <strong>{discountSticker}</strong>
-                  <small>off</small>
+                  <small>{sfText("Dto.")}</small>
                 </span>
               )}
 
@@ -5881,7 +5869,7 @@ function StorefrontSession() {
                   event.stopPropagation();
                   openProductModal(item);
                 }}
-                aria-label={`Comprar ${item.name}`}
+                aria-label={sfText("Comprar {}", item.name)}
               >
                 <CartPlusIcon />
               </button>
@@ -5901,7 +5889,7 @@ function StorefrontSession() {
 
             <div className="lsf-flip__back">
               <div className="lsf-flip-desc">
-                <div className="lsf-flip-title">{isClearanceLine(item) ? "Liquidación" : "Top Deal"}</div>
+                <div className="lsf-flip-title">{isClearanceLine(item) ? sfText("Liquidación") : "Top Deal"}</div>
                 <div className="lsf-flip-line">{line}</div>
                 <div className="lsf-flip-closer">{closer}</div>
               </div>
@@ -5924,8 +5912,8 @@ function StorefrontSession() {
   if (!store || !portalReady) {
     return (
       <OrderPortalTransition
-        title="Loading store"
-        eyebrow="Store launch"
+        title={sfText("Cargando tienda")}
+        eyebrow={sfText("Abriendo tienda")}
         mode="store"
         partnerName={orderSelection?.storeName || orderSelection?.partnerName || storeSlug}
       />
@@ -5935,7 +5923,7 @@ function StorefrontSession() {
   const renderStoreInfoTicker = () => {
     const serviceMode = getStoreServiceMode(store, orderSelection);
     const destination = serviceMode === "delivery"
-      ? [orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "Dirección pendiente", orderSelection?.deliveryAddressLine2].filter(Boolean).join(", ")
+      ? [orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || sfText("Dirección pendiente"), orderSelection?.deliveryAddressLine2].filter(Boolean).join(", ")
       : [orderSelection?.storeName || store.storeName || storeSlug, store.address, store.city].filter(Boolean).join(", ");
 
     return (
@@ -5955,10 +5943,10 @@ function StorefrontSession() {
         type="button"
         className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
         onClick={() => setScheduleOpen(true)}
-        title={scheduledOrderLabel || "Programar pedido"}
+        title={scheduledOrderLabel || sfText("Programar pedido")}
       >
         <span className="lsf-schedulebtn__icon" aria-hidden="true">â±</span>
-        <span className="lsf-schedulebtn__text">{scheduledOrderLabel || "Programar"}</span>
+        <span className="lsf-schedulebtn__text">{scheduledOrderLabel || sfText("Programar")}</span>
       </button>
     ) : null;
 
@@ -5968,7 +5956,7 @@ function StorefrontSession() {
       type="button"
       className={`lsf-cartbtn ${cartCount > 0 ? "is-active" : ""}`}
       onClick={() => setCartOpen(true)}
-      aria-label="Abrir carrito"
+      aria-label={sfText("Abrir carrito")}
     >
       <span className="lsf-cartbtn__icon" aria-hidden="true">
         <svg viewBox="0 0 64 64" focusable="false">
@@ -5987,10 +5975,10 @@ function StorefrontSession() {
         type="button"
         className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
         onClick={() => setScheduleOpen(true)}
-        title={scheduledOrderLabel || "Programar pedido"}
+        title={scheduledOrderLabel || sfText("Programar pedido")}
       >
         <span className="lsf-schedulebtn__icon" aria-hidden="true">{"\u23F1"}</span>
-        <span className="lsf-schedulebtn__text">{scheduledOrderLabel || "Programar"}</span>
+        <span className="lsf-schedulebtn__text">{scheduledOrderLabel || sfText("Programar")}</span>
       </button>
     ) : null;
 
@@ -5999,7 +5987,7 @@ function StorefrontSession() {
       type="button"
       className={`lsf-cartbtn ${cartCount > 0 ? "is-active" : ""}`}
       onClick={() => setCartOpen(true)}
-      aria-label="Abrir carrito"
+      aria-label={sfText("Abrir carrito")}
     >
       <span className="lsf-cartbtn__icon" aria-hidden="true">
         <svg viewBox="0 0 64 64" focusable="false">
@@ -6021,8 +6009,8 @@ function StorefrontSession() {
           if (phoneHref) window.location.href = phoneHref;
         }}
         disabled={!phoneHref}
-        aria-label="Llamar al restaurante"
-        title={phoneHref ? "Llamar al restaurante" : "Telefono no disponible"}
+        aria-label={sfText("Llamar al restaurante")}
+        title={phoneHref ? sfText("Llamar al restaurante") : sfText("Teléfono no disponible")}
       >
         <span className="lsf-callbtn__icon" aria-hidden="true">
           <svg viewBox="0 0 64 64" focusable="false">
@@ -6041,10 +6029,10 @@ function StorefrontSession() {
   const renderCatalogCouponButton = () => isStorefrontButtonVisible("coupons") && (
     <button type="button"
       className={`sf-catalogCoupon ${isCommercialMode ? "sf-couponEntryBtn" : `sf-offersBtn sf-lsfOfferBtn ${offerVariant.className}`} ${hasDeliveryFreeCouponAvailable ? "has-delivery-free" : ""}`}
-      aria-label={hasDeliveryFreeCouponAvailable ? "Cupones y envío gratis" : "Cupones"}
+      aria-label={hasDeliveryFreeCouponAvailable ? sfText("Cupones y envío gratis") : sfText("Cupones")}
       onClick={() => navigate(`/${partnerSlug}/coupons`, { state: { returnToStorePath: `/${partnerSlug}/${storeSlug}` } })}>
       <span className={isCommercialMode ? "sf-couponEntryBtn__label" : "sf-offersBtnLabel"}>
-        {hasDeliveryFreeCouponAvailable ? <><span>CUPONES</span><span>ENVÍO GRATIS</span></> : "CUPONES"}
+        {hasDeliveryFreeCouponAvailable ? <><span>{sfText("CUPONES")}</span><span>{sfText("ENVÍO GRATIS")}</span></> : sfText("CUPONES")}
       </span>
     </button>
   );
@@ -6061,32 +6049,33 @@ function StorefrontSession() {
     freeDelivery={hasDeliveryFreeCouponAvailable}
     showCustomPizza={isStorefrontButtonVisible("customPizza")}
     showHalfAndHalf={isStorefrontButtonVisible("halfAndHalf")}>
-    {isStorefrontButtonVisible("coupons") && <button type="button" onClick={() => navigate(`/${partnerSlug}/coupons`, { state: { returnToStorePath: `/${partnerSlug}/${storeSlug}` } })}>{hasDeliveryFreeCouponAvailable ? "Cupones · Envío gratis" : "Cupones"}</button>}
-    {isStorefrontButtonVisible("halfAndHalf") && <button type="button" onClick={openHalfModal}>Mitad y mitad</button>}
-    {isStorefrontButtonVisible("customPizza") && <button type="button" onClick={openCustomModal}>Arma tu pizza</button>}
-    {isStorefrontButtonVisible("scheduleOrder") && <button type="button" onClick={() => setScheduleOpen(true)}>Programar pedido</button>}
-    {isStorefrontButtonVisible("call") && phoneHref && <a href={phoneHref}>Llamar al restaurante</a>}
+    {isStorefrontButtonVisible("coupons") && <button type="button" onClick={() => navigate(`/${partnerSlug}/coupons`, { state: { returnToStorePath: `/${partnerSlug}/${storeSlug}` } })}>{hasDeliveryFreeCouponAvailable ? sfText("Cupones · Envío gratis") : sfText("Cupones")}</button>}
+    {isStorefrontButtonVisible("halfAndHalf") && <button type="button" onClick={openHalfModal}>{sfText("Mitad y mitad")}</button>}
+    {isStorefrontButtonVisible("customPizza") && <button type="button" onClick={openCustomModal}>{sfText("Arma tu pizza")}</button>}
+    {isStorefrontButtonVisible("scheduleOrder") && <button type="button" onClick={() => setScheduleOpen(true)}>{sfText("Programar pedido")}</button>}
+    {isStorefrontButtonVisible("call") && phoneHref && <a href={phoneHref}>{sfText("Llamar al restaurante")}</a>}
   </CatalogTools>;
 
   return (
     <div
       ref={catalogRootRef}
+      lang={storefrontLocale}
       className={`sf-shell sf-catalog sf-shell--mode-${storefrontMode} ${STOREFRONT_MODE_THEMES[storefrontMode] ? "sf-shell--mode-commercial-light" : ""} ${gridFocusMode ? "is-grid-focused" : ""}`}
       style={themeStyle}
     >
       {directDeliveryGateRequired && (
         <div className="sf-modalOverlay sf-serviceGateOverlay">
           <div className="sf-modalCard sf-serviceGateModal">
-            <span>Solo delivery</span>
-            <h3>Esta pizzeria solo hace delivery</h3>
-            <p>Confirma tu direccion para revisar cobertura antes de entrar al menu.</p>
+            <span>{sfText("Solo reparto")}</span>
+            <h3>{sfText("Esta pizzería solo ofrece reparto")}</h3>
+            <p>{sfText("Confirma tu dirección para comprobar el reparto antes de ver la carta.")}</p>
             <div className="sf-serviceGateActions">
               <button
                 type="button"
                 className="sf-secondaryBtn"
                 onClick={() => navigate(`/${partnerSlug}`)}
               >
-                Cancelar
+                {sfText("Cancelar")}
               </button>
               <button
                 type="button"
@@ -6103,7 +6092,7 @@ function StorefrontSession() {
                   })
                 }
               >
-                Continuar
+                {sfText("Continuar")}
               </button>
             </div>
           </div>
@@ -6115,8 +6104,8 @@ function StorefrontSession() {
           onRetry={() => refreshAvailability().catch(() => {})} />
         <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine ? "sf-cartAdditionNotice" : undefined}>
           {lastAddedLine && <>
-            <span><strong>Añadido al pedido</strong><span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span></span>
-            <button type="button" onClick={() => setLastAddedLineId(null)} aria-label="Cerrar confirmación de producto añadido">×</button>
+            <span><strong>{sfText("Añadido al pedido")}</strong><span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span></span>
+            <button type="button" onClick={() => setLastAddedLineId(null)} aria-label={sfText("Cerrar confirmación de producto añadido")}>×</button>
           </>}
         </div>
         <section className="sf-storeHeader sf-storeHeader--desktop">
@@ -6128,10 +6117,10 @@ function StorefrontSession() {
                 type="button"
                 className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
                 onClick={() => setScheduleOpen(true)}
-                title={scheduledOrderLabel || "Programar pedido"}
+                title={scheduledOrderLabel || sfText("Programar pedido")}
               >
                 <span className="lsf-schedulebtn__icon" aria-hidden="true">⏱</span>
-                <span className="lsf-schedulebtn__text">{scheduledOrderLabel || "Programar"}</span>
+                <span className="lsf-schedulebtn__text">{scheduledOrderLabel || sfText("Programar")}</span>
               </button>
             )}
 
@@ -6139,7 +6128,7 @@ function StorefrontSession() {
               type="button"
               className={`lsf-cartbtn ${cartCount > 0 ? "is-active" : ""}`}
               onClick={() => setCartOpen(true)}
-              aria-label="Abrir carrito"
+              aria-label={sfText("Abrir carrito")}
             >
               <span className="lsf-cartbtn__icon" aria-hidden="true">
                 <svg viewBox="0 0 64 64" focusable="false">
@@ -6162,7 +6151,7 @@ function StorefrontSession() {
             <div className="sf-catalogMobileToolbar">
               {renderStoreInfoTicker()}
               {renderCartButtonSafe()}
-              <button type="button" className="sf-catalogSearchToggle" aria-label="Buscar productos" aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
+              <button type="button" className="sf-catalogSearchToggle" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
               {renderCatalogTools()}
             </div>
             {renderCatalogMobilePromotion()}
@@ -6189,7 +6178,7 @@ function StorefrontSession() {
                   className={`lsf-buildmode ${halfModalOpen ? "is-active" : ""}`}
                   onClick={openHalfModal}
                 >
-                  Mitad / Mitad
+                  {sfText("Mitad / Mitad")}
                 </button>
               )}
               {isStorefrontButtonVisible("customPizza") && (
@@ -6198,15 +6187,15 @@ function StorefrontSession() {
                   className={`lsf-buildmode ${customModalOpen ? "is-active" : ""}`}
                   onClick={openCustomModal}
                 >
-                  Arma tu pizza
+                  {sfText("Arma tu pizza")}
                 </button>
               )}
 
               </div>
               <div className="sf-lsfSearchCluster">
-                <button type="button" className="sf-catalogSearchLaunch" aria-label="Buscar productos" aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}>
+                <button type="button" className="sf-catalogSearchLaunch" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-                  <span>Buscar productos o ingredientes…</span>
+                  <span>{sfText("Buscar productos o ingredientes…")}</span>
                 </button>
 
                 {!isCommercialMode && isStorefrontButtonVisible("repeatOrder") && (
@@ -6214,8 +6203,8 @@ function StorefrontSession() {
                     type="button"
                     className={`sf-repeatOrderBtn ${cartCount > 0 ? "has-draft" : ""}`}
                     onClick={() => setRepeatOpen(true)}
-                    aria-label="Repetir pedido anterior"
-                    title="Repetir pedido anterior"
+                    aria-label={sfText("Repetir pedido anterior")}
+                    title={sfText("Repetir pedido anterior")}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path
@@ -6235,7 +6224,7 @@ function StorefrontSession() {
                       />
                     </svg>
                     <span className="sf-repeatOrderBtn__mark" aria-hidden="true">R</span>
-                    <span className="sf-repeatOrderBtn__label">Repetir pedido</span>
+                    <span className="sf-repeatOrderBtn__label">{sfText("Repetir pedido")}</span>
                   </button>
                 )}
               </div>
@@ -6260,13 +6249,13 @@ function StorefrontSession() {
 
        
 
-        <section className="sf-engineCard sf-engineCard--lsf" aria-label={gridFocusMode ? "Vitrina ampliada" : "Productos"}>
+        <section className="sf-engineCard sf-engineCard--lsf" aria-label={gridFocusMode ? sfText("Vitrina ampliada") : sfText("Productos")}>
           {gridFocusMode && <header className="sf-catalogFocusHeader">
             <div className="sf-catalogFocusToolbar">
-              <button type="button" className="sf-catalogExit" onClick={() => setGridFocusMode(false)}>← Volver</button>
+              <button type="button" className="sf-catalogExit" onClick={() => setGridFocusMode(false)}>{sfText("← Volver")}</button>
               <CatalogFocusCategory offers={commercialTabs} categories={categoryTabs} activeId={activeTab} onSelect={selectCategoryTab} resultCount={gridContext.count} searching={isProductSearchActive} />
               {renderCartButtonSafe()}
-              <button type="button" className="sf-catalogSearchToggle" aria-label="Buscar productos" aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
+              <button type="button" className="sf-catalogSearchToggle" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
             </div>
             {catalogSearchOpen && <CatalogSearch value={search} onChange={updateCatalogSearch} onClose={closeCatalogSearch} resultCount={baseFilteredMenu.length} autoFocus />}
           </header>}
@@ -6277,14 +6266,14 @@ function StorefrontSession() {
           <div ref={gridStageRef} className="sf-engineGridStage sf-engineGridStage--lsf" {...catalogSwipe}>
             {!gridFocusMode && <div className="sf-catalogContext">
               <strong>{gridContext.label}</strong>
-              <span>{gridContext.count} {gridContext.count === 1 ? "producto" : "productos"}</span>
-              {canExpandCatalog && <button type="button" className="sf-catalogExpand" aria-label="Ampliar vitrina" onClick={() => setGridFocusMode(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" /></svg>Ampliar</button>}
+              <span>{gridContext.count} {gridContext.count === 1 ? sfText("producto") : sfText("productos")}</span>
+              {canExpandCatalog && <button type="button" className="sf-catalogExpand" aria-label={sfText("Ampliar vitrina")} onClick={() => setGridFocusMode(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" /></svg>{sfText("Ampliar")}</button>}
             </div>}
             {isProductSearchActive ? (
               baseFilteredMenu.length === 0 ? (
                 <div className="sf-engineEmptyState">
-                  <strong>No encontramos esa pizza</strong>
-                  <p>Prueba con otro nombre o ingrediente.</p>
+                  <strong>{sfText("No encontramos esa pizza")}</strong>
+                  <p>{sfText("Prueba con otro nombre o ingrediente.")}</p>
                 </div>
               ) : (
                 <div className="lsf-searchResultsStage">
@@ -6299,7 +6288,7 @@ function StorefrontSession() {
               filteredTopDeals.length === 0 ? (
                 <div className="sf-engineEmptyState">
                   <strong>Top Deal</strong>
-                  <p>No hay descuentos directos visibles para esta busqueda.</p>
+                  <p>{sfText("No hay descuentos para esta búsqueda.")}</p>
                 </div>
               ) : (
                 <div className="lsf-grid-wrap">
@@ -6312,7 +6301,7 @@ function StorefrontSession() {
               filteredPromos.length === 0 ? (
                 <div className="sf-engineEmptyState">
                   <strong>Promos</strong>
-                  <p>No hay promos visibles para esta busqueda.</p>
+                  <p>{sfText("No hay promociones para esta búsqueda.")}</p>
                 </div>
               ) : (
                 <div className="lsf-grid-wrap">
@@ -6351,10 +6340,10 @@ function StorefrontSession() {
                               {promoDiscountPercent > 0 && (
                                 <span className="lsf-topDealDiscountSticker lsf-promoDiscountSticker">
                                   <strong>-{promoDiscountPercent}%</strong>
-                                  <small>off</small>
+                                  <small>{sfText("Dto.")}</small>
                                 </span>
                               )}
-                              {renderOfferRibbon(promoCountdown, "Termina en:", "promo")}
+                              {renderOfferRibbon(promoCountdown, sfText("Termina en:"), "promo")}
 
                               <button
                                 type="button"
@@ -6363,7 +6352,7 @@ function StorefrontSession() {
                                   event.stopPropagation();
                                   handlePromoAdd(promo);
                                 }}
-                                aria-label={`Elegir promo ${promo.title}`}
+                                aria-label={sfText("Elegir promo {}", promo.title)}
                               >
                                 <CartPlusIcon />
                               </button>
@@ -6380,7 +6369,7 @@ function StorefrontSession() {
 
                             <div className="lsf-flip__back">
                               <div className="lsf-flip-desc lsf-promoFlipDesc">
-                                <div className="lsf-flip-title">Contenido</div>
+                                <div className="lsf-flip-title">{sfText("Contenido")}</div>
                                 <div className="lsf-promoFlipList">
                                   {promoItems.length ? (
                                     promoItems.map((item, index) => (
@@ -6389,13 +6378,13 @@ function StorefrontSession() {
                                       </span>
                                     ))
                                   ) : (
-                                    <span>Promo activa</span>
+                                    <span>{sfText("Promo activa")}</span>
                                   )}
                                 </div>
                                 <div className="lsf-flip-closer">
                                   {[formatPromoDate(promo.activeFrom), formatPromoDate(promo.expiresAt)]
                                     .filter(Boolean)
-                                    .join(" - ") || "Oferta limitada"}
+                                    .join(" - ") || sfText("Oferta limitada")}
                                 </div>
                               </div>
                             </div>
@@ -6410,7 +6399,7 @@ function StorefrontSession() {
               filteredTrending.length === 0 ? (
                 <div className="sf-engineEmptyState">
                   <strong>Trending</strong>
-                  <p>No hay pizzas trending visibles para esta busqueda.</p>
+                  <p>{sfText("No hay pizzas en tendencia para esta búsqueda.")}</p>
                 </div>
               ) : (
                 <div className="lsf-grid-wrap">
@@ -6422,8 +6411,8 @@ function StorefrontSession() {
             ) : activeTab === UPCOMING_TAB ? (
               filteredUpcoming.length === 0 ? (
                 <div className="sf-engineEmptyState">
-                  <strong>Proximos</strong>
-                  <p>No hay lanzamientos visibles para esta busqueda.</p>
+                  <strong>{sfText("Próximos")}</strong>
+                  <p>{sfText("No hay lanzamientos para esta búsqueda.")}</p>
                 </div>
               ) : (
                 <div className="lsf-grid-wrap">
@@ -6453,16 +6442,16 @@ function StorefrontSession() {
                                   <img src={image} alt={item.name} />
                                 ) : (
                                   <div className="lsf-card__img is-placeholder">
-                                    <span>Proximo</span>
+                                    <span>{sfText("Próximo")}</span>
                                   </div>
                                 )}
                               </div>
 
-                              <span className="lsf-upcomingBadge">Proximo</span>
+                              <span className="lsf-upcomingBadge">{sfText("Próximo")}</span>
                               {renderDirectDiscountBadge(item, currency)}
                               {renderOfferRibbon(
                                 formatLaunchCountdown(item.launchAt, now),
-                                "Comienza en:",
+                                sfText("Comienza en:"),
                                 "upcoming"
                               )}
 
@@ -6471,7 +6460,7 @@ function StorefrontSession() {
                                 className="lsf-card__addbtn lsf-card__addbtn--disabled"
                                 onClick={(event) => event.stopPropagation()}
                                 disabled
-                                aria-label={`${item.name} aun no disponible`}
+                                aria-label={sfText("{} aún no disponible", item.name)}
                               >
                                 <CartPlusIcon />
                               </button>
@@ -6481,7 +6470,7 @@ function StorefrontSession() {
 
                             <div className="lsf-flip__back">
                               <div className="lsf-flip-desc lsf-upcomingFlipDesc">
-                                <div className="lsf-flip-title">Lanzamiento</div>
+                                <div className="lsf-flip-title">{sfText("Lanzamiento")}</div>
                                 <div className="lsf-flip-line">
                                   {formatLaunchDate(item.launchAt)}
                                 </div>
@@ -6498,7 +6487,7 @@ function StorefrontSession() {
             ) : visibleMenu.length === 0 ? (
               <div className="sf-engineEmptyState">
                 <strong>{activeTabLabel}</strong>
-                <p>No hay productos visibles para esta pestana ahora mismo.</p>
+                <p>{sfText("No hay productos en esta pestaña.")}</p>
               </div>
             ) : (
               <div className="lsf-grid-wrap">
@@ -6536,7 +6525,7 @@ function StorefrontSession() {
                             {renderClearanceRibbon(item) || renderTrendingKpis(item) ||
                               renderOfferRibbon(
                                 hasTopDealPolicy(item) ? formatOfferCountdown(item.directDiscount, incentiveNowMs) : "",
-                                "Termina en:",
+                                sfText("Termina en:"),
                                 "deal"
                               )}
                             {renderProductTags(item)}
@@ -6548,7 +6537,7 @@ function StorefrontSession() {
                                 event.stopPropagation();
                                 openProductModal(item);
                               }}
-                              aria-label={`Comprar ${item.name}`}
+                              aria-label={sfText("Comprar {}", item.name)}
                             >
                               <CartPlusIcon />
                             </button>
@@ -6560,7 +6549,7 @@ function StorefrontSession() {
 
                           <div className="lsf-flip__back">
                             <div className="lsf-flip-desc">
-                              <div className="lsf-flip-title">Tu crush sin filtro</div>
+                              <div className="lsf-flip-title">{sfText("Tu crush sin filtro")}</div>
                               <div className="lsf-flip-line">{line}</div>
                               <div className="lsf-flip-closer">{closer}</div>
                             </div>
@@ -6593,13 +6582,13 @@ function StorefrontSession() {
                     scheduledOrderLabel ? "is-active" : ""
                   }`}
                   onClick={() => setScheduleOpen(true)}
-                  aria-label={scheduledOrderLabel || "Programar pedido"}
-                  title={scheduledOrderLabel || "Programar pedido"}
+                  aria-label={scheduledOrderLabel || sfText("Programar pedido")}
+                  title={scheduledOrderLabel || sfText("Programar pedido")}
                 >
                   <span className="sf-footerNavIcon" aria-hidden="true"><FooterClockIcon /></span>
                   <span className="sf-footerNavLabel sf-footerNavLabel--ticker">
-                    <span>Programar</span>
-                    <span>Pedido</span>
+                    <span>{sfText("Programar")}</span>
+                    <span>{sfText("Pedido")}</span>
                   </span>
                 </button>
               )}
@@ -6610,13 +6599,13 @@ function StorefrontSession() {
                   className="sf-footerNavItem sf-footerNavItem--reservation"
                   onClick={() => setReservationOpen(true)}
                   disabled={!reservationEnabled}
-                  aria-label="Reservar mesa"
-                  title={reservationEnabled ? "Reservar mesa" : "Reservas no disponibles"}
+                  aria-label={sfText("Reservar mesa")}
+                  title={reservationEnabled ? sfText("Reservar mesa") : sfText("Reservas no disponibles")}
                 >
                   <span className="sf-footerNavIcon" aria-hidden="true"><FooterCalendarIcon /></span>
                   <span className="sf-footerNavLabel sf-footerNavLabel--ticker">
-                    <span>Reservas</span>
-                    <span>Activas</span>
+                    <span>{sfText("Reservas")}</span>
+                    <span>{sfText("Activas")}</span>
                   </span>
                 </button>
               )}
@@ -6626,8 +6615,8 @@ function StorefrontSession() {
                   type="button"
                   className={`sf-footerNavItem sf-footerNavItem--repeat ${cartCount > 0 ? "has-draft" : ""}`}
                   onClick={() => setRepeatOpen(true)}
-                  aria-label="Repetir pedido anterior"
-                  title="Repetir pedido anterior"
+                  aria-label={sfText("Repetir pedido anterior")}
+                  title={sfText("Repetir pedido anterior")}
                 >
                   <span
                     className={`sf-repeatOrderBtn sf-footerRepeatVisual ${
@@ -6644,7 +6633,7 @@ function StorefrontSession() {
                 <button
                   type="button"
                   className="sf-footerNavItem sf-footerNavItem--coupons"
-                  aria-label="Cupones: introducir o validar código"
+                  aria-label={sfText("Cupones: introducir o validar código")}
                   aria-haspopup="dialog"
                   aria-expanded={couponInfoOpen}
                   onClick={() => setCouponInfoOpen(true)}
@@ -6653,7 +6642,7 @@ function StorefrontSession() {
                     <FooterPercentIcon />
                   </span>
                   <span className="sf-footerNavLabel">
-                    {hasDeliveryFreeCouponApplied ? "Envío gratis" : couponFooterPercent > 0 ? `${couponFooterPercent}% OFF` : "Cupones"}
+                    {hasDeliveryFreeCouponApplied ? sfText("Envío gratis") : couponFooterPercent > 0 ? sfText("−{}%", couponFooterPercent) : sfText("Cupones")}
                   </span>
                 </button>
               )}
@@ -6669,20 +6658,20 @@ function StorefrontSession() {
                     <span>Pos</span>
                     <strong>{bootsPositionLabel}</strong>
                   </span>
-                  <span className="sf-bootsCounter" aria-label={`Posicion ${bootsPositionLabel} en espera`}>
+                  <span className="sf-bootsCounter" aria-label={sfText("Posición {} en espera", bootsPositionLabel)}>
                     <span>POS</span>
                     <strong>{bootsPositionLabel}</strong>
                   </span>
-                  <span className="sf-bootsTicker" aria-label="Boots para subir posicion en la cola">
+                  <span className="sf-bootsTicker" aria-label={sfText("Boost para avanzar en la cola")}>
                     <span className="sf-bootsTickerTrack">
                       <span>Boost UP</span>
-                      <span>Subir cola</span>
-                      <span>Prioridad</span>
+                      <span>{sfText("Subir cola")}</span>
+                      <span>{sfText("Prioridad")}</span>
                     </span>
                   </span>
                   <span className="sf-bootsMobileTicker sf-footerNavLabel" aria-hidden="true">
                     <span>Boost Up</span>
-                    <span>Get Now</span>
+                    <span>{sfText("Conseguir")}</span>
                   </span>
                 </button>
               )}
@@ -6696,13 +6685,13 @@ function StorefrontSession() {
                 scheduledOrderLabel ? "has-schedule" : ""
               }`}
               onClick={() => setScheduleOpen(true)}
-              aria-label={scheduledOrderLabel || "Programar pedido"}
-              title={scheduledOrderLabel || "Programar pedido"}
+              aria-label={scheduledOrderLabel || sfText("Programar pedido")}
+              title={scheduledOrderLabel || sfText("Programar pedido")}
             >
               <span className="lsf-schedulebtn__icon" aria-hidden="true">{"\u23F1"}</span>
               <small className="sf-footerMiniTicker" aria-hidden="true">
-                <span>{scheduledOrderLabel || "Horario"}</span>
-                <span>Pedido</span>
+                <span>{scheduledOrderLabel || sfText("Horario")}</span>
+                <span>{sfText("Pedido")}</span>
               </small>
             </button>
           )}
@@ -6714,10 +6703,10 @@ function StorefrontSession() {
               onClick={() => setReservationOpen(true)}
               disabled={!reservationEnabled}
             >
-              <span>Reservas</span>
+              <span>{sfText("Reservas")}</span>
               <small className="sf-footerMiniTicker" aria-hidden="true">
-                <span>Reserva</span>
-                <span>Mesa</span>
+                <span>{sfText("Reserva")}</span>
+                <span>{sfText("Mesa")}</span>
               </small>
             </button>
           )}
@@ -6747,10 +6736,10 @@ function StorefrontSession() {
                     event.currentTarget.form?.requestSubmit?.();
                   }
                 }}
-                placeholder="Codigo cupon"
+                placeholder={sfText("Código del cupón")}
               />
               <button type="submit" disabled={couponLoading || couponCode.trim().length === 0}>
-                {couponLoading ? "..." : "Validar"}
+                {couponLoading ? "..." : sfText("Validar")}
               </button>
               <span
                 className={`sf-couponDockTicker ${
@@ -6766,25 +6755,25 @@ function StorefrontSession() {
               >
                 <span>
                   {hasDeliveryFreeCouponApplied
-                    ? "DELIVERY FREE"
+                    ? sfText("ENVÍO GRATIS")
                     : couponFooterPercent > 0
-                      ? `${couponFooterPercent}% OFF`
+                      ? sfText("−{}%", couponFooterPercent)
                       : couponCode.trim()
-                        ? "Validar"
+                        ? sfText("Validar")
                         : hasDeliveryFreeCouponAvailable
-                          ? "Cupones"
-                          : "Cupones"}
+                          ? sfText("Cupones")
+                          : sfText("Cupones")}
                 </span>
                 <span>
                   {hasDeliveryFreeCouponApplied
-                    ? "Aplicado"
+                    ? sfText("Aplicado")
                     : couponFooterPercent > 0
-                      ? "Aplicado"
+                      ? sfText("Aplicado")
                       : couponCode.trim()
-                        ? "Validar"
+                        ? sfText("Validar")
                         : hasDeliveryFreeCouponAvailable
-                          ? "Delivery Free aqui"
-                          : "Aqui"}
+                          ? sfText("Envío gratis aquí")
+                          : sfText("Aquí")}
                 </span>
               </span>
               {couponStatus && <small>{couponStatus}</small>}
@@ -6798,15 +6787,15 @@ function StorefrontSession() {
               onClick={() => setBootsOpen(true)}
               disabled={boostSettings.active === false}
             >
-              <span className="sf-bootsCounter" aria-label={`Posicion ${bootsPositionLabel} en espera`}>
+              <span className="sf-bootsCounter" aria-label={sfText("Posición {} en espera", bootsPositionLabel)}>
                 <span>POS</span>
                 <strong>{bootsPositionLabel}</strong>
               </span>
-              <span className="sf-bootsTicker" aria-label="Boots para subir posicion en la cola">
+              <span className="sf-bootsTicker" aria-label={sfText("Boost para avanzar en la cola")}>
                 <span className="sf-bootsTickerTrack">
                   <span>Boost UP</span>
-                  <span>Subir cola</span>
-                  <span>Prioridad</span>
+                  <span>{sfText("Subir cola")}</span>
+                  <span>{sfText("Prioridad")}</span>
                 </span>
               </span>
               <span className="sf-bootsMobileTicker" aria-hidden="true">
@@ -6828,17 +6817,17 @@ function StorefrontSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Producto</span>
+                <span>{sfText("Producto")}</span>
                 <h3>{selectedProduct?.name || "Pizza"}</h3>
                 {activeCouponCode && hasTopDealPolicy(selectedProduct) && (
-                  <p>Este producto ya tiene descuento. El cupón se aplicará a los productos sin oferta de tu carrito.</p>
+                  <p>{sfText("Este producto ya tiene descuento. El cupón se aplicará a los productos sin oferta de tu carrito.")}</p>
                 )}
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={closeProductModal}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
               >
                 x
               </button>
@@ -6856,13 +6845,13 @@ function StorefrontSession() {
 
                 {hasTopDealPolicy(selectedProduct) && (
                   <div className={`sf-directDiscountNotice ${isClearanceLine(selectedProduct) ? "sf-directDiscountNotice--clearance" : ""}`}>
-                    <strong>{isClearanceLine(selectedProduct) ? "Liquidación" : getDirectDiscountLabel(selectedProduct.directDiscount, currency)}</strong>
-                    {isClearanceLine(selectedProduct) && <small>Recogida sin pedido mínimo</small>}
-                    {isClearanceLine(selectedProduct) && formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs) && <small>Termina en: {formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs)}</small>}
+                    <strong>{isClearanceLine(selectedProduct) ? sfText("Liquidación") : getDirectDiscountLabel(selectedProduct.directDiscount, currency)}</strong>
+                    {isClearanceLine(selectedProduct) && <small>{sfText("Recogida sin pedido mínimo")}</small>}
+                    {isClearanceLine(selectedProduct) && formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs) && <small>{sfText("Termina en:")} {formatOfferCountdown(selectedProduct.directDiscount, incentiveNowMs)}</small>}
                     {selectedTopDealRemainingQty != null && (
                       <small>{isClearanceLine(selectedProduct)
-                        ? `${selectedProductMaxQty} ${selectedProductMaxQty === 1 ? "unidad disponible" : "unidades disponibles"}`
-                        : `${selectedProductMaxQty} disponibles para agregar`}</small>
+                        ? `${selectedProductMaxQty} ${selectedProductMaxQty === 1 ? sfText("unidad disponible") : sfText("unidades disponibles")}`
+                        : sfText("{} disponibles para agregar", selectedProductMaxQty)}</small>
                     )}
                   </div>
                 )}
@@ -6872,7 +6861,7 @@ function StorefrontSession() {
                     const { line, closer } = buildPizzaLine(selectedProduct);
                     return (
                       <>
-                        <strong>Tu crush sin filtro</strong>
+                        <strong>{sfText("Tu crush sin filtro")}</strong>
                         <span>{line} {closer}</span>
                       </>
                     );
@@ -6881,7 +6870,7 @@ function StorefrontSession() {
 
                 {hasRandomSelectionIngredients(selectedProduct) && (
                   <div className="sf-randomSelectionNotice">
-                    Pizza con ingredientes de random selection. Si tienes alergias, consulta antes de pedir.
+                    {sfText("Ingredientes elegidos al azar. Si tienes alergias, consulta antes de pedir.")}
                   </div>
                 )}
 
@@ -6889,7 +6878,7 @@ function StorefrontSession() {
                 {renderProductTagNotice(selectedProduct.productTags)}
 
                 <div className="sf-productPickerRow">
-                  <span>Cantidad</span>
+                  <span>{sfText("Cantidad")}</span>
                   <div className="sf-qtyControl">
                     <button
                       type="button"
@@ -6910,7 +6899,7 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow sf-productPickerRow--stack">
-                  <span>Tamaño</span>
+                  <span>{sfText("Tamaño")}</span>
                   <div className="sf-sizeOptions">
                     {selectedProductSizes.map((size) => {
                       const active = productSelection.size === size;
@@ -6954,13 +6943,13 @@ function StorefrontSession() {
                     aria-expanded={productExtrasOpen}
                   >
                     <span className="sf-extrasToggleText">
-                      <strong>Extras</strong>
+                      <strong>{sfText("Extras")}</strong>
                       <small>
                         {extrasLoading
-                          ? "Cargando..."
+                          ? sfText("Cargando...")
                           : sortedExtras.length
                           ? selectedExtrasLabel
-                          : "No hay extras disponibles"}
+                          : sfText("No hay extras disponibles")}
                       </small>
                     </span>
                     <span className="sf-extrasToggleIcon" aria-hidden="true" />
@@ -6980,7 +6969,7 @@ function StorefrontSession() {
                               onChange={() => toggleProductExtra(extra.ingredientId)}
                             />
                             <span>{extra.name || extra.ingredientName}
-                              {selectedRemovals.some((item) => item.ingredientId === Number(extra.ingredientId)) && <small>Marcado para quitar</small>}
+                              {selectedRemovals.some((item) => item.ingredientId === Number(extra.ingredientId)) && <small>{sfText("Marcado para quitar")}</small>}
                             </span>
                             <strong>+{formatMoney(price, currency)}</strong>
                           </label>
@@ -6994,8 +6983,8 @@ function StorefrontSession() {
                           onClick={() => setShowAllExtras((current) => !current)}
                         >
                           {showAllExtras
-                            ? "Mostrar menos"
-                            : `Mostrar ${sortedExtras.length - 3} mas`}
+                            ? sfText("Mostrar menos")
+                            : sfText("Mostrar {} más", sortedExtras.length - 3)}
                         </button>
                       )}
                     </div>
@@ -7011,7 +7000,7 @@ function StorefrontSession() {
                   className="sf-secondaryBtn"
                   onClick={closeProductModal}
                 >
-                  Volver al menú
+                  {sfText("Volver al menú")}
                 </button>
                 <button
                   type="button"
@@ -7020,10 +7009,10 @@ function StorefrontSession() {
                   onClick={addProductLine}
                 >
                   {selectedProductMaxQty <= 0
-                    ? "Sin unidades disponibles"
+                    ? sfText("Sin unidades disponibles")
                     : productModalReady
-                    ? `Añadir · ${formatMoney(selectedLineTotal, currency)}`
-                    : selectedProductSizes.length ? "Elige un tamaño" : "Sin tamaños disponibles"}
+                    ? sfText("Añadir · {}", formatMoney(selectedLineTotal, currency))
+                    : selectedProductSizes.length ? sfText("Elige un tamaño") : sfText("Sin tamaños disponibles")}
                 </button>
               </div>
             )}
@@ -7040,13 +7029,13 @@ function StorefrontSession() {
             <div className="sf-cartModalHead">
               <div>
                 <span>Promo</span>
-                <h3>{pendingPromo.title || "Elige tu promo"}</h3>
+                <h3>{pendingPromo.title || sfText("Elige tu promo")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={closePromoPicker}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
               >
                 x
               </button>
@@ -7074,7 +7063,7 @@ function StorefrontSession() {
                 return (
                   <section key={choiceKey} className="sf-promoChoiceGroup">
                     <div className="sf-promoChoiceHead">
-                      <strong>Elige {requiredCount} de {getPromoCategoryName(item)}</strong>
+                      <strong>{sfText("Elige")} {requiredCount} {sfText("de")} {getPromoCategoryName(item)}</strong>
                       <span>{selectedItems.length}/{requiredCount}{item.size ? ` - ${item.size}` : ""}</span>
                     </div>
 
@@ -7100,7 +7089,7 @@ function StorefrontSession() {
                               </span>
                               <span>
                                 <strong>{option.name}</strong>
-                                <small>{size || option.category || "Producto"}</small>
+                                <small>{size || option.category || sfText("Producto")}</small>
                               </span>
                             </button>
                           );
@@ -7108,7 +7097,7 @@ function StorefrontSession() {
                       </div>
                     ) : (
                       <div className="sf-promoChoiceEmpty">
-                        No hay productos disponibles en esta categoria.
+                        {sfText("No hay productos en esta categoría.")}
                       </div>
                     )}
                   </section>
@@ -7122,10 +7111,10 @@ function StorefrontSession() {
 
             <div className="sf-productPickerActions">
               <button type="button" className="sf-secondaryBtn" onClick={closePromoPicker}>
-                Volver al menú
+                {sfText("Volver al menú")}
               </button>
               <button type="button" className="sf-primaryBtn" onClick={confirmPromoPicker}>
-                Añadir · {formatMoney(num(pendingPromo.totalPrice), currency)}
+                {sfText("Añadir ·")} {formatMoney(num(pendingPromo.totalPrice), currency)}
               </button>
             </div>
           </div>
@@ -7140,20 +7129,20 @@ function StorefrontSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>{cart.length === 0 && checkoutConfirmed ? "Pedido confirmado" : "Carrito"}</span>
+                <span>{cart.length === 0 && checkoutConfirmed ? sfText("Pedido confirmado") : sfText("Carrito")}</span>
                 <h3>
                   {cart.length === 0 && checkoutConfirmed
-                    ? checkoutMessage.includes("efectivo")
-                      ? "Pedido confirmado"
-                      : "Pago recibido"
-                    : cart.length === 0 && checkoutMessage ? "Revisa tu pedido" : `${formatMoney(cartTotal, currency)}`}
+                    ? checkoutResult === "cash"
+                      ? sfText("Pedido confirmado")
+                      : sfText("Pago recibido")
+                    : cart.length === 0 && checkoutMessage ? sfText("Revisa tu pedido") : `${formatMoney(cartTotal, currency)}`}
                 </h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setCartOpen(false)}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
               >
                 x
               </button>
@@ -7163,21 +7152,21 @@ function StorefrontSession() {
               <div className={`sf-reservationMessage ${
                 checkoutConfirmed
                   ? "is-success"
-                  : checkoutMessage.includes("Pago rechazado")
+                  : checkoutResult === "rejected"
                   ? "is-error"
                   : ""
               }`}>
                 {checkoutMessage}
-                {deliveryNeedsReview && <Link to={`/${partnerSlug}/order`} className="sf-trackingInlineLink">Revisar dirección de entrega</Link>}
+                {deliveryNeedsReview && <Link to={`/${partnerSlug}/order`} className="sf-trackingInlineLink">{sfText("Revisar dirección de entrega")}</Link>}
                 {checkoutTrackingCode && (
                   <Link to={`/seguimiento/${checkoutTrackingCode}`} className="sf-trackingInlineLink">
-                    Ver seguimiento
+                    {sfText("Ver seguimiento")}
                   </Link>
                 )}
               </div>
             )}
             {cart.length > 0 && confirmedDeliveryQuote?.manualReviewRequired && (
-              <div className="sf-reservationMessage" role="status">Reparto pendiente de confirmación por la tienda. El total incluye la tarifa base.</div>
+              <div className="sf-reservationMessage" role="status">{sfText("Reparto pendiente de confirmación por la tienda. El total incluye la tarifa base.")}</div>
             )}
 
             {cart.length === 0 ? (
@@ -7185,7 +7174,7 @@ function StorefrontSession() {
                 <div className="sf-cartActions sf-cartActions--confirmation">
                   {checkoutTrackingCode && (
                     <Link to={`/seguimiento/${checkoutTrackingCode}`} className="sf-primaryBtn">
-                      Ver seguimiento
+                      {sfText("Ver seguimiento")}
                     </Link>
                   )}
                   <button
@@ -7197,11 +7186,11 @@ function StorefrontSession() {
                       setCartOpen(false);
                     }}
                   >
-                    Volver a la tienda
+                    {sfText("Volver a la tienda")}
                   </button>
                 </div>
               ) : (
-                <div className="sf-cartEmpty">Carrito vacio.</div>
+                <div className="sf-cartEmpty">{sfText("Carrito vacío.")}</div>
               )
             ) : (
               <>
@@ -7211,32 +7200,34 @@ function StorefrontSession() {
                       <div className="sf-cartRowMain">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? `${line.name} GRATIS`
-                            : line.name}
+                            ? sfText("{} GRATIS", line.name)
+                            : isCouponCartLine(line) && line.coupon?.code
+                            ? sfText("Cupón {}", line.coupon.code)
+                            : line.source === "queue_boost" ? sfText("Boost de emergencia") : line.name}
                         </strong>
-                        {isClearanceLine(line) && <span className="sf-clearanceBadge">Liquidación · Recogida sin pedido mínimo</span>}
+                        {isClearanceLine(line) && <span className="sf-clearanceBadge">{sfText("Liquidación · Recogida sin pedido mínimo")}</span>}
                         {isIncentiveRewardCartLine(line) && (
-                          <span>Incentivo #{line.incentiveId} - {line.size} x {line.qty}</span>
+                          <span>{sfText("Incentivo #")}{line.incentiveId} - {line.size} x {line.qty}</span>
                         )}
                         {line.source === "queue_boost" ? (
                           <span>
-                            Cola {line.boost?.currentPosition ? `#${line.boost.currentPosition}` : ""}
+                            {sfText("Cola")} {line.boost?.currentPosition ? `#${line.boost.currentPosition}` : ""}
                             {" -> "}
                             #{line.boost?.targetPosition || line.size}
                           </span>
                         ) : isCouponCartLine(line) ? (
-                          <span>{line.size || "Descuento aplicado al carrito"}</span>
+                          <span>{line.coupon?.title || sfText("Descuento aplicado al carrito")}</span>
                         ) : isIncentiveRewardCartLine(line) ? null : line.type === "PROMO" ? (
                           <span>
                             {Array.isArray(line.promoItems) && line.promoItems.length
                               ? line.promoItems
                                   .map((item) => `${item.quantity || 1}x ${item.name}${item.size ? ` ${item.size}` : ""}`)
                                   .join(", ")
-                              : "Precio cerrado de promo"}
+                              : sfText("Precio cerrado de promo")}
                           </span>
                         ) : line.type === "HALF_HALF" ? (
                           <span>
-                            Mitad A: {line.leftName || "Pizza"} / Mitad B: {line.rightName || "Pizza"} - {line.size} x {line.qty}
+                            {sfText("Mitad A:")} {line.leftName || "Pizza"} / {sfText("Mitad B")} {line.rightName || "Pizza"} - {line.size} x {line.qty}
                           </span>
                         ) : (
                           <span>
@@ -7244,11 +7235,11 @@ function StorefrontSession() {
                           </span>
                         )}
                         {line.availabilityRejected && (
-                          <small role="alert">Revisa este artículo antes de pagar: su disponibilidad, precio o condiciones han cambiado.</small>
+                          <small role="alert">{sfText("Revisa este artículo antes de pagar: su disponibilidad, precio o condiciones han cambiado.")}</small>
                         )}
                         {line.source === "queue_boost" && (
                           <small>
-                            Nueva posicion #{line.boost?.targetPosition || line.size?.replace(/\D/g, "") || ""}
+                            {sfText("Nueva posición #")}{line.boost?.targetPosition || line.size?.replace(/\D/g, "") || ""}
                           </small>
                         )}
                         {line.extras?.length > 0 && (
@@ -7277,13 +7268,13 @@ function StorefrontSession() {
                           </small>
                         )}
                         {line.allergens?.length > 0 && (
-                          <small>Alergenos: {line.allergens.join(", ")}</small>
+                          <small>{sfText("Alérgenos")} {line.allergens.join(", ")}</small>
                         )}
                       </div>
                       <div className="sf-cartRowSide">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? `Ahorras ${formatMoney(Math.abs(num(line.subtotal)), currency)}`
+                            ? sfText("Ahorras {}", formatMoney(Math.abs(num(line.subtotal)), currency))
                             : isCouponCartLine(line)
                             ? `-${formatMoney(Math.abs(num(line.subtotal)), currency)}`
                             : `${formatMoney(num(line.subtotal), currency)}`}
@@ -7302,7 +7293,7 @@ function StorefrontSession() {
                               current.filter((_, lineIndex) => lineIndex !== index)
                             );
                           }}
-                          aria-label={`Eliminar ${line.name}`}
+                          aria-label={sfText("Eliminar {}", line.name)}
                         >
                           x
                         </button>
@@ -7313,67 +7304,66 @@ function StorefrontSession() {
 
                 <div className="sf-cartFoot">
                   <div className="sf-cartFootLine">
-                    <span>Subtotal</span>
+                    <span>{sfText("Subtotal")}</span>
                     <strong>{formatMoney((cartSubtotal + couponDiscountTotal), currency)}</strong>
                   </div>
                   {couponDiscountTotal > 0 && (
                     <div className="sf-cartFootLine">
-                      <span>Descuento en productos</span>
+                      <span>{sfText("Descuento en productos")}</span>
                       <strong>-{formatMoney(couponDiscountTotal, currency)}</strong>
                     </div>
                   )}
                   {deliveryCheckoutFee > 0 && (
                     <div className="sf-cartFootLine">
-                      <span>Envío</span>
+                      <span>{sfText("Envío")}</span>
                       <strong>{formatMoney(deliveryCheckoutFee, currency)}</strong>
                     </div>
                   )}
                   {shippingCouponDiscount > 0 && (
                     <div className="sf-cartFootLine">
-                      <span>Descuento de envío</span>
+                      <span>{sfText("Descuento de envío")}</span>
                       <strong>-{formatMoney(shippingCouponDiscount, currency)}</strong>
                     </div>
                   )}
                   {hasDeliveryFreeCouponApplied && deliveryCheckoutFee > shippingBenefitFee && (
-                    <div className="sf-cartMinimumNotice">Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta {formatMoney(deliveryCheckoutFee - shippingBenefitFee, currency)}.</div>
+                    <div className="sf-cartMinimumNotice">{sfText("Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta")} {formatMoney(deliveryCheckoutFee - shippingBenefitFee, currency)}.</div>
                   )}
                   <div className="sf-cartFootLine sf-cartFootLine--total">
-                    <span>Total</span>
+                    <span>{sfText("Total")}</span>
                     <strong>{formatMoney(cartTotal, currency)}</strong>
                   </div>
                   {cartBelowMinimumPayment && (
                     <div className="sf-cartMinimumNotice">
-                      Pedido mínimo {formatMoney(minimumPaymentAmount, currency)} en productos, después de descuentos y sin portes.
-                      Faltan {formatMoney(minimumPaymentMissing, currency)}.
+                      {sfText("Pedido mínimo")} {formatMoney(minimumPaymentAmount, currency)} {sfText("en productos, después de descuentos y sin portes. Faltan")} {formatMoney(minimumPaymentMissing, currency)}.
                       <div className="sf-cartMinimumActions">
-                        <button type="button" className="sf-primaryBtn" onClick={() => setCartOpen(false)}>Seguir comprando</button>
-                        {getStoreServiceMode(store, orderSelection) === "delivery" && storeAllowsPickup(store) && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>Cambiar a recogida</button>}
+                        <button type="button" className="sf-primaryBtn" onClick={() => setCartOpen(false)}>{sfText("Seguir comprando")}</button>
+                        {getStoreServiceMode(store, orderSelection) === "delivery" && storeAllowsPickup(store) && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>{sfText("Cambiar a recogida")}</button>}
                       </div>
                     </div>
                   )}
-                  {orderMinimum.pickupExempt && <div className="sf-cartMinimumNotice">Tu pedido incluye liquidación: recogida sin pedido mínimo.</div>}
+                  {orderMinimum.pickupExempt && <div className="sf-cartMinimumNotice">{sfText("Tu pedido incluye liquidación: recogida sin pedido mínimo.")}</div>}
                   {activeCouponCode && (
                     <div className="sf-cartMinimumNotice" role="status">
-                      {couponNeedsValidation ? "Comprobando tu descuento..." : couponStatus}
-                      {couponBlocksPayment && !couponNeedsValidation && <button type="button" className="sf-secondaryBtn" onClick={() => applyCouponCode(activeCouponCode, { retry: true })}>Revisar cupón</button>}
-                      <button type="button" className="sf-secondaryBtn" onClick={removeCouponFromCart}>Quitar cupón</button>
+                      {couponNeedsValidation ? sfText("Comprobando tu descuento...") : couponStatus}
+                      {couponBlocksPayment && !couponNeedsValidation && <button type="button" className="sf-secondaryBtn" onClick={() => applyCouponCode(activeCouponCode, { retry: true })}>{sfText("Revisar cupón")}</button>}
+                      <button type="button" className="sf-secondaryBtn" onClick={removeCouponFromCart}>{sfText("Quitar cupón")}</button>
                     </div>
                   )}
                   {renderOrderConfirmation()}
                   <div className="sf-cartPaymentPanel">
-                    {selectedCheckoutPaymentMode !== "cash" && <p className="sf-paymentCollector">Cobro gestionado por {partner?.paymentCollector?.displayName || "Volta Pizza"}.</p>}
+                    {selectedCheckoutPaymentMode !== "cash" && <p className="sf-paymentCollector">{sfText("Cobro gestionado por")} {partner?.paymentCollector?.displayName || "Volta Pizza"}.</p>}
                     <div className="sf-cartPaymentHead">
-                      <span>Método de pago</span>
+                      <span>{sfText("Método de pago")}</span>
                       <small>
                         {selectedCheckoutPaymentMode === "cash"
-                          ? "Efectivo al recibir o recoger"
-                          : selectedCheckoutPaymentMode === "klarna" ? "Klarna" : "Débito o crédito"}
+                          ? sfText("Efectivo al recibir o recoger")
+                          : selectedCheckoutPaymentMode === "klarna" ? "Klarna" : sfText("Débito o crédito")}
                       </small>
                     </div>
                     <div
                       className={`sf-cartPaymentToggle ${cashPaymentEnabled ? "" : "is-single"}`}
                       role="radiogroup"
-                      aria-label="Método de pago"
+                      aria-label={sfText("Método de pago")}
                     >
                       <button
                         type="button"
@@ -7387,8 +7377,8 @@ function StorefrontSession() {
                         onClick={() => openPaymentMethodPicker("cart")}
                         disabled={checkoutLoading}
                       >
-                        <span>Tarjeta</span>
-                        <small>Elegir opción ›</small>
+                        <span>{sfText("Tarjeta")}</span>
+                        <small>{sfText("Elegir opción ›")}</small>
                       </button>
                       {cashPaymentEnabled && (
                         <button
@@ -7401,23 +7391,23 @@ function StorefrontSession() {
                           onClick={() => setCheckoutPaymentMode("cash")}
                           disabled={checkoutLoading}
                         >
-                          <span>Efectivo</span>
-                          <small>Al recibir o recoger</small>
+                          <span>{sfText("Efectivo")}</span>
+                          <small>{sfText("Al recibir o recoger")}</small>
                         </button>
                       )}
                     </div>
                   </div>
                   <p role="status">{availability?.status === "hours_missing"
-                    ? "Esta tienda aún no tiene horarios disponibles. Puedes seguir consultando la carta; conservamos tu carrito."
+                    ? sfText("Esta tienda aún no tiene horarios disponibles. Puedes seguir consultando la carta; conservamos tu carrito.")
                     : availability?.acceptingOrders === false
-                    ? "La tienda ha cerrado los pedidos online temporalmente."
+                    ? sfText("La tienda ha cerrado los pedidos online temporalmente.")
                     : scheduledOrderLabel || (scheduledAt
-                    ? "La fecha programada ya no esta disponible. Elige otra franja."
+                    ? sfText("La fecha programada ya no está disponible. Elige otra franja.")
                     : availability?.requiresSchedule
                     ? availability?.operationsPaused
-                      ? "Servicio inmediato en pausa. Puedes pedir programando fecha y hora."
-                      : "Fuera del horario de servicio. Elige fecha y hora para tu pedido programado antes de pagar."
-                    : "Pedido para el servicio actual")}</p>
+                      ? sfText("Servicio inmediato en pausa. Puedes pedir programando fecha y hora.")
+                      : sfText("Fuera del horario de servicio. Elige fecha y hora para tu pedido programado antes de pagar.")
+                    : sfText("Pedido para el servicio actual"))}</p>
                   {availabilityError && <p role="alert">{availabilityError}</p>}
                   <div className="sf-cartActions sf-cartActions--checkout">
                     <button
@@ -7426,14 +7416,14 @@ function StorefrontSession() {
                       onClick={() => startCheckout(selectedCheckoutPaymentMode)}
                       disabled={availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
-                      {availability?.status === "hours_missing" ? "Horario pendiente de confirmar" : availability?.acceptingOrders === false ? "Pedidos online cerrados" : couponNeedsValidation ? "Comprobando descuento..." : checkoutLoading ? "Preparando tu pago..." : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? "Programar y continuar" : cartCheckoutLabel}
+                      {availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
                     </button>
                     <button
                       type="button"
                       className="sf-cartContinueBtn"
                       onClick={() => setCartOpen(false)}
                     >
-                      Seguir comprando
+                      {sfText("Seguir comprando")}
                     </button>
                   </div>
                 </div>
@@ -7452,27 +7442,27 @@ function StorefrontSession() {
             aria-labelledby="sf-cashConfirmTitle"
           >
             <div className="sf-cashConfirmHero">
-              <h3 id="sf-cashConfirmTitle">Pagar en efectivo</h3>
-              <span>Confirma tu pedido en {partner?.name || store?.partnerName || store?.storeName}</span>
+              <h3 id="sf-cashConfirmTitle">{sfText("Pagar en efectivo")}</h3>
+              <span>{sfText("Confirma tu pedido en")} {partner?.name || store?.partnerName || store?.storeName}</span>
             </div>
 
             <div className="sf-cashConfirmBody">
               <div className="sf-cashConfirmAmount">
-                <span>Total a pagar</span>
+                <span>{sfText("Total a pagar")}</span>
                 <strong>{formatMoney(cartTotal, currency)}</strong>
               </div>
               <p>
-                Pagarás en efectivo {getStoreServiceMode(store, orderSelection) === "delivery"
-                  ? "al recibir tu pedido."
-                  : "al recoger tu pedido."} No se cobra ahora.
+                {sfText("Pagarás en efectivo")} {getStoreServiceMode(store, orderSelection) === "delivery"
+                  ? sfText("al recibir tu pedido.")
+                  : sfText("al recoger tu pedido.")} {sfText("No se cobra ahora.")}
               </p>
               {scheduledOrderLabel && <p className="sf-cashConfirmSchedule">{scheduledOrderLabel}</p>}
               <div className="sf-cashConfirmRoute">
-                <span>{getStoreServiceMode(store, orderSelection) === "delivery" ? "Entrega a domicilio" : "Recogida en tienda"}</span>
+                <span>{getStoreServiceMode(store, orderSelection) === "delivery" ? sfText("Entrega a domicilio") : sfText("Recogida en tienda")}</span>
                 <strong>
                   {getStoreServiceMode(store, orderSelection) === "delivery"
-                    ? orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "Direccion confirmada"
-                    : orderSelection?.storeName || store?.storeName || "Tienda seleccionada"}
+                    ? orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || sfText("Dirección confirmada")
+                    : orderSelection?.storeName || store?.storeName || sfText("Tienda seleccionada")}
                 </strong>
               </div>
             </div>
@@ -7484,7 +7474,7 @@ function StorefrontSession() {
                 onClick={confirmCashCheckout}
                 disabled={checkoutLoading}
               >
-                {checkoutLoading ? "Enviando pedido..." : "Confirmar pedido en efectivo"}
+                {checkoutLoading ? sfText("Enviando pedido...") : sfText("Confirmar pedido en efectivo")}
               </button>
               <button
                 type="button"
@@ -7492,7 +7482,7 @@ function StorefrontSession() {
                 onClick={changeCashPaymentMethod}
                 disabled={checkoutLoading}
               >
-                Cambiar método de pago
+                {sfText("Cambiar método de pago")}
               </button>
             </div>
           </div>
@@ -7514,15 +7504,15 @@ function StorefrontSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Seguimiento del pedido</span>
-                <h3>Datos de contacto</h3>
+                <span>{sfText("Seguimiento del pedido")}</span>
+                <h3>{sfText("Datos de contacto")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setCheckoutProfileOpen(false)}
                 disabled={checkoutLoading}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
               >
                 x
               </button>
@@ -7534,11 +7524,11 @@ function StorefrontSession() {
                 event.preventDefault();
                 const nextProfile = {
                   name: String(checkoutProfileForm.name || "").trim(),
-                  phone: normalizeCheckoutPhoneInput(checkoutProfileForm.phone),
+                  phone: storefrontPhone(checkoutProfileForm.phone, partner?.country),
                 };
 
-                if (!hasBasicCustomerProfile(nextProfile)) {
-                  setCheckoutMessage("Escribe tu nombre y un telefono de 9 digitos.");
+                if (!hasBasicCustomerProfile(nextProfile, partner?.country)) {
+                  setCheckoutMessage(sfText("Revisa tu nombre y teléfono. Si usas un número extranjero, incluye el prefijo internacional."));
                   return;
                 }
 
@@ -7547,7 +7537,7 @@ function StorefrontSession() {
               }}
             >
               <label>
-                <span>Nombre</span>
+                <span>{sfText("Nombre")}</span>
                 <input
                   type="text"
                   value={checkoutProfileForm.name}
@@ -7557,14 +7547,14 @@ function StorefrontSession() {
                       name: event.target.value,
                     }))
                   }
-                  placeholder="Tu nombre"
+                  placeholder={sfText("Tu nombre")}
                   autoComplete="name"
                   disabled={checkoutLoading}
                 />
               </label>
 
               <label>
-                <span>Telefono</span>
+                <span>{sfText("Teléfono")}</span>
                 <input
                   type="tel"
                   value={checkoutProfileForm.phone}
@@ -7574,7 +7564,7 @@ function StorefrontSession() {
                       phone: event.target.value,
                     }))
                   }
-                  placeholder="612345678"
+                  placeholder={sfText("Número con prefijo internacional")}
                   autoComplete="tel"
                   disabled={checkoutLoading}
                 />
@@ -7591,14 +7581,14 @@ function StorefrontSession() {
                   onClick={() => setCheckoutProfileOpen(false)}
                   disabled={checkoutLoading}
                 >
-                  Volver
+                  {sfText("Volver")}
                 </button>
                 <button
                   type="submit"
                   className="sf-primaryBtn"
                   disabled={checkoutLoading}
                 >
-                  {checkoutLoading ? "Preparando tu pago..." : "Continuar al pago"}
+                  {checkoutLoading ? sfText("Preparando tu pago...") : sfText("Continuar al pago")}
                 </button>
               </div>
             </form>
@@ -7614,21 +7604,21 @@ function StorefrontSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Mitad / Mitad</span>
-                <h3>Pizza mitad / mitad</h3>
+                <span>{sfText("Mitad / Mitad")}</span>
+                <h3>{sfText("Pizza mitad / mitad")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setHalfModalOpen(false)}
-                aria-label="Volver al menú"
+                aria-label={sfText("Volver al menú")}
               >
                 x
               </button>
             </div>
 
             {halfItems.length < 2 ? (
-              <div className="sf-cartEmpty">No hay suficientes pizzas disponibles.</div>
+              <div className="sf-cartEmpty">{sfText("No hay suficientes pizzas disponibles.")}</div>
             ) : (
               <div className="sf-halfPicker">
                 <div className="sf-halfSlots">
@@ -7649,13 +7639,13 @@ function StorefrontSession() {
                         halfSwipeRef.current = null;
                       }}
                     >
-                      <div className="sf-halfSlotLabel">Mitad {side}</div>
+                      <div className="sf-halfSlotLabel">{sfText("Mitad")} {side}</div>
                       <button
                         type="button"
                         className="sf-halfNavBtn"
                         onClick={() => moveHalf(side, -1)}
                         disabled={!canNavigate}
-                        aria-label={`Pizza anterior mitad ${side}`}
+                        aria-label={sfText("Pizza anterior mitad {}", side)}
                       >
                         ^
                       </button>
@@ -7672,7 +7662,7 @@ function StorefrontSession() {
                         className="sf-halfNavBtn"
                         onClick={() => moveHalf(side, 1)}
                         disabled={!canNavigate}
-                        aria-label={`Pizza siguiente mitad ${side}`}
+                        aria-label={sfText("Pizza siguiente mitad {}", side)}
                       >
                         v
                       </button>
@@ -7682,7 +7672,7 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow">
-                  <span>Cantidad</span>
+                  <span>{sfText("Cantidad")}</span>
                   <div className="sf-qtyControl">
                     <button
                       type="button"
@@ -7702,9 +7692,9 @@ function StorefrontSession() {
                 </div>
 
                 <div className="sf-productPickerRow sf-productPickerRow--stack">
-                  <span>Tamaño</span>
+                  <span>{sfText("Tamaño")}</span>
                   {halfSizeOptions.length === 0 ? (
-                    <div className="sf-mutedLine">No hay tamanos compatibles.</div>
+                    <div className="sf-mutedLine">{sfText("No hay tamaños compatibles.")}</div>
                   ) : (
                     <div className="sf-sizeOptions">
                       {halfSizeOptions.map((size) => {
@@ -7735,13 +7725,13 @@ function StorefrontSession() {
                 {[
                   {
                     side: "A",
-                    label: "Extras Mitad A",
+                    label: sfText("Extras Mitad A"),
                     open: openHalfExtrasA,
                     toggle: () => setOpenHalfExtrasA((value) => !value),
                   },
                   {
                     side: "B",
-                    label: "Extras Mitad B",
+                    label: sfText("Extras Mitad B"),
                     open: openHalfExtrasB,
                     toggle: () => setOpenHalfExtrasB((value) => !value),
                   },
@@ -7754,9 +7744,9 @@ function StorefrontSession() {
 
                     {open && (
                       halfExtrasLoading ? (
-                        <div className="sf-mutedLine">Cargando extras...</div>
+                        <div className="sf-mutedLine">{sfText("Cargando extras...")}</div>
                       ) : sortedHalfExtras.length === 0 ? (
-                        <div className="sf-mutedLine">No hay extras.</div>
+                        <div className="sf-mutedLine">{sfText("No hay extras.")}</div>
                       ) : (
                         <div className="sf-extrasList sf-halfExtrasList">
                           {sortedHalfExtras.map((extra) => {
@@ -7786,11 +7776,11 @@ function StorefrontSession() {
             {halfItems.length >= 2 && (
               <div className="sf-productPickerActions sf-builderStickyActions sf-productFlowActions">
                 <div className="sf-builderTotal">
-                  <span>Total</span>
+                  <span>{sfText("Total")}</span>
                   <strong>{formatMoney(halfGrandTotal, currency)}</strong>
                 </div>
                 <button type="button" className="sf-secondaryBtn" onClick={() => setHalfModalOpen(false)}>
-                  Volver al menú
+                  {sfText("Volver al menú")}
                 </button>
                 <button
                   type="button"
@@ -7799,8 +7789,8 @@ function StorefrontSession() {
                   onClick={addHalfLine}
                 >
                   {halfModalReady
-                    ? `Añadir · ${formatMoney(halfGrandTotal, currency)}`
-                    : halfSizeOptions.length ? "Elige un tamaño" : "Elige mitades compatibles"}
+                    ? sfText("Añadir · {}", formatMoney(halfGrandTotal, currency))
+                    : halfSizeOptions.length ? sfText("Elige un tamaño") : sfText("Elige mitades compatibles")}
                 </button>
               </div>
             )}
@@ -7823,14 +7813,14 @@ function StorefrontSession() {
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setCustomModalOpen(false)}
-                aria-label="Volver al menú"
+                aria-label={sfText("Volver al menú")}
               >
                 x
               </button>
             </div>
 
             {customLoading ? (
-              <div className="sf-cartEmpty">Cargando ingredientes...</div>
+              <div className="sf-cartEmpty">{sfText("Cargando ingredientes...")}</div>
             ) : (
               <div
                 className={`sf-customBuilder ${
@@ -7841,10 +7831,10 @@ function StorefrontSession() {
                 <div className="sf-customStart">
                   {customCategoryOptions.length === 0 ? (
                     <div className="sf-mutedLine">
-                      No hay categorias personalizables en esta tienda.
+                      {sfText("No hay categorías personalizables en esta tienda.")}
                     </div>
                   ) : (
-                    <div className="sf-customStartGrid" aria-label="Categorias personalizables">
+                    <div className="sf-customStartGrid" aria-label={sfText("Categorías personalizables")}>
                       {customCategoryOptions.map((category) => {
                         const fromPrice = priceForSize(
                           category.priceBySize,
@@ -7874,7 +7864,7 @@ function StorefrontSession() {
                             <span>{category.name}</span>
                             <small>
                               {category.selectSize.join(" / ")}
-                              {fromPrice ? ` - base desde ${formatMoney(fromPrice, currency)}` : ""}
+                              {fromPrice ? sfText(" - base desde {}", formatMoney(fromPrice, currency)) : ""}
                             </small>
                           </button>
                         );
@@ -7887,7 +7877,7 @@ function StorefrontSession() {
                 {selectedCustomCategory && (
                 <>
                 {customVisualMode ? (
-                  <Suspense fallback={<div className="sf-customEmptyLine">Abriendo el armado visual…</div>}>
+                  <Suspense fallback={<div className="sf-customEmptyLine">{sfText("Abriendo el armado visual…")}</div>}>
                     <VisualPizzaBuilder currency={currency} key={selectedCustomCategory.key}
                       category={selectedCustomCategory} size={customSize} qty={Number(customQty || 1)}
                       catalog={scopedCustomIngredientsCatalog} ingredients={customIngredients}
@@ -7908,7 +7898,7 @@ function StorefrontSession() {
                   </Suspense>
                 ) : (
                 <div className="sf-customBuilderBody">
-                  <div className="sf-customModeSwitch"><button type="button" onClick={() => setCustomVisualMode(true)}>Volver al armado visual</button></div>
+                  <div className="sf-customModeSwitch"><button type="button" onClick={() => setCustomVisualMode(true)}>{sfText("Volver al armado visual")}</button></div>
                   <section className="sf-customAccordion">
                     <button
                       type="button"
@@ -7927,7 +7917,7 @@ function StorefrontSession() {
                         {selectedCustomBase && (
                           `${selectedCustomBase.baseName}${customSize ? ` ${customSize}` : ""}`
                         )}
-                        {!selectedCustomBase && "Primero elige categoria"}
+                        {!selectedCustomBase && sfText("Primero elige categoría")}
                       </strong>
                     </button>
 
@@ -7935,7 +7925,7 @@ function StorefrontSession() {
                       <div className="sf-customAccordionBody">
                         <div className="sf-customBaseSummary">
                           <span>{selectedCustomBase.baseName}</span>
-                          <small>{selectedCustomBase.products.length} productos de referencia</small>
+                          <small>{selectedCustomBase.products.length} {sfText("productos de referencia")}</small>
                           <button
                             type="button"
                             onClick={() => {
@@ -7947,12 +7937,12 @@ function StorefrontSession() {
                               setCustomOpenSection("BASE");
                             }}
                           >
-                            Cambiar
+                            {sfText("Cambiar")}
                           </button>
                         </div>
 
                         <div className="sf-productPickerRow sf-productPickerRow--stack">
-                          <span>Tamaño</span>
+                          <span>{sfText("Tamaño")}</span>
                           <div className="sf-sizeOptions">
                             {getAvailableSizes(selectedCustomBase).map((size) => {
                               const active = customSize === size;
@@ -7981,7 +7971,7 @@ function StorefrontSession() {
                         </div>
 
                         <div className="sf-productPickerRow">
-                          <span>Cantidad</span>
+                          <span>{sfText("Cantidad")}</span>
                           <div className="sf-qtyControl">
                             <button
                               type="button"
@@ -8019,16 +8009,16 @@ function StorefrontSession() {
                           <span>
                             {customSize
                               ? `${customQty} pizza${Number(customQty || 1) === 1 ? "" : "s"} ${customSize}`
-                              : "Elige tamano"}
+                              : sfText("Elige tamaño")}
                           </span>
-                          <strong>Elegir ingredientes</strong>
+                          <strong>{sfText("Elegir ingredientes")}</strong>
                         </button>
                       </div>
                     )}
                   </section>
 
                   {selectedCustomCategory && customHasSize && customUsesLoading && (
-                    <div className="sf-customEmptyLine">Cargando opciones para {selectedCustomCategory.name}...</div>
+                    <div className="sf-customEmptyLine">{sfText("Cargando opciones para")} {selectedCustomCategory.name}...</div>
                   )}
 
                   {selectedCustomCategory &&
@@ -8036,7 +8026,7 @@ function StorefrontSession() {
                     !customUsesLoading &&
                     customOrderedCategories.length === 0 && (
                       <div className="sf-customEmptyLine">
-                        No hay ingredientes personalizables configurados para {selectedCustomCategory.name}.
+                        {sfText("No hay ingredientes personalizables configurados para")} {selectedCustomCategory.name}.
                       </div>
                     )}
 
@@ -8063,10 +8053,10 @@ function StorefrontSession() {
                           <span>{getTaxonomyCategoryLabel(categoryName)}</span>
                           <strong>
                             {selectedCount > 0
-                              ? `${selectedCount} seleccionado${selectedCount === 1 ? "" : "s"}`
+                              ? `${selectedCount} ${selectedCount === 1 ? sfText("elegido") : sfText("elegidos")}`
                               : isLocked
-                              ? "Completa el paso anterior"
-                              : "Elegir"}
+                              ? sfText("Completa el paso anterior")
+                              : sfText("Elegir")}
                           </strong>
                         </button>
 
@@ -8079,11 +8069,11 @@ function StorefrontSession() {
                               const confirmReady = Boolean(pending?.placement && pending?.quantity);
                               const placementName =
                                 activeSelection?.placement === "FULL"
-                                  ? "Full"
+                                  ? sfText("Toda")
                                   : activeSelection?.placement === "LEFT"
-                                  ? "Left"
+                                  ? sfText("Izquierda")
                                   : activeSelection?.placement === "RIGHT"
-                                  ? "Right"
+                                  ? sfText("Derecha")
                                   : "";
 
                               return (
@@ -8135,7 +8125,7 @@ function StorefrontSession() {
                                               className="sf-customConfirmBtn sf-customPlacementFace sf-customPlacementFace--confirm"
                                               onClick={() => confirmCustomIngredient(ingredient, categoryName)}
                                             >
-                                              Agregar
+                                              {sfText("Agregar")}
                                             </button>
                                           )}
                                         </div>
@@ -8174,7 +8164,7 @@ function StorefrontSession() {
                                                 updateCustomIngredientDraft(ingredient, { quantity });
                                               }}
                                             >
-                                              <span>{quantity === "DOUBLE" ? "Doble" : "Simple"}</span>
+                                              <span>{quantity === "DOUBLE" ? sfText("Doble") : sfText("Simple")}</span>
                                             </button>
                                           ))}
                                         </div>
@@ -8185,7 +8175,7 @@ function StorefrontSession() {
                                           type="button"
                                           className="sf-modalCloseBtn sf-customRemove"
                                           onClick={() => removeCustomIngredient(ingredient.id)}
-                                          aria-label={`Quitar ${ingredient.name}`}
+                                          aria-label={sfText("Quitar {}", ingredient.name)}
                                         >
                                           x
                                         </button>
@@ -8205,11 +8195,11 @@ function StorefrontSession() {
                 )}
                 <div className="sf-productPickerActions sf-builderStickyActions sf-productFlowActions">
                   <div className="sf-builderTotal">
-                    <span>Total armado</span>
+                    <span>{sfText("Total armado")}</span>
                     <strong>{formatMoney(customGrandTotal, currency)}</strong>
                   </div>
                   <button type="button" className="sf-secondaryBtn" onClick={() => setCustomModalOpen(false)}>
-                    Volver al menú
+                    {sfText("Volver al menú")}
                   </button>
                   <button
                     type="button"
@@ -8218,8 +8208,8 @@ function StorefrontSession() {
                     onClick={addCustomLine}
                   >
                     {customReady
-                      ? `Añadir · ${formatMoney(customGrandTotal, currency)}`
-                      : !customHasBase ? "Elige una base" : !customHasSize ? "Elige un tamaño" : "Añade al menos un ingrediente"}
+                      ? sfText("Añadir · {}", formatMoney(customGrandTotal, currency))
+                      : !customHasBase ? sfText("Elige una base") : !customHasSize ? sfText("Elige un tamaño") : sfText("Añade al menos un ingrediente")}
                   </button>
                 </div>
                 </>
@@ -8233,43 +8223,42 @@ function StorefrontSession() {
       {repeatOpen && (
         <div className="sf-modalOverlay sf-repeatOverlay sf-centeredOverlay" onClick={() => setRepeatOpen(false)}>
           <div className="sf-modalCard sf-repeatModal" onClick={(event) => event.stopPropagation()}>
-            <h3>Repetir pedido</h3>
+            <h3>{sfText("Repetir pedido")}</h3>
             <p>
-              Consulta tus pedidos guardados en este navegador con tu teléfono, revisa el contenido y repítelo cuando esté correcto.
+              {sfText("Consulta tus pedidos guardados en este navegador con tu teléfono, revisa el contenido y repítelo cuando esté correcto.")}
             </p>
 
             <form className="sf-repeatForm" onSubmit={loadRepeatOrder}>
               <label>
-                <span>Telefono</span>
+                <span>{sfText("Teléfono")}</span>
                 <input
                   type="tel"
                   value={repeatPhone}
                   onChange={(event) => {
-                    setRepeatPhone(normalizeRepeatPhoneInput(event.target.value));
+                    setRepeatPhone(event.target.value);
                     setRepeatDraft(null);
                     setRepeatOptions([]);
                     setRepeatSearched(false);
                     setRepeatMessage("");
                   }}
-                  placeholder="600000000"
-                  inputMode="numeric"
-                  maxLength={9}
+                  placeholder={sfText("Número con prefijo internacional")}
+                  inputMode="tel"
                 />
               </label>
               <button type="submit" className="sf-primaryBtn" disabled={repeatLoading}>
-                {repeatLoading ? "Buscando..." : "Ver ultimos 3"}
+                {repeatLoading ? sfText("Buscando...") : sfText("Ver últimos 3")}
               </button>
             </form>
 
             {repeatSearched && (
-              <div className="sf-repeatChoices" aria-label="Ultimos tres pedidos">
+              <div className="sf-repeatChoices" aria-label={sfText("Últimos tres pedidos")}>
                 {repeatOrderSlots.map((draft, index) => {
                   if (!draft) {
                     return (
                       <div key={`empty-${index}`} className="sf-repeatChoice is-empty">
-                        <span>Slot {index + 1}</span>
-                        <strong>Sin pedido</strong>
-                        <small>Cuando haya mas compras, apareceran aqui.</small>
+                        <span>{sfText("Espacio")} {index + 1}</span>
+                        <strong>{sfText("Sin pedido")}</strong>
+                        <small>{sfText("Tus próximas compras aparecerán aquí.")}</small>
                       </div>
                     );
                   }
@@ -8288,7 +8277,7 @@ function StorefrontSession() {
                       onClick={() => repeatFoundOrder(draft)}
                       disabled={lines.length === 0}
                     >
-                      <span>Pedido {getOrderDisplayCode({ id: draft.sourceOrderId, code: draft.sourceOrderCode || `#${index + 1}` })}</span>
+                      <span>{sfText("Pedido")} {getOrderDisplayCode({ id: draft.sourceOrderId, code: draft.sourceOrderCode || `#${index + 1}` })}</span>
                       <strong>{formatMoney(total, draft.currency)}</strong>
                       <small>{formatRepeatDate(draft.createdFromOrderAt)}</small>
                       <div className="sf-repeatChoiceLines">
@@ -8299,7 +8288,7 @@ function StorefrontSession() {
                           </em>
                         ))}
                         {lines.length > preview.length && (
-                          <em>+{lines.length - preview.length} producto(s)</em>
+                          <em>+{lines.length - preview.length} {sfText("producto(s)")}</em>
                         )}
                       </div>
                     </button>
@@ -8310,7 +8299,7 @@ function StorefrontSession() {
 
             {repeatDraft && (
               <div className="sf-repeatSummary">
-                <span>Pedido {getOrderDisplayCode({ id: repeatDraft.sourceOrderId, code: repeatDraft.sourceOrderCode })}</span>
+                <span>{sfText("Pedido")} {getOrderDisplayCode({ id: repeatDraft.sourceOrderId, code: repeatDraft.sourceOrderCode })}</span>
                 <div className="sf-repeatLines">
                   {repeatPreviewLines.map((line, index) => (
                     <div key={line.cartLineId || index} className="sf-repeatLine">
@@ -8338,7 +8327,7 @@ function StorefrontSession() {
                   ))}
                 </div>
                 <strong>
-                  Total pedido: {formatMoney(repeatPreviewTotal, repeatDraft.currency)}
+                  {sfText("Total pedido:")} {formatMoney(repeatPreviewTotal, repeatDraft.currency)}
                 </strong>
               </div>
             )}
@@ -8347,7 +8336,7 @@ function StorefrontSession() {
 
             <div className="sf-bootsActions">
               <button type="button" className="sf-secondaryBtn" onClick={() => setRepeatOpen(false)}>
-                Cerrar
+                {sfText("Cerrar")}
               </button>
               {repeatDraft && (
                 <button
@@ -8360,10 +8349,10 @@ function StorefrontSession() {
                     } catch {
                       // Nothing to clean when storage is unavailable.
                     }
-                    setRepeatMessage("Borrador de carrito eliminado.");
+                    setRepeatMessage(sfText("Borrador de carrito eliminado."));
                   }}
                 >
-                  Borrar borrador
+                  {sfText("Borrar borrador")}
                 </button>
               )}
               {repeatDraft && (
@@ -8373,7 +8362,7 @@ function StorefrontSession() {
                   onClick={repeatFoundOrder}
                   disabled={repeatPreviewLines.length === 0}
                 >
-                  Repetir
+                  {sfText("Repetir")}
                 </button>
               )}
             </div>
@@ -8383,37 +8372,37 @@ function StorefrontSession() {
 
       {scheduleOpen && (
         <div className="sf-modalOverlay" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>
-          <div className="sf-modalCard sf-scheduleModal" role="dialog" aria-modal="true" aria-label="Programar pedido" onClick={(event) => event.stopPropagation()}>
+          <div className="sf-modalCard sf-scheduleModal" role="dialog" aria-modal="true" aria-label={sfText("Programar pedido")} onClick={(event) => event.stopPropagation()}>
             <div className="sf-scheduleHead">
-              <div><span>Entrega o recogida</span><h3>Programar pedido</h3></div>
-              <button type="button" className="sf-modalCloseBtn" aria-label="Cerrar programacion" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>x</button>
+              <div><span>{sfText("Entrega o recogida")}</span><h3>{sfText("Programar pedido")}</h3></div>
+              <button type="button" className="sf-modalCloseBtn" aria-label={sfText("Cerrar programación")} onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>x</button>
             </div>
             <div className="sf-schedule">
               <p>{availability?.status === "hours_missing"
-                ? "Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta."
+                ? sfText("Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta.")
                 : availability?.requiresSchedule
                 ? availability?.operationsPaused
-                  ? "El servicio inmediato está en pausa. Puedes comprar seleccionando fecha y hora para tu pedido."
-                  : "Estamos fuera del horario de servicio. Tu pedido sera programado: selecciona fecha y hora antes de pagar."
-                : "Selecciona fecha y hora para tu pedido programado."}</p>
-              {availability?.timeZone && <small>Horario de la tienda: {availability.timeZone}</small>}
-              {availabilityError && <p role="alert">{availabilityError} <button type="button" onClick={() => refreshAvailability().catch(() => {})}>Reintentar</button></p>}
-              {!availability && !availabilityError && <p>Cargando horarios...</p>}
-              {availability && !scheduleDays.some((day) => day.slots.length) && <p className="sf-scheduleEmpty">No hay franjas disponibles. Puedes seguir navegando y volver a intentarlo mas tarde.</p>}
+                  ? sfText("El servicio inmediato está en pausa. Puedes comprar seleccionando fecha y hora para tu pedido.")
+                  : sfText("Fuera de horario. Elige fecha y hora antes de pagar.")
+                : sfText("Selecciona fecha y hora para tu pedido programado.")}</p>
+              {availability?.timeZone && <small>{sfText("Horario de la tienda:")} {availability.timeZone}</small>}
+              {availabilityError && <p role="alert">{availabilityError} <button type="button" onClick={() => refreshAvailability().catch(() => {})}>{sfText("Reintentar")}</button></p>}
+              {!availability && !availabilityError && <p>{sfText("Cargando horarios...")}</p>}
+              {availability && !scheduleDays.some((day) => day.slots.length) && <p className="sf-scheduleEmpty">{sfText("No hay franjas disponibles. Inténtalo más tarde.")}</p>}
               <div className="sf-scheduleSection">
-                <div className="sf-scheduleLabel">Fecha</div>
+                <div className="sf-scheduleLabel">{sfText("Fecha")}</div>
                 <div className="sf-scheduleDaysGrid">
                   {scheduleDays.map((day, index) => (
                     <button type="button" key={day.date} className={`sf-scheduleDayChip ${scheduleDate === day.date ? "is-selected" : ""}`}
                       disabled={!day.slots.length}
                       onClick={() => { setScheduleDate(day.date); setScheduledAt(null); }}>
-                      {index === 0 ? "Hoy" : index === 1 ? "Mañana" : new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day.date}T12:00:00Z`))}
+                      {index === 0 ? sfText("Hoy") : index === 1 ? sfText("Mañana") : new Intl.DateTimeFormat(storefrontLocale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day.date}T12:00:00Z`))}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="sf-scheduleSection">
-                <div className="sf-scheduleLabel">Hora</div>
+                <div className="sf-scheduleLabel">{sfText("Hora")}</div>
                 <div className="sf-scheduleHoursGrid">
                   {scheduleSlots.map((slot) => (
                     <button type="button" key={slot.scheduledFor} className={`sf-scheduleHourChip ${scheduledAt === slot.scheduledFor ? "is-selected" : ""}`}
@@ -8423,15 +8412,15 @@ function StorefrontSession() {
               </div>
               {scheduledOrderLabel && <p role="status">{scheduledOrderLabel}</p>}
               <div className="sf-scheduleFooter">
-                <button type="button" className="sf-secondaryBtn" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>Volver al carrito</button>
-                {!availability?.requiresSchedule && scheduledAt && <button type="button" className="sf-secondaryBtn" onClick={() => setScheduledAt(null)}>Quitar programacion</button>}
+                <button type="button" className="sf-secondaryBtn" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>{sfText("Volver al carrito")}</button>
+                {!availability?.requiresSchedule && scheduledAt && <button type="button" className="sf-secondaryBtn" onClick={() => setScheduledAt(null)}>{sfText("Quitar programación")}</button>}
                 <button type="button" className="sf-primaryBtn" disabled={!scheduledAtIsValid || Boolean(availabilityError)} onClick={() => {
                   if (!scheduledAtIsValid) return;
                   setScheduleOpen(false);
                   const paymentMode = pendingScheduleCheckout;
                   setPendingScheduleCheckout(null);
                   if (paymentMode) startCheckout(paymentMode.mode, null, { choosePayment: paymentMode.choosePayment });
-                }}>Confirmar{pendingScheduleCheckout ? " y continuar" : ""}</button>
+                }}>{sfText("Confirmar")}{pendingScheduleCheckout ? sfText(" y continuar") : ""}</button>
               </div>
             </div>
           </div>
@@ -8446,13 +8435,13 @@ function StorefrontSession() {
           >
             <div className="sf-scheduleHead">
               <div>
-                <span>Mesa</span>
-                <h3>Reservar mesa</h3>
+                <span>{sfText("Mesa")}</span>
+                <h3>{sfText("Reservar mesa")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                aria-label="Cerrar reservas"
+                aria-label={sfText("Cerrar reservas")}
                 onClick={() => setReservationOpen(false)}
               >
                 x
@@ -8461,19 +8450,19 @@ function StorefrontSession() {
 
             <div className="sf-schedule sf-reservation">
               <div className={`sf-reservationStore ${reservationMissingClass("store")}`}>
-                <span>Tienda</span>
-                <strong>{store?.storeName || "Tienda seleccionada"}</strong>
+                <span>{sfText("Tienda")}</span>
+                <strong>{store?.storeName || sfText("Tienda seleccionada")}</strong>
                 <small>
-                  Capacidad de reservas:{" "}
+                  {sfText("Capacidad de reservas:")}{" "}
                   {reservationCapacity > 0
-                    ? `${reservationCapacity} personas`
-                    : "pendiente de disponibilidad"}
+                    ? sfText("{} personas", reservationCapacity)
+                    : sfText("pendiente de disponibilidad")}
                 </small>
               </div>
 
               <div className="sf-reservationForm">
                 <label>
-                  <span>Personas</span>
+                  <span>{sfText("Personas")}</span>
                   <select
                     value={reservationPartySize}
                     onChange={(event) => {
@@ -8483,14 +8472,14 @@ function StorefrontSession() {
                   >
                     {Array.from({ length: 12 }, (_, index) => index + 1).map((value) => (
                       <option key={value} value={value}>
-                        {value} persona{value === 1 ? "" : "s"}
+                        {value} {value === 1 ? sfText("persona") : sfText("personas")}
                       </option>
                     ))}
                   </select>
                 </label>
 
                 <label className={reservationMissingClass("name")}>
-                  <span>Nombre</span>
+                  <span>{sfText("Nombre")}</span>
                   <input
                     value={reservationName}
                     onChange={(event) => {
@@ -8498,12 +8487,12 @@ function StorefrontSession() {
                       clearReservationMissing("name");
                       setReservationMessage("");
                     }}
-                    placeholder="Tu nombre"
+                    placeholder={sfText("Tu nombre")}
                   />
                 </label>
 
                 <label className={reservationMissingClass("phone")}>
-                  <span>Telefono</span>
+                  <span>{sfText("Teléfono")}</span>
                   <input
                     value={reservationPhone}
                     onChange={(event) => {
@@ -8511,14 +8500,15 @@ function StorefrontSession() {
                       clearReservationMissing("phone");
                       setReservationMessage("");
                     }}
-                    placeholder="Telefono"
+                    type="tel"
+                    placeholder={sfText("Número con prefijo internacional")}
                     inputMode="tel"
                   />
                 </label>
               </div>
 
               <div className={`sf-scheduleSection ${reservationMissingClass("date")}`}>
-                <div className="sf-scheduleLabel">Fecha</div>
+                <div className="sf-scheduleLabel">{sfText("Fecha")}</div>
                 <div className="sf-scheduleDaysGrid">
                   {reservationDays.map((day) => {
                     const selected = reservationDate && isSameLocalDay(reservationDate, day.date);
@@ -8544,10 +8534,10 @@ function StorefrontSession() {
               </div>
 
               <div className={`sf-scheduleSection ${reservationMissingClass("time")}`}>
-                <div className="sf-scheduleLabel">Hora</div>
+                <div className="sf-scheduleLabel">{sfText("Hora")}</div>
 
                 {reservationLoading && visibleReservationAvailability.length === 0 ? (
-                  <div className="sf-scheduleEmpty">Cargando disponibilidad...</div>
+                  <div className="sf-scheduleEmpty">{sfText("Cargando disponibilidad...")}</div>
                 ) : visibleReservationAvailability.length > 0 ? (
                   <div className="sf-scheduleHoursGrid">
                     {visibleReservationAvailability.map((slot) => {
@@ -8580,14 +8570,14 @@ function StorefrontSession() {
                           }}
                         >
                           <span>{slot.time}</span>
-                          <small>{canFit ? `${occupied}/${capacity}` : "Full"}</small>
+                          <small>{canFit ? `${occupied}/${capacity}` : sfText("Completo")}</small>
                         </button>
                       );
                     })}
                   </div>
                 ) : (
                   <div className="sf-scheduleEmpty">
-                    No hay bloques disponibles para esta fecha.
+                    {sfText("No hay bloques disponibles para esta fecha.")}
                   </div>
                 )}
               </div>
@@ -8608,7 +8598,7 @@ function StorefrontSession() {
                   className="sf-secondaryBtn"
                   onClick={() => setReservationOpen(false)}
                 >
-                  Cancelar
+                  {sfText("Cancelar")}
                 </button>
                 <button
                   type="button"
@@ -8617,7 +8607,7 @@ function StorefrontSession() {
                   disabled={reservationLoading}
                   aria-disabled={!reservationCanConfirm}
                 >
-                  {reservationLoading ? "Confirmando..." : "Confirmar reserva"}
+                  {reservationLoading ? sfText("Confirmando...") : sfText("Confirmar reserva")}
                 </button>
               </div>
             </div>
@@ -8632,46 +8622,46 @@ function StorefrontSession() {
               <div className="sf-bootsHeroTop">
                 <div className="sf-bootsPulse" aria-hidden="true">!!</div>
                 <div>
-                  <span>Prioridad de cola</span>
-                  <h3>Boost de emergencia</h3>
+                  <span>{sfText("Prioridad de cola")}</span>
+                  <h3>{sfText("Boost de emergencia")}</h3>
                 </div>
               </div>
               <p>
-                Sube este pedido en la cola y bloquea la posicion elegida antes de pagar.
+                {sfText("Sube este pedido en la cola y bloquea la posicion elegida antes de pagar.")}
               </p>
 
-              <div className="sf-bootsRoute" aria-label="Resumen de salto en cola">
+              <div className="sf-bootsRoute" aria-label={sfText("Resumen de salto en cola")}>
                 <div className="sf-bootsCurrent">
-                  <span>Ahora</span>
+                  <span>{sfText("Ahora")}</span>
                   <strong>#{bootsPositionLabel}</strong>
                   <small>
                     {bootsQueueLoading
-                      ? "Actualizando cola..."
+                      ? sfText("Actualizando cola...")
                       : bootsCurrentPosition == null
-                      ? "Cola no disponible"
-                      : "Posicion actual"}
+                      ? sfText("Cola no disponible")
+                      : sfText("Posición actual")}
                   </small>
                 </div>
                 <div className="sf-bootsRouteArrow" aria-hidden="true">
                   <span />
                 </div>
                 <div className="sf-bootsCurrent sf-bootsCurrent--target">
-                  <span>Objetivo</span>
+                  <span>{sfText("Objetivo")}</span>
                   <strong>{selectedBootsTargetLabel}</strong>
                   <small>
                     {selectedBootsOption
-                      ? `${selectedBootsJumpLabel} arriba`
-                      : "Elige posicion"}
+                      ? sfText("{} arriba", selectedBootsJumpLabel)
+                      : sfText("Elige posición")}
                   </small>
                 </div>
               </div>
             </div>
 
-            <div className="sf-bootsOptionGroup" role="radiogroup" aria-label="Posiciones disponibles">
-              <span>Elige tu salto</span>
+            <div className="sf-bootsOptionGroup" role="radiogroup" aria-label={sfText("Posiciones disponibles")}>
+              <span>{sfText("Elige tu salto")}</span>
               {bootsOptions.length === 0 ? (
                 <div className="sf-bootsEmpty">
-                  No hay posiciones disponibles para activar Boost ahora mismo.
+                  {sfText("No hay posiciones disponibles para activar Boost ahora mismo.")}
                 </div>
               ) : bootsOptions.map((option) => {
                 const active =
@@ -8692,8 +8682,8 @@ function StorefrontSession() {
                     <strong>#{option.targetPosition}</strong>
                     <span>
                       {option.jumps === 1
-                        ? "Sube 1 puesto"
-                        : `Sube ${option.jumps} puestos`}
+                        ? sfText("Sube 1 puesto")
+                        : sfText("Sube {} puestos", option.jumps)}
                     </span>
                     <em>{formatMoney(option.amount, boostCurrency)}</em>
                   </button>
@@ -8703,15 +8693,15 @@ function StorefrontSession() {
 
             <small className="sf-bootsCheckoutNote">
               {cartHasBoost
-                ? "Ya tienes un Boost en el carrito. Solo se permite uno por sesion."
-                : "El Boost se anadira a tu carrito y se cobrara al finalizar la compra."}
+                ? sfText("Ya hay un Boost en el carrito. Solo se permite uno por sesión.")
+                : sfText("El Boost se añadirá al carrito y se cobrará al finalizar la compra.")}
             </small>
 
             {bootsMessage && <div className="sf-bootsMessage">{bootsMessage}</div>}
 
             <div className="sf-bootsActions">
               <button type="button" className="sf-secondaryBtn" onClick={() => setBootsOpen(false)}>
-                Cerrar
+                {sfText("Cerrar")}
               </button>
               <button
                 type="button"
@@ -8720,10 +8710,10 @@ function StorefrontSession() {
                 disabled={!selectedBootsOption || bootsQueueLoading || cartHasBoost}
               >
                 {cartHasBoost
-                  ? "Boost ya en carrito"
+                  ? sfText("Boost ya en carrito")
                   : selectedBootsOption
-                  ? `Activar Boost - ${formatMoney(selectedBootsOption.amount, boostCurrency)}`
-                  : "Activar Boost"}
+                  ? sfText("Activar Boost - {}", formatMoney(selectedBootsOption.amount, boostCurrency))
+                  : sfText("Activar Boost")}
               </button>
             </div>
           </div>

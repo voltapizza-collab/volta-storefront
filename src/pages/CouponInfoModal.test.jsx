@@ -29,6 +29,6 @@ test("network error offers retry and removal even without coupon details", () =>
   const remove = jest.fn(), retry = jest.fn();
   render(<CouponInfoModal open data={{ status: "error", message: "Error temporal" }} onRemove={remove} onValidate={retry} />);
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-  fireEvent.click(screen.getByRole("button", { name: "Quitar cupon" }));
+  fireEvent.click(screen.getByRole("button", { name: "Quitar cupón" }));
   expect(remove).toHaveBeenCalledTimes(1); expect(retry).toHaveBeenCalledTimes(1);
 });

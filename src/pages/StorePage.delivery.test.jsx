@@ -16,7 +16,7 @@ beforeEach(()=>{
  localStorage.setItem('volta-repeat-cart-draft:test:centro',JSON.stringify({items:[{cartLineId:'saved',pizzaId:1,name:'Pizza',size:'M',qty:1,price:10,subtotal:10}]}));
  api.get.mockImplementation(async path=>{
   if(path.includes('/availability/'))return {acceptingOrders:true,serviceOpen:true,days:[],paymentMethods:['card']};
-  if(path==='/partners/test')return {id:1,slug:'test',name:'Test',currency:'EUR',deliveryPricingMode:'VARIABLE',deliveryFeeBase:3};
+  if(path==='/partners/test')return {country: "ES", id:1,slug:'test',name:'Test',currency:'EUR',deliveryPricingMode:'VARIABLE',deliveryFeeBase:3};
   if(path.endsWith('/menu'))return {store:{id:1,partnerId:1,storeName:'Centro',deliveryEnabled:true},menu:[]};
   return {};
  });

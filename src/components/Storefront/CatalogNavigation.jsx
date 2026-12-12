@@ -1,3 +1,4 @@
+import { sfText } from "../../utils/storefrontLocale";
 import { memo, useEffect, useRef } from "react";
 
 const CatalogNavigation = memo(function CatalogNavigation({ offers, categories, activeId, onSelect }) {
@@ -13,12 +14,12 @@ const CatalogNavigation = memo(function CatalogNavigation({ offers, categories, 
   }, [activeId]);
   const selectedOffer = offers.some(offer => offer.id === activeId) ? activeId : "";
   return (
-    <nav className="sf-catalogNav" aria-label="Categorías y ofertas">
+    <nav className="sf-catalogNav" aria-label={sfText("Categorías y ofertas")}>
       {offers.length > 0 && <div className="sf-catalogOffers">
         <label className="sf-catalogOfferSelect">
-          <span className="sf-catalogSrOnly">Ofertas</span>
-          <select aria-label="Ofertas" value={selectedOffer} onChange={event => onSelect(event.target.value)}>
-            <option value="" disabled>Ofertas</option>
+          <span className="sf-catalogSrOnly">{sfText("Ofertas")}</span>
+          <select aria-label={sfText("Ofertas")} value={selectedOffer} onChange={event => onSelect(event.target.value)}>
+            <option value="" disabled>{sfText("Ofertas")}</option>
             {offers.map(offer => <option key={offer.id} value={offer.id}>{offer.label}</option>)}
           </select>
         </label>
@@ -40,24 +41,24 @@ export default CatalogNavigation;
 export function CatalogFocusCategory({ offers, categories, activeId, onSelect, resultCount, searching = false }) {
   const items = [...offers, ...categories];
   const active = items.find(item => item.id === activeId);
-  const countLabel = `${resultCount} ${resultCount === 1 ? "producto" : "productos"}`;
+  const countLabel = `${resultCount} ${resultCount === 1 ? sfText("producto") : sfText("productos")}`;
   return <div className={`sf-catalogFocusCategory${searching ? "" : " sf-catalogFocusCategory--picker"}`}>
     <div className="sf-catalogFocusCategory__copy" aria-hidden="true">
-      <strong>{searching ? "Resultados" : active?.label || "Categorías"}</strong>
-      <span>{searching ? countLabel : <>Cambiar<span className="sf-catalogFocusCategory__hintDetail"> categoría</span></>}</span>
+      <strong>{searching ? sfText("Resultados") : active?.label || sfText("Categorías")}</strong>
+      <span>{searching ? countLabel : <>{sfText("Cambiar")}<span className="sf-catalogFocusCategory__hintDetail"> {sfText("categoría")}</span></>}</span>
     </div>
     {!searching && <>
       <svg className="sf-catalogFocusCategory__chevron" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
-      <select aria-label="Cambiar categoría" title="Desliza para cambiar de categoría o toca para elegir" value={active ? String(activeId) : ""} onChange={event => {
+      <select aria-label={sfText("Cambiar categoría")} title={sfText("Desliza para cambiar de categoría o toca para elegir")} value={active ? String(activeId) : ""} onChange={event => {
         const item = items.find(candidate => String(candidate.id) === event.target.value);
         if (item) onSelect(item.id);
       }}>
-        {!active && <option value="" disabled>Categorías</option>}
-        {offers.length > 0 && <optgroup label="Ofertas">{offers.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
-        {categories.length > 0 && <optgroup label="Categorías">{categories.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
+        {!active && <option value="" disabled>{sfText("Categorías")}</option>}
+        {offers.length > 0 && <optgroup label={sfText("Ofertas")}>{offers.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
+        {categories.length > 0 && <optgroup label={sfText("Categorías")}>{categories.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</optgroup>}
       </select>
     </>}
-    <span className="sf-catalogSrOnly" role="status" aria-live="polite" aria-atomic="true">{searching ? "Resultados" : active?.label || "Categorías"}: {countLabel}</span>
+    <span className="sf-catalogSrOnly" role="status" aria-live="polite" aria-atomic="true">{searching ? sfText("Resultados") : active?.label || sfText("Categorías")}: {countLabel}</span>
   </div>;
 }
 
@@ -65,35 +66,35 @@ export function CatalogSearch({ value, onChange, onClose, resultCount = 0, autoF
   const inputRef = useRef(null);
   useEffect(() => { if (autoFocus && inputRef.current?.getClientRects().length) inputRef.current.focus({ preventScroll: true }); }, [autoFocus]);
   const close = () => { onChange(""); onClose(); };
-  return <form className="sf-catalogSearch" role="search" aria-label="Buscar en la tienda" onKeyDown={event => {
+  return <form className="sf-catalogSearch" role="search" aria-label={sfText("Buscar en la tienda")} onKeyDown={event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
   }} onSubmit={event => {
     event.preventDefault(); event.currentTarget.querySelector("input")?.blur();
   }}>
     <div className="sf-catalogSearch__heading">
-      <strong>¿Qué te apetece?</strong>
-      <button className="sf-catalogSearch__close" type="button" onClick={close} aria-label="Cerrar búsqueda">Cerrar <span aria-hidden="true">×</span></button>
+      <strong>{sfText("¿Qué te apetece?")}</strong>
+      <button className="sf-catalogSearch__close" type="button" onClick={close} aria-label={sfText("Cerrar búsqueda")}>{sfText("Cerrar")} <span aria-hidden="true">×</span></button>
     </div>
     <div className="sf-catalogSearch__field">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-      <input ref={inputRef} type="search" aria-label="Buscar productos o ingredientes" placeholder="Productos o ingredientes…" autoComplete="off" enterKeyHint="search"
+      <input ref={inputRef} type="search" aria-label={sfText("Buscar productos o ingredientes")} placeholder={sfText("Productos o ingredientes…")} autoComplete="off" enterKeyHint="search"
         value={value} onChange={event => onChange(event.target.value)} />
-      {value && <button className="sf-catalogSearch__clear" type="button" aria-label="Borrar búsqueda" onClick={() => { onChange(""); inputRef.current?.focus(); }}>×</button>}
+      {value && <button className="sf-catalogSearch__clear" type="button" aria-label={sfText("Borrar búsqueda")} onClick={() => { onChange(""); inputRef.current?.focus(); }}>×</button>}
     </div>
     <p className="sf-catalogSearch__hint" role="status" aria-live="polite" aria-atomic="true">{value.trim()
-      ? `${resultCount} ${resultCount === 1 ? "producto encontrado" : "productos encontrados"} en la vitrina`
-      : "Busca por nombre o ingrediente. Tu próxima pizza está abajo."}</p>
+      ? sfText("{} {} en la vitrina", resultCount, resultCount === 1 ? sfText("producto encontrado") : sfText("productos encontrados"))
+      : sfText("Busca por nombre o ingrediente. Tu próxima pizza está abajo.")}</p>
   </form>;
 }
 
 export function CatalogTools({ children, showCoupons = false, freeDelivery = false, showCustomPizza = false, showHalfAndHalf = false }) {
   const ref = useRef(null);
-  const discover = { theme: "discover", lead: "Descubre", label: "más" };
+  const discover = { theme: "discover", lead: sfText("Descubre"), label: sfText("más") };
   const benefits = [
-    ...(showCoupons ? [{ theme: "coupons", lead: "Tus", label: "cupones" }] : []),
-    ...(showCoupons && freeDelivery ? [{ theme: "delivery", lead: "Envío", label: "gratis" }] : []),
-    ...(showCustomPizza ? [{ theme: "custom", lead: "Arma tu", label: "pizza" }] : []),
-    ...(showHalfAndHalf ? [{ theme: "halves", lead: "Mitad y", label: "mitad" }] : []),
+    ...(showCoupons ? [{ theme: "coupons", lead: sfText("Tus"), label: sfText("cupones") }] : []),
+    ...(showCoupons && freeDelivery ? [{ theme: "delivery", lead: sfText("Envío"), label: sfText("gratis") }] : []),
+    ...(showCustomPizza ? [{ theme: "custom", lead: sfText("Arma tu"), label: "pizza" }] : []),
+    ...(showHalfAndHalf ? [{ theme: "halves", lead: sfText("Mitad y"), label: sfText("mitad") }] : []),
   ];
   // Separate each pair of available benefits with the invitation to open the menu.
   const messages = [discover];
@@ -102,7 +103,7 @@ export function CatalogTools({ children, showCoupons = false, freeDelivery = fal
     messages.push(benefit);
   });
   const slides = messages.length > 1 ? [...messages, messages[0]] : messages;
-  const description = `Descubre más${benefits.length ? `: ${benefits.map(({ lead, label }) => `${lead} ${label}`).join(", ")}` : ""}`;
+  const description = sfText("Descubre más{}", benefits.length ? `: ${benefits.map(({ lead, label }) => `${lead} ${label}`).join(", ")}` : "");
   useEffect(() => {
     const outside = event => { if (ref.current?.open && !ref.current.contains(event.target)) ref.current.open = false; };
     const escape = event => {

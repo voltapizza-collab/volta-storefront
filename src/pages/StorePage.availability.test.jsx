@@ -24,7 +24,7 @@ beforeEach(() => {
   promos = []; extraMenu = [];
   api.get.mockImplementation(async path => {
     if (path.includes('/availability/')) return { acceptingOrders: true, serviceOpen: true, days: [], paymentMethods: ['card'] };
-    if (path === '/partners/test') return { id: 1, slug: 'test', name: 'Test', currency: 'EUR' };
+    if (path === '/partners/test') return { country: "ES", id: 1, slug: 'test', name: 'Test', currency: 'EUR' };
     if (path.endsWith('/menu')) return heldMenu || { store: { id: 1, partnerId: 1, storeName: 'Centro', pickupEnabled: true }, menu: [...(available ? [dish] : []), ...extraMenu], promos };
     return {};
   });

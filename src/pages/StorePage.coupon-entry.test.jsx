@@ -61,7 +61,7 @@ test.each(['commercial-light', 'commercial-dark', 'sepia'])("%s: footer opens co
   fireEvent.submit(input.closest("form"));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/coupons/validate", expect.objectContaining({ code: "PROMO20", storeId: 1 })));
   expect(await screen.findByText("Descuento aplicado.")).toBeInTheDocument();
-  expect(trigger).toHaveTextContent("20% OFF");
+  expect(trigger).toHaveTextContent("−20%");
   fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar", exact: true }));
   expect(screen.queryByRole("dialog", { name: "Condiciones de la oferta" })).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

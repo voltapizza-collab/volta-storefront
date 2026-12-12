@@ -26,7 +26,7 @@ beforeEach(() => {
     localStorage.setItem(`volta-checkout-customer:${slug}`, JSON.stringify({ name: 'Cliente de prueba', phone: '612345678' }));
   }
   api.get.mockImplementation(async path => {
-    if (path.startsWith('/partners/')) return { id: 1, slug: mockSlug, name: mockSlug, currency: currencies[mockSlug], deliveryPricingMode: 'FIXED', deliveryFeeFixed: 3, paymentPolicySettings: { cash: true } };
+    if (path.startsWith('/partners/')) return { country: "ES", id: 1, slug: mockSlug, name: mockSlug, currency: currencies[mockSlug], deliveryPricingMode: 'FIXED', deliveryFeeFixed: 3, paymentPolicySettings: { cash: true } };
     if (path.endsWith('/menu')) return { store: { id: 1, partnerId: 1, slug: 'centro', storeName: 'Centro', pickupEnabled: true, deliveryEnabled: true }, menu: [pizza] };
     if (path.includes('/availability/')) return { acceptingOrders: true, serviceOpen: true, days: [], paymentMethods: ['card'] };
     return {};

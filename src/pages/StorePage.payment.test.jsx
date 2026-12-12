@@ -33,8 +33,8 @@ beforeEach(() => {
   window.localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ name: "Test", phone: "612345678" }));
   api.get.mockImplementation(async (path) => {
     if (path.includes("/availability/")) return holdAvailability ? holdAvailability : availability;
-    if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency: "EUR", paymentPolicySettings: { cash: cashEnabled } };
-    if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true }, menu: [] };
+    if (path === "/partners/test") return { country: "ES", id: 1, slug: "test", name: "Test", currency: "EUR", paymentPolicySettings: { cash: cashEnabled } };
+    if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", tlf: "988 123 456", pickupEnabled: true }, menu: [] };
     return {};
   });
   api.post.mockResolvedValue({});
@@ -111,10 +111,16 @@ test("Klarna survives scheduling and the contact form", async () => {
   fireEvent.click(await within(schedule).findByRole("button", { name: "20:30" }));
   fireEvent.click(within(schedule).getByRole("button", { name: "Confirmar y continuar" }));
   fireEvent.change(await screen.findByLabelText("Nombre"), { target: { value: "Cliente" } });
-  fireEvent.change(screen.getByLabelText("Telefono"), { target: { value: "612345678" } });
+  const phone = screen.getByLabelText("Teléfono");
+  fireEvent.change(phone, { target: { value: "6123456789" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continuar al pago" }));
+  expect(phone).toHaveValue("6123456789");
+  expect(checkoutCalls()).toHaveLength(0);
+  expect(screen.getByText(/Revisa tu nombre y teléfono/)).toBeInTheDocument();
+  fireEvent.change(phone, { target: { value: "0033 6 12 34 56 78" } });
   fireEvent.click(screen.getByRole("button", { name: "Continuar al pago" }));
   await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
-  expect(checkoutCalls()[0][1]).toEqual(expect.objectContaining({ paymentMode: "card", paymentMethod: "klarna", scheduledFor: slot.scheduledFor }));
+  expect(checkoutCalls()[0][1]).toEqual(expect.objectContaining({ paymentMode: "card", paymentMethod: "klarna", scheduledFor: slot.scheduledFor, locale: "es", customer: expect.objectContaining({ phone: "+33612345678" }) }));
 });
 
 test("cash still requires confirmation and submits no online payment method", async () => {
@@ -136,4 +142,56 @@ test("the selector still opens when card is the only configured method", async (
   const modal = await openPicker();
   expect(within(modal).getByRole("button", { name: /Tarjeta de débito o crédito/ })).toBeEnabled();
   expect(within(modal).queryByRole("button", { name: /Klarna|Efectivo/ })).not.toBeInTheDocument();
+});
+
+test("a stale profile reopens contact and a corrected number drops the stale customer id", async () => {
+  localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ id: 8, name: "Test", phone: "612345678" }));
+  const failed = { response: { data: { error: "customer_profile_required" } } };
+  api.post.mockImplementation(async path => {
+    if (path === "/api/checkout/session" && checkoutCalls().length === 1) throw failed;
+    return {};
+  });
+  await openCart();
+  fireEvent.click(screen.getByRole("button", { name: "Pagar ahora" }));
+  const input = await screen.findByLabelText("Teléfono");
+  expect(input).toHaveValue("+34612345678");
+  fireEvent.change(input, { target: { value: "+351 912 345 678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continuar al pago" }));
+  await waitFor(() => expect(checkoutCalls()).toHaveLength(2));
+  expect(checkoutCalls()[1][1].customer).toMatchObject({ id: null, phone: "+351912345678" });
+});
+
+test.each([
+  ["en-GB", "Open cart", "Pay now", "Name", "Phone", "Continue to payment"],
+  ["it-IT", "Apri carrello", "Paga ora", "Nome", "Telefono", "Vai al pagamento"],
+  ["fr-CA", "Ouvrir le panier", "Payer maintenant", "Nom", "Téléphone", "Passer au paiement"],
+  ["pt-BR", "Abrir carrinho", "Pagar agora", "Nome", "Telefone", "Continuar para pagamento"],
+])("checkout in %s sends the browser language independently of country", async (language, cart, pay, name, phone, submit) => {
+  const prior = navigator.languages;
+  const react = require("react");
+  localStorage.removeItem("volta-checkout-customer:test");
+  try {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: [language] });
+    let LocalPage;
+    jest.isolateModules(() => {
+      jest.doMock("react", () => react);
+      jest.doMock("../services/api", () => ({ __esModule: true, default: api }));
+      LocalPage = require("./StorePage").default;
+    });
+    const view = render(<LocalPage />);
+    const buttons = await screen.findAllByRole("button", { name: cart }, { timeout: 5000 });
+    expect(view.container.querySelector('a[href="tel:+34988123456"]')).toBeTruthy();
+    expect(view.container.querySelector('[lang="' + language.slice(0, 2) + '"]')).toBeTruthy();
+    fireEvent.click(buttons[0]);
+    fireEvent.click(await screen.findByRole("button", { name: pay }));
+    fireEvent.change(await screen.findByLabelText(name), { target: { value: "Cliente" } });
+    fireEvent.change(screen.getByLabelText(phone), { target: { value: "612 345 678" } });
+    fireEvent.click(screen.getByRole("button", { name: submit }));
+    await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
+    expect(checkoutCalls()[0][1]).toMatchObject({
+      locale: language.slice(0, 2), partnerId: 1, currency: "EUR", customer: { phone: "+34612345678" },
+    });
+  } finally {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: prior });
+  }
 });

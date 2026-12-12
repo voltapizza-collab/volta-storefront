@@ -20,7 +20,7 @@ function setupCart(serviceMode='pickup',items=[liquidated,regular]) {
 }
 beforeEach(()=>{
  jest.clearAllMocks();localStorage.clear();sessionStorage.clear();window.scrollTo=jest.fn();Element.prototype.scrollTo=jest.fn();
- partner={id:1,slug:'test',name:'Test',currency:'EUR',minimumPaymentAmount:9.99,deliveryPricingMode:'FIXED',deliveryFeeFixed:2.5,deliveryFeeBlockSize:5};
+ partner={country: "ES", id:1,slug:'test',name:'Test',currency:'EUR',minimumPaymentAmount:9.99,deliveryPricingMode:'FIXED',deliveryFeeFixed:2.5,deliveryFeeBlockSize:5};
  menu=[{...liquidated,selectSize:['M'],priceBySize:{M:5}},{...regular,selectSize:['M'],priceBySize:{M:3}}];
  localStorage.setItem('volta-checkout-customer:test',JSON.stringify({name:'Test',phone:'612345678'}));
  api.get.mockImplementation(async path=>{

@@ -1,3 +1,4 @@
+import { sfText } from "../../utils/storefrontLocale";
 import { useEffect, useId, useRef } from "react";
 import "../../styles/PaymentMethods.css";
 
@@ -35,11 +36,11 @@ export default function PaymentMethodModal({ methods, total, busy, onClose, onSe
       <div ref={dialogRef} className="sf-modalCard sf-paymentMethodModal" role="dialog" aria-modal="true"
         aria-labelledby={titleId} onKeyDown={handleKeyDown} onClick={(event) => event.stopPropagation()}>
         <div className="sf-cartModalHead">
-          <div><span>Método de pago</span><h3 id={titleId}>¿Cómo quieres pagar?</h3></div>
-          <button type="button" className="sf-modalCloseBtn" onClick={onClose} disabled={busy} aria-label="Cerrar">×</button>
+          <div><span>{sfText("Método de pago")}</span><h3 id={titleId}>{sfText("¿Cómo quieres pagar?")}</h3></div>
+          <button type="button" className="sf-modalCloseBtn" onClick={onClose} disabled={busy} aria-label={sfText("Cerrar")}>×</button>
         </div>
         {orderConfirmation}
-        {collectorName && <p className="sf-paymentCollector">Cobro gestionado por {collectorName}.</p>}
+        {collectorName && <p className="sf-paymentCollector">{sfText("Cobro gestionado por")} {collectorName}.</p>}
         <div className="sf-paymentMethodGrid">
           {methods.map((method) => (
             <button key={method.id} type="button"
@@ -47,11 +48,11 @@ export default function PaymentMethodModal({ methods, total, busy, onClose, onSe
               onClick={() => onSelect(method)} disabled={busy || !method.ready}>
               <span className="sf-paymentMethodMark" aria-hidden="true">{method.icon}</span>
               <span className="sf-paymentMethodCopy"><strong>{method.title}</strong><small>{method.description}</small></span>
-              {!method.ready && <em>Próximamente</em>}
+              {!method.ready && <em>{sfText("Próximamente")}</em>}
             </button>
           ))}
         </div>
-        <div className="sf-paymentMethodTotal"><span>Total</span><strong>{total}</strong></div>
+        <div className="sf-paymentMethodTotal"><span>{sfText("Total")}</span><strong>{total}</strong></div>
       </div>
     </div>
   );

@@ -1,3 +1,5 @@
+import { sfText, storefrontLocale } from "../utils/storefrontLocale";
+import { formatMoney } from "../utils/storefrontMoney";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import OrderPortalTransition from "../components/Storefront/OrderPortalTransition";
@@ -46,7 +48,7 @@ const loadGooglePlaces = (apiKey) =>
 
     const script = document.createElement("script");
     script.id = GOOGLE_PLACES_SCRIPT_ID;
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places&language=${storefrontLocale}`;
     script.async = true;
     script.defer = true;
     script.onload = () => resolve(window.google);
@@ -136,7 +138,7 @@ function PartnerOrderSession() {
         if (!cancelled) setPartner(data);
       } catch (err) {
         console.error(err);
-        if (!cancelled) setError("Partner not found");
+        if (!cancelled) setError(sfText("Restaurante no encontrado"));
       }
     };
 
@@ -221,7 +223,7 @@ function PartnerOrderSession() {
         seen.add(key);
         return true;
       })
-      .sort((left, right) => left.localeCompare(right, "es"));
+      .sort((left, right) => left.localeCompare(right, storefrontLocale));
   }, [pickupStores]);
 
   const filteredPickupStores = useMemo(() => {
@@ -237,38 +239,38 @@ function PartnerOrderSession() {
 
   const closedCopy = useMemo(() => {
     if (currentStoreUnavailable) return {
-      title: "Tienda cerrada",
-      body: "Esta tienda no admite pedidos online en este momento. Tu carrito se conserva y no se cambiará a otra tienda.",
+      title: sfText("Tienda cerrada"),
+      body: sfText("Esta tienda no admite pedidos online en este momento. Tu carrito se conserva y no se cambiará a otra tienda."),
     };
     if (!partner?.stores?.some(store => store.active !== false)) {
       return {
-        title: "En preparación",
-        body: "La tienda todavía no está habilitada para recibir pedidos online.",
+        title: sfText("En preparación"),
+        body: sfText("La tienda todavía no está habilitada para recibir pedidos online."),
       };
     }
 
     return {
-      title: "Cerrado",
-      body: "La recepción de pedidos online está cerrada temporalmente. Vuelve más tarde.",
+      title: sfText("Cerrado"),
+      body: sfText("La recepción de pedidos online está cerrada temporalmente. Vuelve más tarde."),
     };
   }, [partner, currentStoreUnavailable]);
 
   const singleServiceCopy = useMemo(() => {
     if (singleServiceMode === "delivery") {
       return {
-        eyebrow: "Solo delivery",
-        title: "Esta pizzeria solo hace delivery",
-        body: "Confirma tu direccion para revisar cobertura y entrar al menu.",
-        action: "Continuar",
+        eyebrow: sfText("Solo reparto"),
+        title: sfText("Esta pizzería solo ofrece reparto"),
+        body: sfText("Confirma tu dirección para comprobar el reparto y ver la carta."),
+        action: sfText("Continuar"),
       };
     }
 
     if (singleServiceMode === "pickup") {
       return {
-        eyebrow: "Solo recogida",
-        title: "Esta pizzeria solo trabaja con recogida",
-        body: "Elige la tienda donde quieres recoger tu pedido.",
-        action: "Continuar",
+        eyebrow: sfText("Solo recogida"),
+        title: sfText("Esta pizzería solo ofrece recogida"),
+        body: sfText("Elige la tienda donde quieres recoger tu pedido."),
+        action: sfText("Continuar"),
       };
     }
 
@@ -470,7 +472,7 @@ function PartnerOrderSession() {
     if (!loadingPlace || !deliveryModalOpen) return undefined;
     const timer = window.setTimeout(() => {
       setLoadingPlace(false);
-      setDeliveryError("No pudimos cargar la dirección. Vuelve a elegir una sugerencia.");
+      setDeliveryError(sfText("No pudimos cargar la dirección. Vuelve a elegir una sugerencia."));
     }, 8000);
     return () => window.clearTimeout(timer);
   }, [loadingPlace, deliveryModalOpen]);
@@ -481,7 +483,7 @@ function PartnerOrderSession() {
 
     const trimmedAddress = deliveryAddress.trim();
     if (!trimmedAddress) {
-      setDeliveryError("Escribe una dirección para comprobar la cobertura.");
+      setDeliveryError(sfText("Escribe una dirección para comprobar la cobertura."));
       return;
     }
 
@@ -504,7 +506,7 @@ function PartnerOrderSession() {
 
       if (currentStoreSlug && resolution?.nearestStore?.slug && resolution.nearestStore.slug !== currentStoreSlug) {
         setSelectedStoreSlug("");
-        setDeliveryError("No se ha podido confirmar delivery para esta tienda. Tu pedido no se cambiará a otra tienda.");
+        setDeliveryError(sfText("No pudimos confirmar el reparto. Tu pedido sigue en esta tienda."));
       } else if (resolution?.withinRange && resolution?.nearestStore?.slug) {
         const selection = {
           partnerSlug,
@@ -530,14 +532,14 @@ function PartnerOrderSession() {
         });
       } else {
         setSelectedStoreSlug("");
-        if (resolution?.message) {
-          setDeliveryError(resolution.message);
+        if (resolution?.status === "store_unavailable") {
+          setDeliveryError(sfText("No pudimos confirmar el reparto. Tu pedido sigue en esta tienda."));
         } else if (resolution?.coverageDistanceAvailable === false) {
           setDeliveryError(!deliveryCoords && placesReady
-            ? "Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad."
-            : "No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde.");
+            ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
+            : sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."));
         } else {
-          setDeliveryError("Esta dirección está fuera del área de reparto.");
+          setDeliveryError(sfText("Esta dirección está fuera del área de reparto."));
         }
       }
     } catch (err) {
@@ -545,7 +547,7 @@ function PartnerOrderSession() {
       setDeliveryResolution(null);
       setSelectedStoreSlug("");
       setDeliveryError(
-        err?.message || "No pudimos revisar la cobertura en este momento."
+        sfText("No pudimos revisar la cobertura en este momento.")
       );
     } finally {
       setIsResolvingDelivery(false);
@@ -597,8 +599,8 @@ function PartnerOrderSession() {
   if (!partner || !portalReady) {
     return (
       <OrderPortalTransition
-        title="Welcome"
-        eyebrow="Order here"
+        title={sfText("Bienvenido")}
+        eyebrow={sfText("Pide aquí")}
         mode="brand"
         partnerLogoUrl={partner?.brandLogoUrl}
         partnerName={location.state?.partnerName || partner?.name || partnerSlug}
@@ -607,7 +609,7 @@ function PartnerOrderSession() {
   }
 
   return (
-    <div className="sf-shell">
+    <div className="sf-shell" lang={storefrontLocale}>
       <div className="sf-wrap sf-entry">
         <section className={`sf-entryCard sf-entryCard--lean ${isStorefrontClosed ? "is-closedOnly" : ""}`}>
           <div className="sf-entryTopbar">
@@ -616,17 +618,17 @@ function PartnerOrderSession() {
               className="sf-textBack"
               onClick={returnToOrder}
             >
-              {"<- volver"}
+              {sfText("← Volver")}
             </button>
           </div>
 
             <div className="sf-entryHeader sf-entryHeader--orderStart">
-              <div className="sf-kicker">Pedido online</div>
+              <div className="sf-kicker">{sfText("Pedido online")}</div>
               <PartnerLogo src={partner.brandLogoUrl} name={partner.name} />
               <span className="sf-orderBrand">{partner.name}</span>
             {!isStorefrontClosed && (
               <h1 className="sf-entryTitle">
-                {singleServiceMode ? "Metodo disponible" : "Elige como recibirlo"}
+                {singleServiceMode ? sfText("Método disponible") : sfText("Elige cómo recibirlo")}
               </h1>
             )}
           </div>
@@ -645,7 +647,7 @@ function PartnerOrderSession() {
                 className="sf-closedNotice__action"
                 onClick={returnToOrder}
               >
-                {checkoutResume ? "Volver al carrito" : "Volver al inicio"}
+                {checkoutResume ? sfText("Volver al carrito") : sfText("Volver al inicio")}
               </button>
             </div>
           ) : (
@@ -663,10 +665,10 @@ function PartnerOrderSession() {
                     onClick={startPickup}
                   >
                     <span className="sf-serviceMark" aria-hidden="true">01</span>
-                    <span className="sf-serviceEyebrow">Recoger</span>
-                    <strong className="sf-serviceTitle">En tienda</strong>
+                    <span className="sf-serviceEyebrow">{sfText("Recoger")}</span>
+                    <strong className="sf-serviceTitle">{sfText("En tienda")}</strong>
                     <span className="sf-serviceBody">
-                      Elige sucursal y pasa directo al menu.
+                      {sfText("Elige una tienda para ver la carta.")}
                     </span>
                   </button>
                 )}
@@ -685,10 +687,10 @@ function PartnerOrderSession() {
                     <span className="sf-serviceMark" aria-hidden="true">
                       {pickupAvailable ? "02" : "01"}
                     </span>
-                    <span className="sf-serviceEyebrow">Domicilio</span>
-                    <strong className="sf-serviceTitle">Enviar a casa</strong>
+                    <span className="sf-serviceEyebrow">{sfText("Domicilio")}</span>
+                    <strong className="sf-serviceTitle">{sfText("Enviar a casa")}</strong>
                     <span className="sf-serviceBody">
-                      Indica tu dirección para comprobar la cobertura.
+                      {sfText("Indica tu dirección para comprobar la cobertura.")}
                     </span>
                   </button>
                 )}
@@ -701,11 +703,11 @@ function PartnerOrderSession() {
                   }`}
                 >
                   <div>
-                    <span>{deliveryReady ? "Domicilio listo" : "Domicilio"}</span>
+                    <span>{deliveryReady ? sfText("Domicilio listo") : sfText("Domicilio")}</span>
                     <strong>
                       {deliveryReady
                         ? deliveryResolution?.formattedAddress || deliveryAddress
-                        : deliveryError || "Falta confirmar cobertura"}
+                        : deliveryError || sfText("Falta confirmar cobertura")}
                     </strong>
                     {deliveryReady && deliveryAddressLine2.trim() && (
                       <small>{deliveryAddressLine2.trim()}</small>
@@ -716,7 +718,7 @@ function PartnerOrderSession() {
                     className="sf-secondaryBtn"
                     onClick={() => setDeliveryModalOpen(true)}
                   >
-                    {deliveryReady ? "Cambiar" : "Completar"}
+                    {deliveryReady ? sfText("Cambiar") : sfText("Completar")}
                   </button>
                 </div>
               )}
@@ -727,7 +729,7 @@ function PartnerOrderSession() {
                   className="sf-secondaryBtn"
                   onClick={returnToOrder}
                 >
-                  Cancelar
+                  {sfText("Cancelar")}
                 </button>
                 <button
                   type="button"
@@ -735,7 +737,7 @@ function PartnerOrderSession() {
                   disabled={!canContinue}
                   onClick={continueToMenu}
                 >
-                  {canContinue ? "Entrar al menu" : "Elige una opcion"}
+                  {canContinue ? sfText("Entrar al menú") : sfText("Elige una opción")}
                 </button>
               </div>
             </>
@@ -755,7 +757,7 @@ function PartnerOrderSession() {
                 className="sf-secondaryBtn"
                 onClick={returnToOrder}
               >
-                Cancelar
+                {sfText("Cancelar")}
               </button>
               <button
                 type="button"
@@ -781,14 +783,14 @@ function PartnerOrderSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Recoger</span>
-                <h3 id="pickup-selection-title">{pickupCities.length > 1 && pickupCityFilter === null ? "Elige una ciudad" : "Elige una tienda"}</h3>
+                <span>{sfText("Recoger")}</span>
+                <h3 id="pickup-selection-title">{pickupCities.length > 1 && pickupCityFilter === null ? sfText("Elige una ciudad") : sfText("Elige una tienda")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setPickupModalOpen(false)}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
                 autoFocus
               >
                 x
@@ -797,8 +799,8 @@ function PartnerOrderSession() {
 
             {pickupCities.length > 1 && (
               <div className="sf-pickupCityPanel">
-                <span>Ciudades disponibles</span>
-                <div className="sf-pickupCityRow" aria-label="Ciudades disponibles">
+                <span>{sfText("Ciudades disponibles")}</span>
+                <div className="sf-pickupCityRow" aria-label={sfText("Ciudades disponibles")}>
                   {pickupCities.map((city) => {
                     const cityCount = pickupStores.filter(
                       (store) => normalizeSearchText(store.city) === normalizeSearchText(city)
@@ -815,10 +817,9 @@ function PartnerOrderSession() {
                         }
                         onClick={() => choosePickupCity(city)}
                       >
-                        <strong>{formatCityName(city) || "Otras tiendas"}</strong>
+                        <strong>{formatCityName(city) || sfText("Otras tiendas")}</strong>
                         <small>
-                          {cityCount} tienda{cityCount === 1 ? "" : "s"} activa
-                          {cityCount === 1 ? "" : "s"}
+                          {cityCount} {cityCount === 1 ? sfText("tienda activa") : sfText("tiendas activas")}
                         </small>
                       </button>
                     );
@@ -837,26 +838,26 @@ function PartnerOrderSession() {
                     onClick={() => goToPickupStore(store)}
                   >
                     <span>
-                      {recentStoreSlugs.includes(store.slug) ? "Reciente" : "Ver carta"}
+                      {recentStoreSlugs.includes(store.slug) ? sfText("Reciente") : sfText("Ver carta")}
                     </span>
                     <strong>{store.storeName}</strong>
                     {store.address && <small>{store.address}</small>}
                     <small>
-                      {store.city ? `${formatCityName(store.city)} - tienda activa` : "Tienda activa"}
+                      {store.city ? sfText("{} - tienda activa", formatCityName(store.city)) : sfText("Tienda activa")}
                     </small>
                   </button>
                 ))
               ) : (
                 <div className="sf-pickupEmpty">
-                  <strong>No tenemos tiendas en esa ciudad</strong>
-                  <span>Prueba con otra ciudad disponible de la lista.</span>
+                  <strong>{sfText("No tenemos tiendas en esa ciudad")}</strong>
+                  <span>{sfText("Prueba con otra ciudad disponible de la lista.")}</span>
                 </div>
               )}
             </div>}
 
             {pickupCities.length > 1 && (
               <p className="sf-pickupHint">
-                Si la ciudad tiene una sola tienda, entrarás directamente. Si tiene varias, elige dónde recoger.
+                {sfText("Si la ciudad tiene una sola tienda, entrarás directamente. Si tiene varias, elige dónde recoger.")}
               </p>
             )}
           </div>
@@ -874,15 +875,15 @@ function PartnerOrderSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Domicilio</span>
-                <h3>Dirección de entrega</h3>
+                <span>{sfText("Domicilio")}</span>
+                <h3>{sfText("Dirección de entrega")}</h3>
               </div>
               <button
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={() => setDeliveryModalOpen(false)}
                 disabled={isResolvingDelivery}
-                aria-label="Cerrar"
+                aria-label={sfText("Cerrar")}
               >
                 x
               </button>
@@ -890,10 +891,10 @@ function PartnerOrderSession() {
 
             <form className="sf-deliveryForm" onSubmit={resolveDeliveryAddress} noValidate>
               <label>
-                <span>Calle y número</span>
+                <span>{sfText("Calle y número")}</span>
                 <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
-                  {loadingPlace ? "Cargando dirección…" : deliveryCoords ? "Dirección seleccionada"
-                    : placesReady ? "Elige una sugerencia o escribe la dirección completa" : "Incluye también la ciudad"}
+                  {loadingPlace ? sfText("Cargando dirección…") : deliveryCoords ? sfText("Dirección seleccionada")
+                    : placesReady ? sfText("Elige una sugerencia o escribe la dirección completa") : sfText("Incluye también la ciudad")}
                 </em>
                 <input
                   ref={addressInputRef}
@@ -906,19 +907,19 @@ function PartnerOrderSession() {
                     setDeliveryAddress(event.target.value);
                     resetDelivery();
                   }}
-                  placeholder="Busca tu dirección"
+                  placeholder={sfText("Busca tu dirección")}
                   autoComplete="street-address"
                   disabled={isResolvingDelivery}
                 />
               </label>
 
               <label>
-                <span>Piso, puerta o casa (opcional)</span>
+                <span>{sfText("Piso, puerta o casa (opcional)")}</span>
                 <input
                   type="text"
                   value={deliveryAddressLine2}
                   onChange={(event) => setDeliveryAddressLine2(event.target.value)}
-                  placeholder="1B, bajo, casa azul..."
+                  placeholder={sfText("1B, bajo, casa azul...")}
                   autoComplete="address-line2"
                   disabled={isResolvingDelivery}
                 />
@@ -927,17 +928,17 @@ function PartnerOrderSession() {
               {deliveryError && (
                 <div className="sf-deliveryCoverage is-error" role="alert">
                   <strong>{deliveryError}</strong>
-                  {pickupAvailable && <span>También puedes elegir recogida.</span>}
+                  {pickupAvailable && <span>{sfText("También puedes elegir recogida.")}</span>}
                 </div>
               )}
 
               {deliveryResolution?.withinRange && !deliveryError && (
                 <div className="sf-deliveryCoverage is-ready">
-                  <strong>Cobertura disponible</strong>
+                  <strong>{sfText("Cobertura disponible")}</strong>
                   <span>
                     {deliveryResolution.deliveryFee != null
-                      ? `Envio EUR ${Number(deliveryResolution.deliveryFee).toFixed(2)}`
-                      : "Direccion dentro del area de reparto."}
+                      ? sfText("Envío {}", formatMoney(deliveryResolution.deliveryFee, partner?.currency))
+                      : sfText("Dirección dentro del área de reparto.")}
                   </span>
                 </div>
               )}
@@ -950,7 +951,7 @@ function PartnerOrderSession() {
                     onClick={startPickup}
                     disabled={isResolvingDelivery}
                   >
-                    Recoger
+                    {sfText("Recoger")}
                   </button>
                 )}
                 <button
@@ -958,7 +959,7 @@ function PartnerOrderSession() {
                   className="sf-primaryBtn"
                   disabled={loadingPlace || isResolvingDelivery}
                 >
-                  {isResolvingDelivery ? "Revisando..." : "Confirmar dirección"}
+                  {isResolvingDelivery ? sfText("Revisando...") : sfText("Confirmar dirección")}
                 </button>
               </div>
             </form>

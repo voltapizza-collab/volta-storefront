@@ -25,7 +25,7 @@ beforeEach(() => {
   localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ name: "Test", phone: "612345678" }));
   api.get.mockImplementation(async (path) => {
     if (path.includes("/availability/")) return { acceptingOrders: true, serviceOpen: true, days: [], paymentMethods: ["card"] };
-    if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency: "EUR" };
+    if (path === "/partners/test") return { country: "ES", id: 1, slug: "test", name: "Test", currency: "EUR" };
     if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true }, menu: [product] };
     if (path.includes("ingredient-extras")) return [{ ingredientId: 10, name: "Cebolla", price: 2 }];
     return {};
@@ -107,8 +107,9 @@ test.each([
   } }] } : previousGet(path));
   render(<StorePage />);
   fireEvent.click((await screen.findAllByRole("button", { name: "Repetir pedido anterior" }))[0]);
-  fireEvent.change(screen.getByLabelText("Telefono"), { target: { value: "612345678" } });
-  fireEvent.click(screen.getByRole("button", { name: "Ver ultimos 3" }));
+  fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "+39 06 12345678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Ver últimos 3" }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining("phone=%2B390612345678"), expect.objectContaining({ headers: { "X-Volta-Receipts": JSON.stringify(["private-repeat-receipt"]) } })));
   const choice = await screen.findByRole("button", { name: new RegExp(`Pedido ${displayed}`) });
   expect(api.get).toHaveBeenCalledWith(expect.stringContaining('/repeat/recent?'), { headers: { 'X-Volta-Receipts': JSON.stringify(['private-repeat-receipt']) } });
   if (displayed !== sourceOrderCode) expect(screen.queryByText(`Pedido ${sourceOrderCode}`)).not.toBeInTheDocument();

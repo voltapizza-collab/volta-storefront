@@ -35,7 +35,7 @@ beforeEach(() => {
   window.scrollTo = jest.fn(); Element.prototype.scrollTo = jest.fn();
   mockLocation = { pathname: '/test/centro', search: '', state: selection('delivery') };
   store = { id: 1, partnerId: 1, slug: 'centro', storeName: 'Centro', address: 'Plaza del Sol 5', city: 'Madrid', pickupEnabled: true, deliveryEnabled: true };
-  partner = { id: 1, slug: 'test', name: 'Test', currency: 'EUR', deliveryPricingMode: 'FIXED', deliveryFeeFixed: 3, paymentPolicySettings: { cash: true } };
+  partner = { country: "ES", id: 1, slug: 'test', name: 'Test', currency: 'EUR', deliveryPricingMode: 'FIXED', deliveryFeeFixed: 3, paymentPolicySettings: { cash: true } };
   couponPending = null; availabilityPending = null;
   localStorage.setItem('volta-repeat-cart-draft:test:centro', JSON.stringify({ items: [product] }));
   localStorage.setItem('volta-checkout-customer:test', JSON.stringify({ name: 'Test', phone: '612345678' }));
@@ -213,7 +213,7 @@ test.each(['delivery', 'pickup'])('unavailable %s remains visible and cannot be 
   expect(block).toHaveTextContent(mode === 'delivery' ? 'ENTREGA A DOMICILIO' : 'RECOGIDA EN TIENDA');
   expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar modalidad' }));
-  await screen.findByText('Metodo disponible');
+  await screen.findByText('Método disponible');
   expect(screen.queryByRole('button', { name: mode === 'delivery' ? /Enviar a casa/ : /Recoger En tienda/ })).not.toBeInTheDocument();
   expect(sessions()).toHaveLength(0);
 });

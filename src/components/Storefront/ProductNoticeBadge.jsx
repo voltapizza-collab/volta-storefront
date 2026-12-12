@@ -1,6 +1,7 @@
+import { storefrontLocale } from "../../utils/storefrontLocale";
 import { normalizeProductNotices, productNoticeLabels } from '../../constants/productNotices';
 
-export default function ProductNoticeBadge({ tags, language = 'es' }) {
+export default function ProductNoticeBadge({ tags, language = storefrontLocale }) {
   const keys = normalizeProductNotices(tags);
   if (!keys.length) return null;
   const labels = productNoticeLabels(language);

@@ -1,29 +1,30 @@
+import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import "../../styles/StoreAvailabilityNotice.css";
 
 // Only the server decides opening hours, pauses and bookable slots.
 export function availabilityCopy(availability, error) {
-  if (error) return { title: "Disponibilidad sin confirmar", detail: "No pudimos comprobar los horarios. Vuelve a intentarlo." };
-  if (!availability || typeof availability.serviceOpen !== "boolean") return { title: "Comprobando disponibilidad…", detail: "" };
-  if (availability.status === "hours_missing") return { title: "Horario pendiente de confirmar", detail: "Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados." };
-  if (availability.acceptingOrders === false) return { title: "Pedidos online cerrados", detail: "Esta tienda no admite pedidos online en este momento." };
-  if (availability.serviceOpen) return { title: "Disponible ahora", detail: "Puedes pedir para ahora." };
+  if (error) return { title: sfText("Disponibilidad sin confirmar"), detail: sfText("No pudimos comprobar los horarios. Vuelve a intentarlo.") };
+  if (!availability || typeof availability.serviceOpen !== "boolean") return { title: sfText("Comprobando disponibilidad…"), detail: "" };
+  if (availability.status === "hours_missing") return { title: sfText("Horario pendiente de confirmar"), detail: sfText("Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados.") };
+  if (availability.acceptingOrders === false) return { title: sfText("Pedidos online cerrados"), detail: sfText("Esta tienda no admite pedidos online en este momento.") };
+  if (availability.serviceOpen) return { title: sfText("Disponible ahora"), detail: sfText("Puedes pedir para ahora.") };
   const nextSlot = (availability.days || []).flatMap(day => day.slots || [])
     .filter(slot => Date.parse(slot.scheduledFor) > Date.now())
     .sort((a, b) => Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor))[0];
   let nextLabel = "";
   if (nextSlot && availability.timeZone) {
     try {
-      nextLabel = new Intl.DateTimeFormat("es-ES", {
+      nextLabel = new Intl.DateTimeFormat(storefrontLocale, {
         timeZone: availability.timeZone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
       }).format(new Date(nextSlot.scheduledFor));
     } catch { /* Do not invent a local time if the server timezone is invalid. */ }
   }
   return {
-    title: availability.operationsPaused ? "Pedidos para ahora en pausa" : "Fuera de horario",
-    detail: nextLabel ? `Puedes programar desde ${nextLabel} (${availability.timeZone}).`
-      : "No hay horarios disponibles para programar. Puedes consultar la carta.",
+    title: availability.operationsPaused ? sfText("Pedidos para ahora en pausa") : sfText("Fuera de horario"),
+    detail: nextLabel ? sfText("Puedes programar desde {} ({}).", nextLabel, availability.timeZone)
+      : sfText("No hay horarios disponibles para programar. Puedes consultar la carta."),
   };
 }
 
@@ -34,7 +35,7 @@ export function StoreAvailabilityNotice({ availability, error, storeName, onRetr
     <strong>{copy.title}</strong>
     {copy.detail && <span>{copy.detail}</span>}
     {scheduledLabel && <span>{scheduledLabel}</span>}
-    {error && onRetry && <button type="button" onClick={onRetry}>Reintentar disponibilidad</button>}
+    {error && onRetry && <button type="button" onClick={onRetry}>{sfText("Reintentar disponibilidad")}</button>}
   </div>;
 }
 

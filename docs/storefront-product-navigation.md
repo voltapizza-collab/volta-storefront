@@ -40,7 +40,7 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P2 | CFG-01: marca de entrada | Publicada: las 11 entradas coinciden con la marca resuelta de cada `Partner`, sin cambios de configuración. Fuentes ausentes o no admitidas mantienen el fallback existente. Véase [CFG-01](storefront-entrance-branding.md). |
 | P2 | ENT-04: dirección | Publicada y comprobada en MyCrushPizza y Magic Pizza. El complemento es opcional. Se conservan las reglas de reparto de cada tienda. Véase [ENT-04](storefront-optional-address.md). |
 | P1 | ENT-05 · Selección con Enter | Publicada y verificada en MyCrushPizza y Magic Pizza. La geocodificación manual con distancia sigue pendiente de una credencial de servidor de Volta. Véase [ENT-05](storefront-address-selection.md). |
-| P2 | CON-02: lenguaje y mercados | Textos de producto resueltos en PRO-01. Pendiente resto del recorrido, pago pendiente frente a rechazado y alcance internacional de teléfono/idioma. |
+| P2 | CON-02 · Idioma y contacto | Implementada localmente. Compra en ES, EN, IT, FR y PT según el navegador, teléfono completo por país y estados del pago diferenciados. Pendiente de publicación. Véase [CON-02](storefront-contact-internationalization.md). |
 | P2 | SAS-02: reglas operativas | Extender zonas/excepciones solo cuando el mercado lo requiera, sobre `Store`/`StoreHours`. |
 | P2 | MET-01: abandono | Revisar medición externa antes de crear embudo. La búsqueda de código sigue mostrando analítica de reseñas, no un embudo completo. |
 

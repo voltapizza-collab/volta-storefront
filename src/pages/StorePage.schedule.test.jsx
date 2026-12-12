@@ -33,7 +33,7 @@ beforeEach(() => {
   window.localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ name: "Test", phone: "612345678" }));
   api.get.mockImplementation(async (path) => {
     if (path.includes("/availability/")) return availability;
-    if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency: "EUR" };
+    if (path === "/partners/test") return { country: "ES", id: 1, slug: "test", name: "Test", currency: "EUR" };
     if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true }, menu: [] };
     return {};
   });

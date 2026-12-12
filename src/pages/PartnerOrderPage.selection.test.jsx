@@ -194,7 +194,7 @@ test('failed or unfinished partner loading cannot open selection', async () => {
   render(<PartnerOrderPage />);
   expect(screen.queryByRole('button', { name: /Recoger/ })).not.toBeInTheDocument();
   await act(async () => { jest.advanceTimersByTime(1000); });
-  expect(screen.getByText('Partner not found')).toBeInTheDocument();
+  expect(screen.getByText('Restaurante no encontrado')).toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
 });
 test.each(['', '   ', '  2A  '])('delivery accepts optional supplement %j but still requires an address and coverage', async supplement => {
@@ -241,7 +241,7 @@ test('delivery from an existing cart is scoped to its store and rejects a differ
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })));
   expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', expect.objectContaining({ storeSlug: 'vigo' }));
   expect(mockNavigate).not.toHaveBeenCalled();
-  expect(screen.getAllByText(/Tu pedido no se cambiará a otra tienda/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/Tu pedido sigue en esta tienda/).length).toBeGreaterThan(0);
   api.post.mockResolvedValue({ withinRange: true, nearestStore: vigo, deliveryFee: 2.5 });
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/vigo');

@@ -33,7 +33,7 @@ beforeEach(() => {
   localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ name: "Cliente A", phone: "612345678" }));
   api.get.mockImplementation(async path => {
     if (path.includes("/availability/")) return { acceptingOrders: true, serviceOpen: true, days: [], paymentMethods: ["card"] };
-    if (path.startsWith("/partners/")) return { id: path === "/partners/test" ? 1 : 2, slug: path.split("/").pop(), name: "Restaurante", currency: "EUR" };
+    if (path.startsWith("/partners/")) return { country: "ES", id: path === "/partners/test" ? 1 : 2, slug: path.split("/").pop(), name: "Restaurante", currency: "EUR" };
     if (path.endsWith("/menu")) return { store: { id: path.includes("/test/") ? 1 : 2, partnerId: path.includes("/test/") ? 1 : 2, storeName: "Centro", pickupEnabled: true }, menu: [] };
     return {};
   });
@@ -75,7 +75,7 @@ test("B never inherits A's contact form", async () => {
   fireEvent.click((await ready())[0]);
   fireEvent.click(await screen.findByRole("button", { name: "Pagar ahora" }));
   expect(await screen.findByLabelText("Nombre")).toHaveValue("");
-  expect(screen.getByLabelText("Telefono")).toHaveValue("");
+  expect(screen.getByLabelText("Teléfono")).toHaveValue("");
   expect(localStorage.getItem("volta-checkout-customer:other")).toBeNull();
 });
 
@@ -112,7 +112,7 @@ test("only a server-confirmed payment for this storefront clears its cart", asyn
   localStorage.setItem(key("other"), JSON.stringify(draft("Pizza B")));
   window.history.replaceState({}, "", "/test/centro?payment=success&session_id=cs_test&order_code=UNTRUSTED");
   render(<StorePage />);
-  await screen.findByText("Pago recibido. Tu pedido ya entro en cocina. Puedes consultar su seguimiento.", { exact: false }, { timeout: 2500 });
+  await screen.findByText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento.", { exact: false }, { timeout: 2500 });
   expect(api.post).toHaveBeenCalledWith("/api/checkout/session/confirm", { sessionId: "cs_test", partnerId: 1, storeId: 1 });
   expect(saved()).toBeNull(); expect(saved("other").items[0].name).toBe("Pizza B");
   expect(screen.queryByText("UNTRUSTED")).not.toBeInTheDocument();
@@ -121,7 +121,7 @@ test("only a server-confirmed payment for this storefront clears its cart", asyn
 test.each(["payment_not_paid", "network_error"])("confirmation error %s preserves the order", async error => {
   window.history.replaceState({}, "", "/test/centro?payment=success&session_id=cs_test");
   api.post.mockRejectedValue(new Error(error)); render(<StorePage />);
-  await screen.findByText(error === "payment_not_paid" ? /Pago rechazado/ : /No pudimos confirmar el pago con Stripe/, {}, { timeout: 5000 });
+  await screen.findByText(error === "payment_not_paid" ? /Pago pendiente de confirmación/ : /No pudimos confirmar el pago con Stripe/, {}, { timeout: 5000 });
   expect(saved().items[0].name).toBe("Margherita");
 });
 
@@ -167,4 +167,13 @@ test("leaving A during the availability check cannot start its payment from B", 
   await act(async () => finish({ acceptingOrders: true, serviceOpen: true, days: [] }));
   expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
   expect(saved().items[0].name).toBe("Margherita");
+});
+
+test.each([["pending", /Pago pendiente/], ["declined", /Pago rechazado/], ["cancel", /Pago cancelado/]])("payment return %s keeps the cart", async (status, message) => {
+  window.history.replaceState({}, "", "/test/centro?payment=" + status);
+  render(<StorePage />);
+  expect(await screen.findByText(message, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(saved().items[0].name).toBe("Margherita");
+  expect(confirmations()).toHaveLength(0);
+  expect(screen.queryByText(/Pago recibido/)).not.toBeInTheDocument();
 });

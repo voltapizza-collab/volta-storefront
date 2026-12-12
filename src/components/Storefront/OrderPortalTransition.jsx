@@ -1,7 +1,8 @@
+import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 import PartnerLogo from "../PartnerLogo";
 
 export default function OrderPortalTransition({
-  title = "Welcome",
+  title = sfText("Bienvenido"),
   eyebrow = "Volta Arcade",
   partnerName = "",
   partnerLogoUrl,
@@ -9,14 +10,11 @@ export default function OrderPortalTransition({
 }) {
   const beams = [-42, -31, -20, -9, 8, 19, 30, 41];
   const speedLines = Array.from({ length: 14 }, (_, index) => index);
-  const headlineWords =
-    mode === "brand"
-      ? ["Welcome", "Bienvenido", "Benvenuti"]
-      : title.replace(/\.+$/, "").split(" ");
+  const headlineWords = title.replace(/\.+$/, "").split(" ");
   const ariaTitle = headlineWords.join(" ");
 
   return (
-    <main className={`sf-orderPortal sf-orderPortal--${mode}`} aria-live="polite">
+    <main lang={storefrontLocale} className={`sf-orderPortal sf-orderPortal--${mode}`} aria-live="polite">
       <div className="sf-orderPortal__scan" aria-hidden="true" />
       <section className="sf-orderPortal__stage" aria-label={ariaTitle}>
         <div className="sf-orderPortal__speedLines" aria-hidden="true">

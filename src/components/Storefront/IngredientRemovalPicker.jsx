@@ -1,3 +1,4 @@
+import { sfText } from "../../utils/storefrontLocale";
 import { useId } from "react";
 import { normalizeRemovedIngredients } from "../../utils/ingredientRemovals";
 import "../../styles/IngredientRemovalPicker.css";
@@ -12,13 +13,13 @@ export default function IngredientRemovalPicker({ options = [], selected = [], e
   return (
     <details className="sf-removalPicker">
       <summary aria-controls={id}>
-        <span>Quitar ingredientes</span>
-        <small>{removals.length ? `${removals.length} sin incluir` : "Receta original"}</small>
+        <span>{sfText("Quitar ingredientes")}</span>
+        <small>{removals.length ? sfText("{} sin incluir", removals.length) : sfText("Receta original")}</small>
       </summary>
       <div id={id} className="sf-removalPickerBody">
-        <p>El precio de la pizza se mantiene.</p>
-        {disabled ? <p>Selecciona un tamaño para ver los ingredientes.</p> : choices.length === 0 ?
-          <p>Esta receta no tiene ingredientes que se puedan quitar.</p> : choices.map((ingredient) => {
+        <p>{sfText("El precio de la pizza se mantiene.")}</p>
+        {disabled ? <p>{sfText("Selecciona un tamaño para ver los ingredientes.")}</p> : choices.length === 0 ?
+          <p>{sfText("Esta receta no tiene ingredientes que se puedan quitar.")}</p> : choices.map((ingredient) => {
             const checked = removals.some((item) => item.ingredientId === ingredient.ingredientId);
             const conflict = extraIds.has(ingredient.ingredientId);
             const unavailable = !allowedIds.has(ingredient.ingredientId);
@@ -26,9 +27,9 @@ export default function IngredientRemovalPicker({ options = [], selected = [], e
               <label className="sf-removalOption" key={ingredient.ingredientId}>
                 <input type="checkbox" checked={checked} disabled={!checked && (conflict || unavailable)}
                   onChange={() => onChange(checked ? removals.filter((item) => item.ingredientId !== ingredient.ingredientId) : [...removals, ingredient])} />
-                <span>Sin {ingredient.name}
-                  {conflict && <small>Ya lo has añadido como extra.</small>}
-                  {unavailable && checked && <small>La receta ha cambiado. Desmarca esta retirada antes de pagar.</small>}
+                <span>{sfText("Sin")} {ingredient.name}
+                  {conflict && <small>{sfText("Ya lo has añadido como extra.")}</small>}
+                  {unavailable && checked && <small>{sfText("La receta ha cambiado. Desmarca esta retirada antes de pagar.")}</small>}
                 </span>
               </label>
             );

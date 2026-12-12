@@ -2,7 +2,7 @@
 
 12 de diciembre de 2026 · P2 · MET-01A, B y C publicadas en producción.
 
-## Retornos a la carta · Corrección local del 13 de diciembre de 2026
+## Retornos a la carta · Corrección publicada el 13 de diciembre de 2026
 
 La carta permanece montada bajo las ventanas de compra. Al salir del producto sin añadir o pulsar «Seguir comprando», el último paso medido podía quedar en producto o carrito aunque el cliente ya estuviese en la carta. En ese caso una salida posterior se asignaría al paso equivocado.
 
@@ -10,7 +10,9 @@ La corrección reutiliza las señales existentes de carta o destino al cerrar ex
 
 - Reproducción en el storefront publicado con MyCrushPizza y Magic Pizza. Las señales se interceptaron en el navegador.
 - Verificación en Chrome móvil con la compilación local y lecturas públicas de ambas marcas. Producto → carta → producto → añadido → carrito → carta. Al cerrar contacto se registró la carta. Las pruebas sin consentimiento no generaron señales. No se enviaron pedidos, pagos ni eventos de prueba a producción.
-- Pendiente de publicación y comprobación en ambas marcas. Se aplica a las nuevas interacciones. No hay migraciones, cambios en el consentimiento ni ajustes por negocio.
+- Tras publicar el backend (56e9266) y el storefront (8547c8e), se repitieron los cuatro recorridos móviles en producción. Con medición, los retornos desde producto, carrito y contacto registraron la carta. Añadir registró un único añadido. Sin medición no se emitieron señales. Se interceptaron las escrituras.
+- Se probaron en local ocho finales de recorrido usando las secuencias interceptadas y 31 minutos de inactividad simulada. Cada retorno asignó una única salida a la carta y cada añadido sin retorno conservó su paso.
+- Los 26 campos públicos comprobados en los 11 negocios permanecieron iguales. Se aplica a las nuevas interacciones. No hay migraciones, cambios en el consentimiento ni ajustes por negocio.
 
 ## Uso del panel
 

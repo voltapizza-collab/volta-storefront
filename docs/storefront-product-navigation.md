@@ -38,7 +38,8 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P1 | ENT-03: tiendas sin horarios | Publicada y verificada: carta visible, pedidos bloqueados sin franjas válidas en `StoreHours`. Caso sin horarios comprobado con Demo Central; MyCrushPizza conserva horarios y carrito. Configuración de 11 negocios y horarios/estados de 12 sucursales sin cambios. Véase [ENT-03](storefront-missing-hours.md). |
 | P1 | QA-01: aceptación | P0 y P1 publicados y verificados con los límites de cada entrega, incluida ENT-03. No se realizaron pagos exitosos reales. |
 | P2 | CFG-01: marca de entrada | Publicada: las 11 entradas coinciden con la marca resuelta de cada `Partner`, sin cambios de configuración. Fuentes ausentes o no admitidas mantienen el fallback existente. Véase [CFG-01](storefront-entrance-branding.md). |
-| P2 | ENT-04: dirección | Implementada localmente: complemento opcional sobre el campo existente; dirección, cobertura, tarifa y sucursal conservan sus controles. Pendiente de publicación y revisión en producción. Véase [ENT-04](storefront-optional-address.md). |
+| P2 | ENT-04: dirección | Publicada y comprobada en MyCrushPizza y Magic Pizza. El complemento es opcional. Se conservan las reglas de reparto de cada tienda. Véase [ENT-04](storefront-optional-address.md). |
+| P1 propuesta | Selección con Enter | Revisar la confirmación prematura de cobertura al elegir con teclado y la geocodificación manual donde se exige distancia. |
 | P2 | CON-02: lenguaje y mercados | Textos de producto resueltos en PRO-01. Pendiente resto del recorrido, pago pendiente frente a rechazado y alcance internacional de teléfono/idioma. |
 | P2 | SAS-02: reglas operativas | Extender zonas/excepciones solo cuando el mercado lo requiera, sobre `Store`/`StoreHours`. |
 | P2 | MET-01: abandono | Revisar medición externa antes de crear embudo. La búsqueda de código sigue mostrando analítica de reseñas, no un embudo completo. |

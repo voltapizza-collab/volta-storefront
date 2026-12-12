@@ -1,3 +1,4 @@
+import { useFunnel, useFunnelStep } from "./Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useState } from "react";
@@ -22,6 +23,8 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
   const availability = availabilityByStore[targetStore?.id];
   const canSchedule = availability?.acceptingOrders && availability?.requiresSchedule &&
     availability?.days?.some(day => day.slots?.some(slot => Date.parse(slot.scheduledFor) > Date.now()));
+  const { track, control } = useFunnel(canOrder ? partner.id : null, targetStore?.id);
+  useFunnelStep(track, "entry", canOrder);
   const actionLabel = targetStore
     ? availability?.acceptingOrders && availability?.serviceOpen ? sfText("Pedir en línea") : canSchedule ? sfText("Ver carta y programar") : sfText("Ver carta")
     : sfText("Elegir tienda");
@@ -73,6 +76,7 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
           disabled={!canOrder} aria-label={`${actionLabel} - ${name}`}>
           {actionLabel}
         </button>
+        {control}
       </section>
     </main>
   );

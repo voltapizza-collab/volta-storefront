@@ -1,3 +1,4 @@
+import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { formatMoney } from "../utils/storefrontMoney";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -180,6 +181,11 @@ function PartnerOrderSession() {
   const selectedStore = useMemo(() => {
     return stores.find((store) => store.slug === selectedStoreSlug) || null;
   }, [stores, selectedStoreSlug]);
+
+  const destinationStore = stores.find(store => store.slug === currentStoreSlug) || selectedStore;
+  const { track, control } = useFunnel(partner?.slug === partnerSlug ? partner.id : null, destinationStore?.id, serviceMode);
+  useFunnelStep(track, "destination", portalReady && !deliveryModalOpen, isStorefrontClosed ? "service" : null);
+  useFunnelStep(track, "address", portalReady && deliveryModalOpen);
 
   const singlePickupStore = pickupStores.length === 1 ? pickupStores[0] : null;
 
@@ -472,10 +478,11 @@ function PartnerOrderSession() {
     if (!loadingPlace || !deliveryModalOpen) return undefined;
     const timer = window.setTimeout(() => {
       setLoadingPlace(false);
+      track("address", "address");
       setDeliveryError(sfText("No pudimos cargar la dirección. Vuelve a elegir una sugerencia."));
     }, 8000);
     return () => window.clearTimeout(timer);
-  }, [loadingPlace, deliveryModalOpen]);
+  }, [loadingPlace, deliveryModalOpen, track]);
 
   const resolveDeliveryAddress = async (event) => {
     event?.preventDefault();
@@ -483,6 +490,7 @@ function PartnerOrderSession() {
 
     const trimmedAddress = deliveryAddress.trim();
     if (!trimmedAddress) {
+      track("address", "address");
       setDeliveryError(sfText("Escribe una dirección para comprobar la cobertura."));
       return;
     }
@@ -506,6 +514,7 @@ function PartnerOrderSession() {
 
       if (currentStoreSlug && resolution?.nearestStore?.slug && resolution.nearestStore.slug !== currentStoreSlug) {
         setSelectedStoreSlug("");
+        track("address", "service");
         setDeliveryError(sfText("No pudimos confirmar el reparto. Tu pedido sigue en esta tienda."));
       } else if (resolution?.withinRange && resolution?.nearestStore?.slug) {
         const selection = {
@@ -533,12 +542,15 @@ function PartnerOrderSession() {
       } else {
         setSelectedStoreSlug("");
         if (resolution?.status === "store_unavailable") {
+          track("address", "service");
           setDeliveryError(sfText("No pudimos confirmar el reparto. Tu pedido sigue en esta tienda."));
         } else if (resolution?.coverageDistanceAvailable === false) {
+          track("address", !deliveryCoords && placesReady ? "address" : "technical");
           setDeliveryError(!deliveryCoords && placesReady
             ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
             : sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."));
         } else {
+          track("address", "coverage");
           setDeliveryError(sfText("Esta dirección está fuera del área de reparto."));
         }
       }
@@ -546,6 +558,7 @@ function PartnerOrderSession() {
       console.error(err);
       setDeliveryResolution(null);
       setSelectedStoreSlug("");
+      track("address", "technical");
       setDeliveryError(
         sfText("No pudimos revisar la cobertura en este momento.")
       );
@@ -742,6 +755,7 @@ function PartnerOrderSession() {
               </div>
             </>
           )}
+          {control}
         </section>
       </div>
 

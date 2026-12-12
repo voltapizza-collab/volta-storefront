@@ -1,0 +1,16 @@
+.sf-funnelConsent {
+  box-sizing: border-box;
+  width: min(100%, 430px);
+  margin: 10px auto;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.sf-funnelConsent summary { cursor: pointer; padding: 6px; }
+.sf-funnelConsent label {
+  display: flex; align-items: flex-start; gap: 12px; cursor: pointer;
+  text-align: left; padding: 12px; color: #23322c; background: white; border-radius: 12px;
+}
+.sf-funnelConsent input { width: 20px; height: 20px; flex: none; margin: 1px 0; }
+.mcp-landing__stage > .sf-funnelConsent { margin-top: -18px; }

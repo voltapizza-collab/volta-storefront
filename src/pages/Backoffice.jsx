@@ -1116,7 +1116,7 @@ export default function Backoffice() {
           )}
 
           {activeModule === "myorders" && auth.partnerId && (
-            <MyOrdersModule partner={auth} />
+            <MyOrdersModule partner={auth} language={language} />
           )}
 
           {activeModule === "myordersMovements" && auth.partnerId && (

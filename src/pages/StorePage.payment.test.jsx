@@ -40,7 +40,13 @@ beforeEach(() => {
   api.post.mockResolvedValue({});
   jest.spyOn(console, "warn").mockImplementation(() => {});
 });
-afterEach(() => jest.restoreAllMocks());
+const previousFetch = global.fetch;
+const previousCrypto = window.crypto;
+afterEach(() => {
+  jest.restoreAllMocks();
+  global.fetch = previousFetch;
+  Object.defineProperty(window, "crypto", { configurable: true, value: previousCrypto });
+});
 
 async function openCart() {
   render(<StorePage />);
@@ -98,12 +104,17 @@ test("a slow availability check disables checkout and repeated taps create only 
 
 test("Klarna survives scheduling and the contact form", async () => {
   window.localStorage.removeItem("volta-checkout-customer:test");
+  window.localStorage.setItem("volta_storefront_terms_2026-12-platform-identity-v4", "accepted");
+  global.fetch = jest.fn().mockResolvedValue({});
+  Object.defineProperty(window, "crypto", { configurable: true, value: require("crypto").webcrypto });
   const tomorrow = new Date(Date.now() + 86400000);
   tomorrow.setUTCHours(18, 30, 0, 0);
   const slot = { time: "20:30", scheduledFor: tomorrow.toISOString() };
   availability = { ...availability, requiresSchedule: true, serviceOpen: false,
     days: [{ date: tomorrow.toISOString().slice(0, 10), slots: [slot] }] };
   await openCart();
+  expect(fetch.mock.calls.filter(([url]) => url.includes("storefront-funnel"))).toHaveLength(0);
+  fireEvent.click(screen.getByLabelText(/Opcional\. En esta pestaña/));
   const modal = await openPicker();
   fireEvent.click(within(modal).getByRole("button", { name: /Klarna/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Programar y continuar" }));
@@ -122,6 +133,11 @@ test("Klarna survives scheduling and the contact form", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Continuar al pago" }));
   await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
   expect(checkoutCalls()[0][1]).toEqual(expect.objectContaining({ paymentMode: "card", paymentMethod: "klarna", scheduledFor: slot.scheduledFor, locale: "es", customer: expect.objectContaining({ phone: "+33612345678" }) }));
+  const events = fetch.mock.calls.filter(([url]) => url.includes("storefront-funnel")).map(([,options]) => JSON.parse(options.body));
+  expect(events.map(e => e.step)).toEqual(expect.arrayContaining(["cart","methods","method_selected","schedule","schedule_done","contact","contact_done","submit"]));
+  expect(events.some(e => e.reason === "phone")).toBe(true);
+  expect(checkoutCalls()[0][1].funnel.token).toBe(events[0].token);
+  expect(JSON.stringify(events)).not.toMatch(/Cliente|612345678/);
 });
 
 test("cash still requires confirmation and submits no online payment method", async () => {

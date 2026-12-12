@@ -1,3 +1,4 @@
+import StorefrontFunnel from "./StorefrontFunnel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../../setupAxios";
 import { getPosOrderCode as getOrderDisplayCode } from "../../pos/orderDisplayCode";
@@ -500,7 +501,7 @@ function TrafficHeatmap({ heatmap, currency, updatedAt }) {
   );
 }
 
-export default function MyOrdersModule({ partner = null }) {
+export default function MyOrdersModule({ partner = null, language }) {
   const [orders, setOrders] = useState([]);
   const [summary, setSummary] = useState(null);
   const [period, setPeriod] = useState("today");
@@ -677,6 +678,9 @@ export default function MyOrdersModule({ partner = null }) {
           hint="Pedidos por canal"
         />
       </section>
+
+      {partnerScopeId && <StorefrontFunnel key={partnerScopeId} partnerId={partnerScopeId}
+        storeId={selectedStoreParam} language={language} />}
 
       <CalendarIndicators indicators={summary?.calendarIndicators} currency={currency} />
 

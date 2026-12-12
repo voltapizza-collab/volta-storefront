@@ -1,3 +1,5 @@
+import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
+import { finishJourney } from "../utils/storefrontFunnel";
 import { storefrontPhone } from "../utils/storefrontPhone";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { usesPizzaBuilder, foodButtonVisible } from '../utils/foodCapabilities';
@@ -2404,6 +2406,7 @@ function StorefrontSession() {
   const currency = storefrontCurrency(partner?.currency);
   const [error, setError] = useState("");
   const [portalReady, setPortalReady] = useState(false);
+  const { track, control: funnelControl } = useFunnel(partner?.id || store?.partnerId, store?.id, getStoreServiceMode(store, orderSelection));
   const [search, setSearch] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [selectedCouponCode, setSelectedCouponCode] = useState(checkoutResume?.couponCode || "");
@@ -2878,6 +2881,7 @@ function StorefrontSession() {
             throw new Error("payment_confirmation_mismatch");
           }
           setCheckoutTrackingCode(confirmation.orderCode);
+          finishJourney(partner.id);
           setCheckoutResult("paid");
           if (confirmation.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, confirmation.repeatReceipt);
           setCheckoutMessage(sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento."));
@@ -4201,6 +4205,7 @@ function StorefrontSession() {
         : null,
     };
 
+    track("added");
     setCart((current) => [...current, line]);
     setLastAddedLineId(line.cartLineId);
     closeProductModal();
@@ -4367,6 +4372,7 @@ function StorefrontSession() {
       image: main.image || halfA.image || halfB.image || "",
     };
 
+    track("added");
     setCart((current) => [...current, line]);
     setLastAddedLineId(line.cartLineId);
     setHalfModalOpen(false);
@@ -4455,6 +4461,7 @@ function StorefrontSession() {
       customSelectedAllergens, customGrandTotal,
     });
 
+    track("added");
     setCart((current) => [...current, line]);
     setLastAddedLineId(line.cartLineId);
     setCustomModalOpen(false);
@@ -4770,6 +4777,7 @@ function StorefrontSession() {
       try {
         latestAvailability = await refreshAvailability();
       } catch {
+        track("checkout", "technical");
         setCheckoutMessage(sfText("No pudimos comprobar los horarios. Inténtalo de nuevo."));
         setCartOpen(true);
         return;
@@ -4786,6 +4794,7 @@ function StorefrontSession() {
         return;
       }
       if (!latestAvailability?.acceptingOrders) {
+        track("checkout", "service");
         setCheckoutMessage(latestAvailability?.status === "hours_missing"
           ? sfText("Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios.")
           : sfText("La tienda ha cerrado los pedidos online temporalmente."));
@@ -4885,6 +4894,7 @@ function StorefrontSession() {
         address_1: [deliveryAddress, deliveryAddressLine2].filter(Boolean).join(", "),
       };
       const checkoutResponse = await api.post("/api/checkout/session", {
+        funnel: track("submit"),
         partnerId: Number(partner?.id || store?.partnerId),
         storeId: Number(store?.id),
         cart,
@@ -4954,6 +4964,7 @@ function StorefrontSession() {
         }
         setSavedCustomerProfile(nextProfile);
         setCheckoutTrackingCode(checkoutData.orderCode);
+        finishJourney(partner?.id || store?.partnerId);
         setCheckoutResult("cash");
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
@@ -4969,6 +4980,7 @@ function StorefrontSession() {
         return;
       }
 
+      track("submit", "payment");
       console.warn("[StorePage] checkout session without url", checkoutData);
       checkoutRedirectingRef.current = false;
       setCheckoutProfileOpen(false);
@@ -4981,6 +4993,8 @@ function StorefrontSession() {
       setCashConfirmationOpen(false);
       console.error(err);
       const errorCode = err.response?.data?.error;
+      track("submit", errorCode?.startsWith?.("delivery_") ? "coverage" :
+        errorCode?.startsWith?.("coupon_") ? "coupon" : errorCode?.includes?.("schedule") ? "schedule" : "technical");
       setDeliveryNeedsReview(["delivery_address_required", "delivery_outside_area", "delivery_unavailable"].includes(errorCode));
       const messages = {
         stripe_not_configured: sfText("El pago online no está disponible en esta tienda."),
@@ -5072,6 +5086,7 @@ function StorefrontSession() {
     cartCount,
     cartTotal,
     cartBelowMinimumPayment,
+    track,
     cashPaymentEnabled,
     customerProfileStorageKey,
     deliveryCheckoutFee,
@@ -5106,11 +5121,13 @@ function StorefrontSession() {
     (method) => {
       if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
       if (!method?.ready) {
+        track("methods", "payment");
         setCheckoutMessage(sfText("{} aún no está disponible.", method?.title || sfText("Este método")));
         return;
       }
 
       setPaymentMethodModalOpen(false);
+      track("method_selected");
       setCheckoutPaymentMode(method.id);
       if (paymentMethodModalPurpose === "cart") {
         setCartOpen(true);
@@ -5118,7 +5135,7 @@ function StorefrontSession() {
       }
       startCheckout(method.id);
     },
-    [paymentMethodModalPurpose, startCheckout]
+    [paymentMethodModalPurpose, startCheckout, track]
   );
   const confirmCashCheckout = useCallback(() => {
     startCheckout("cash", pendingCashProfile, { cashConfirmed: true });
@@ -5481,6 +5498,7 @@ function StorefrontSession() {
 
     if (!draft || lines.length === 0) return;
 
+    track("added");
     setCart(lines);
     try {
       window.localStorage.setItem(cartDraftStorageKey, JSON.stringify(draft));
@@ -5599,6 +5617,7 @@ function StorefrontSession() {
       image: promo.image || "",
     };
 
+    track("added");
     setCart((current) => [...current, line]);
     setLastAddedLineId(line.cartLineId);
   };
@@ -5901,6 +5920,28 @@ function StorefrontSession() {
     );
   };
 
+  const explicitOrderMode = String(orderSelection?.serviceMode || "").toLowerCase();
+  const directDeliveryGateRequired =
+    storeAllowsDelivery(store) &&
+    !storeAllowsPickup(store) &&
+    explicitOrderMode !== "delivery";
+  // A payment return is not a new visit. The customer may start another cart without reloading.
+  const viewingProduct = productModalOpen || halfModalOpen || customModalOpen || promoPickerOpen;
+  const paymentReturn = new URLSearchParams(location.search).get("payment") === "success";
+  const visibleStore = Boolean(store && portalReady && !error &&
+    (viewingProduct || (checkoutConfirmed ? cart.length > 0 : !paymentReturn)));
+  useFunnelStep(track, "terms", visibleStore && !termsAccepted);
+  const measuring = visibleStore && termsAccepted;
+  const cartBlock = availability?.acceptingOrders === false || serviceModeIssue ? "service" :
+    cartBelowMinimumPayment ? "minimum" : couponBlocksPayment && !couponNeedsValidation ? "coupon" : null;
+  useFunnelStep(track, directDeliveryGateRequired ? "destination" : "menu", measuring);
+  useFunnelStep(track, "product", measuring && viewingProduct);
+  useFunnelStep(track, "cart", measuring && cartOpen, cartBlock);
+  useFunnelStep(track, "methods", measuring && paymentMethodModalOpen);
+  useFunnelStep(track, "contact", measuring && checkoutProfileOpen);
+  useFunnelStep(track, "schedule", measuring && scheduleOpen, availabilityError ? "technical" : null);
+  useFunnelStep(track, "review", measuring && cashConfirmationOpen);
+
   if (error) {
     return (
       <div className="sf-error">
@@ -6020,11 +6061,6 @@ function StorefrontSession() {
       </button>
     ) : null;
 
-  const explicitOrderMode = String(orderSelection?.serviceMode || "").toLowerCase();
-  const directDeliveryGateRequired =
-    storeAllowsDelivery(store) &&
-    !storeAllowsPickup(store) &&
-    explicitOrderMode !== "delivery";
 
   const renderCatalogCouponButton = () => isStorefrontButtonVisible("coupons") && (
     <button type="button"
@@ -6563,6 +6599,7 @@ function StorefrontSession() {
             )}
           </div>
         </section>
+        {funnelControl}
       </div>
 
       <div className="sf-stickyFooterShell" style={themeStyle}>
@@ -7388,7 +7425,7 @@ function StorefrontSession() {
                           }`}
                           role="radio"
                           aria-checked={selectedCheckoutPaymentMode === "cash"}
-                          onClick={() => setCheckoutPaymentMode("cash")}
+                          onClick={() => { track("method_selected"); setCheckoutPaymentMode("cash"); }}
                           disabled={checkoutLoading}
                         >
                           <span>{sfText("Efectivo")}</span>
@@ -7413,7 +7450,7 @@ function StorefrontSession() {
                     <button
                       type="button"
                       className="sf-primaryBtn sf-cartCheckoutBtn"
-                      onClick={() => startCheckout(selectedCheckoutPaymentMode)}
+                      onClick={() => { track("checkout"); startCheckout(selectedCheckoutPaymentMode); }}
                       disabled={availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
                       {availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
@@ -7529,10 +7566,12 @@ function StorefrontSession() {
                 };
 
                 if (!hasBasicCustomerProfile(nextProfile, partner?.country)) {
+                  track("contact", nextProfile.name ? "phone" : "name");
                   setCheckoutMessage(sfText("Revisa tu nombre y teléfono. Si usas un número extranjero, incluye el prefijo internacional."));
                   return;
                 }
 
+                track("contact_done");
                 setSavedCustomerProfile(nextProfile);
                 startCheckout(checkoutPaymentMode, nextProfile);
               }}
@@ -8417,6 +8456,7 @@ function StorefrontSession() {
                 {!availability?.requiresSchedule && scheduledAt && <button type="button" className="sf-secondaryBtn" onClick={() => setScheduledAt(null)}>{sfText("Quitar programación")}</button>}
                 <button type="button" className="sf-primaryBtn" disabled={!scheduledAtIsValid || Boolean(availabilityError)} onClick={() => {
                   if (!scheduledAtIsValid) return;
+                  track("schedule_done");
                   setScheduleOpen(false);
                   const paymentMode = pendingScheduleCheckout;
                   setPendingScheduleCheckout(null);

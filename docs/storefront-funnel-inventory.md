@@ -1,6 +1,25 @@
 # MET-01 · Dónde se interrumpe la compra
 
-Inventario del 12 de diciembre de 2026 · P2 · Pendiente de instrumentación
+12 de diciembre de 2026 · P2 · MET-01A, B y C implementadas en local. Pendiente de publicación.
+
+## Uso del panel
+
+En **Mis pedidos → Recorrido de compra**, el selector de tienda de la página delimita el informe. El panel tiene su propio periodo móvil de 24 horas, 7 o 30 días y filtros de modalidad y servicio. Actualizar vuelve a consultar los agregados. Disponible en ES, EN, IT, FR y PT. El panel requiere un negocio concreto.
+
+- **Recorridos** cuenta inicios medidos en el periodo. La modalidad y el servicio son los últimos observados dentro del ámbito elegido. Una visita sin tienda puede quedar solo en el total del negocio. Los subtotales de tiendas pueden solaparse cuando cambia el destino.
+- **Vistos** cuenta una vez cada recorrido que llegó al paso. **Evaluables** limita esa base a recorridos con pedido o salida estimada. **Salidas** indica número y porcentaje sobre los evaluables del paso, y se compara con el intervalo inmediatamente anterior de igual duración. El guion indica que falta denominador. El último tramo del periodo actual todavía puede cambiar.
+- Una **salida** es una estimación a los 30 minutos sin actividad. La visita a la carta y el abandono del carrito se leen en filas distintas. Los pasos opcionales pueden omitirse o aparecer en otro orden. Para cada motivo, **Avanzaron después** cuenta recorridos que superaron el último bloqueo observado o convirtieron. Una salida por sí sola no indica el motivo.
+- Un pedido confirmado hace que el recorrido cuente como convertido una vez. Los intentos se cuentan por venta. El efectivo refleja pedidos aceptados. La base operativa sigue siendo `Sale`. Las confirmaciones tardías prevalecen al actualizar el panel. Las sesiones sin desenlace verificable se muestran aparte. El pie de pedidos sin vínculo usa la fecha de creación de las ventas, la tienda y el periodo completos, sin filtros adicionales.
+- Se trata de una muestra. No reconstruye visitas anteriores. Los pedidos sin vínculo pueden incluir pedidos anteriores al despliegue, pruebas o compras sin consentimiento. No usar la fracción medida como tasa de abandono de todo el negocio.
+
+## Funcionamiento y publicación
+
+1. El control **Ayudar a mejorar la compra** aparece en la entrada, selección y pie de la carta. Se inicia apagado, separado de las condiciones. La elección se guarda por negocio en la pestaña. Desmarcar interrumpe los envíos futuros. Los navegadores automatizados y las pestañas abiertas con `?volta_qa=1` omiten la medición. En una prueba manual usar esa opción desde la primera entrada.
+2. El cliente envía solo códigos cerrados y un identificador aleatorio, que cambia al confirmar o tras 30 minutos de inactividad. No hay perfil de cliente en analítica. Los eventos se limitan a 500 por recorrido. El servidor aplica un límite de solicitudes, valida la tienda, calcula el servicio con `buildOrderAvailability` y guarda un hash por negocio. La limpieza diaria elimina registros de más de 62 días, con un máximo previsto de 63 días en operación normal.
+3. Publicar primero backend con la migración aditiva `20261212120000_storefront_funnel`. Se crea únicamente `StorefrontEvent`. La ruta pública de escritura es `POST /api/storefront-funnel/events`. La lectura autenticada `GET /api/storefront-funnel/summary` devuelve agregados. Comprobar el acceso y el aislamiento de tiendas. Verificar la recepción de los eventos firmados de caducidad y fallo de Stripe. No cambiar estados de pedido por motivos estadísticos.
+4. Publicar storefront. Revisar la interfaz de dos marcas con y sin medición, sin crear pedidos. Activar el borrador de aviso en el catálogo del backend solo después de comprobar ambos despliegues. Si hay que revertir, retirar primero el cliente y conservar la tabla hasta finalizar la retención. No se requiere editar ninguna pizzería.
+
+## Inventario anterior al cambio
 
 Hoy podemos contar pedidos confirmados y contrastar el resultado de intentos online. Falta el historial de pasos anterior a la creación de una venta. No hay base para dar una tasa de abandono desde la entrada ni para identificar la pantalla con mayor pérdida.
 
@@ -22,7 +41,7 @@ Hoy podemos contar pedidos confirmados y contrastar el resultado de intentos onl
 - El TPV recibe el último estado por tienda y visitante en memoria del proceso. Hay actualizaciones por cambio, visibilidad e intervalo de 15 segundos. En prueba local un visitante seguía activo a 30 000 ms y desaparecía a 30 001 ms. Otra tienda conservó su estado. No sumar avisos ni inferir salidas a partir de su caducidad. La clave local de presencia se comparte por origen entre marcas. Las sesiones de acceso del personal tampoco representan recorridos de compra.
 - En la muestra operativa se verificaron sesiones caducadas sin cobro que aún figuraban como `AWAITING_PAYMENT`. Los manejadores de caducidad y fallo asíncrono liberan reservas de cupones. El estado de la venta por sí solo no resuelve el resultado. También se observaron pedidos posteriores coincidentes, sin prueba de que correspondieran al mismo recorrido. Las cifras de negocios quedan fuera del repositorio.
 
-## Desarrollo propuesto en orden de entrega
+## Alcance y criterios de aceptación
 
 ### MET-01A · Entrada, entrega, carta, producto, carrito y contacto
 
@@ -42,7 +61,9 @@ Mostrar recorridos únicos, avance, último paso y bloqueos corregidos por negoc
 
 **Aceptación.** Contrastar con recorridos conocidos, probar aislamiento de tiendas y negocios y reconciliar los pedidos desde el servidor. Sin base elegible, mostrar «Sin datos».
 
-### Contrato mínimo para A
+### Diseño inicial de A y equivalencias
+
+La implementación guarda el paso observado en `step` y el bloqueo opcional en `reason`. La primera señal crea el recorrido. Los códigos efectivos son los de `services/storefrontFunnel.js`. Las filas siguientes describen las acciones funcionales del plan inicial.
 
 | Disparador | Hecho propuesto | Regla |
 | --- | --- | --- |

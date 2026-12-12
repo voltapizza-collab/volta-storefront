@@ -1,3 +1,4 @@
+import { sfText } from "../utils/storefrontLocale";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import StoreGate from "../components/StoreGate";
@@ -24,7 +25,7 @@ export default function PartnerPage() {
         if (!cancelled) setResult({ slug: partnerSlug, partner: data });
       },
       () => {
-        if (!cancelled) setResult({ slug: partnerSlug, error: "No se pudo cargar la pizzería." });
+        if (!cancelled) setResult({ slug: partnerSlug, error: sfText("No se pudo cargar la pizzería.") });
       }
     );
     return () => { cancelled = true; };

@@ -1,5 +1,11 @@
 // Source Spanish → English, Italian, French, Portuguese. {} marks a runtime value.
 export const storefrontCopy = {
+  "Pizzería": ["Pizzeria","Pizzeria","Pizzeria","Pizzaria"],
+  "Cargando pizzería…": ["Loading pizzeria…","Caricamento pizzeria…","Chargement de la pizzeria…","A carregar a pizzaria…"],
+  "No se pudo cargar la pizzería.": ["Could not load the pizzeria.","Impossibile caricare la pizzeria.","Impossible de charger la pizzeria.","Não foi possível carregar a pizzaria."],
+  "Pedir en línea": ["Order online","Ordina online","Commander en ligne","Pedir online"],
+  "Ver carta y programar": ["View menu and schedule","Vedi menu e programma","Voir la carte et programmer","Ver menu e agendar"],
+  "Elegir tienda": ["Choose a location","Scegli un negozio","Choisir un établissement","Escolher loja"],
   "Mitad B": ["Half B","Metà B","Moitié B","Metade B"],
   "Cupón {}": ["Coupon {}","Buono {}","Code {}","Cupão {}"],
   "Boost de emergencia": ["Priority Boost","Boost prioritario","Boost prioritaire","Boost prioritário"],

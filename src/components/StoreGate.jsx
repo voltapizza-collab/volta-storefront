@@ -1,3 +1,4 @@
+import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useState } from "react";
 import PartnerLogo from "./PartnerLogo";
@@ -8,7 +9,7 @@ import "../styles/Storefront.css";
 export default function StoreGate({ partner: suppliedPartner, store, loading = false, error = "" }) {
   const navigate = useNavigate();
   const partner = suppliedPartner || store?.partner;
-  const name = partner?.name || store?.storeName || partner?.slug || "Pizzería";
+  const name = partner?.name || store?.storeName || partner?.slug || sfText("Pizzería");
   const canOrder = Boolean(partner?.slug && !loading && !error);
   const [availabilityByStore, setAvailabilityByStore] = useState({});
   const rememberAvailability = useCallback((id, availability) => {
@@ -22,8 +23,8 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
   const canSchedule = availability?.acceptingOrders && availability?.requiresSchedule &&
     availability?.days?.some(day => day.slots?.some(slot => Date.parse(slot.scheduledFor) > Date.now()));
   const actionLabel = targetStore
-    ? availability?.acceptingOrders && availability?.serviceOpen ? "Pedir en línea" : canSchedule ? "Ver carta y programar" : "Ver carta"
-    : "Elegir tienda";
+    ? availability?.acceptingOrders && availability?.serviceOpen ? sfText("Pedir en línea") : canSchedule ? sfText("Ver carta y programar") : sfText("Ver carta")
+    : sfText("Elegir tienda");
 
   const handleOrder = () => {
     if (!canOrder) return;
@@ -46,13 +47,13 @@ export default function StoreGate({ partner: suppliedPartner, store, loading = f
   };
 
   return (
-    <main className="mcp-landing" aria-label={name} aria-busy={loading}
+    <main lang={storefrontLocale} className="mcp-landing" aria-label={name} aria-busy={loading}
       style={buildBrandThemeStyle(!loading && !error ? partner || {} : {})}>
       <section className="mcp-landing__stage">
         <div className="mcp-logoStage">
           <span className="mcp-logoRipples" aria-hidden="true" />
           {loading ? (
-            <p className="sf-storeGateStatus" role="status">Cargando pizzería…</p>
+            <p className="sf-storeGateStatus" role="status">{sfText("Cargando pizzería…")}</p>
           ) : error ? (
             <p className="sf-storeGateStatus" role="alert">{error}</p>
           ) : (

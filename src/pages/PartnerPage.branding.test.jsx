@@ -163,3 +163,31 @@ test("welcome uses the uploaded logo, tolerates failure, and can show a replacem
   rerender(<OrderPortalTransition mode="brand" partnerName={partner.name} partnerLogoUrl="https://example.com/replacement.png" />);
   expect(screen.getByRole("img", { name: partner.name })).toHaveAttribute("src", "https://example.com/replacement.png");
 });
+
+test.each([
+  ["es", "Ver carta y programar"], ["en", "View menu and schedule"], ["it", "Vedi menu e programma"],
+  ["fr", "Voir la carte et programmer"], ["pt", "Ver menu e agendar"],
+])("landing button follows browser %s and keeps the configured store", async (language, action) => {
+  const prior = navigator.languages;
+  const react = require("react");
+  const router = require("react-router-dom");
+  try {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: [language] });
+    let Gate;
+    jest.isolateModules(() => {
+      jest.doMock("react", () => react);
+      jest.doMock("react-router-dom", () => router, { virtual: true });
+      jest.doMock("../services/api", () => api);
+      Gate = require("../components/StoreGate").default;
+    });
+    api.get.mockResolvedValue({ acceptingOrders: true, serviceOpen: false, requiresSchedule: true,
+      days: [{ slots: [{ scheduledFor: new Date(Date.now() + 3600000).toISOString() }] }] });
+    render(<Gate partner={{ ...partner, stores: [{ id: 8, slug: "centro", storeName: "Centro" }] }} />);
+    const button = await screen.findByRole("button", { name: action + " - " + partner.name });
+    expect(button.closest("main")).toHaveAttribute("lang", language);
+    fireEvent.click(button);
+    expect(navigate).toHaveBeenCalledWith("/pizzeria-nueva/centro", expect.any(Object));
+  } finally {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: prior });
+  }
+});

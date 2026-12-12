@@ -41,7 +41,7 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P2 | ENT-04: dirección | Publicada y comprobada en MyCrushPizza y Magic Pizza. El complemento es opcional. Se conservan las reglas de reparto de cada tienda. Véase [ENT-04](storefront-optional-address.md). |
 | P1 | ENT-05 · Selección con Enter | Publicada y verificada en MyCrushPizza y Magic Pizza. La geocodificación manual con distancia sigue pendiente de una credencial de servidor de Volta. Véase [ENT-05](storefront-address-selection.md). |
 | P2 | CON-02 · Idioma y contacto | Publicada y verificada en MyCrushPizza y Magic Pizza. Diez recorridos en cinco idiomas con prefijos internacionales. Configuración de los 11 negocios intacta. Véase [CON-02](storefront-contact-internationalization.md). |
-| P2 | [INI-02 · Cierre del turno](storefront-service-close.md) | Implementada y verificada en local. La entrada, la carta y el carrito muestran la hora límite de pedidos inmediatos de cada tienda. Pendiente de publicación. |
+| P2 | [INI-02 · Cierre del turno](storefront-service-close.md) | Publicada. Disponibilidad verificada en 12 tiendas. En dos marcas se comprobó la programación fuera de horario en vivo y el paso automático a programación con el cierre simulado. |
 | P2 | SAS-02 · Reglas operativas | Condicional. Las ocho sucursales visibles consultadas usan Europe/Madrid. Añadir zonas o excepciones solo cuando haya una necesidad confirmada, sobre `Store` y `StoreHours`. |
 | P2 | [MET-01 · Abandono](storefront-funnel-inventory.md) | A, B y C publicadas. Medición opcional, intentos vinculados y panel en Pedidos. Recorridos de dos marcas y filtros comprobados en producción. |
 

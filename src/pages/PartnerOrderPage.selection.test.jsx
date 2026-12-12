@@ -24,16 +24,94 @@ async function show(stores, state = null) {
 }
 const pickup = () => fireEvent.click(screen.getByRole('button', { name: /Recoger En tienda/ }));
 
+describe('delivery address autocomplete', () => {
+  const originalKey = process.env.REACT_APP_GOOGLE_KEY;
+  const originalGoogle = window.google;
+  const submit = () => screen.getByRole('button', { name: 'Confirmar dirección' });
+  let street, placeChanged;
+  beforeEach(async () => {
+    process.env.REACT_APP_GOOGLE_KEY = 'test';
+    window.google = { maps: { places: { Autocomplete: class {
+      addListener(name, callback) {
+        if (name === 'place_changed') placeChanged = callback;
+        return { remove: jest.fn() };
+      }
+      getPlace() {
+        return { formatted_address: 'Calle Mayor 1, Vigo', geometry: { location: { lat: () => 42.24, lng: () => -8.72 } } };
+      }
+    } } } };
+    await show([ourense, vigo], { orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ })));
+    street = screen.getByPlaceholderText('Busca tu dirección');
+    fireEvent.change(street, { target: { value: 'Calle Mayor' } });
+  });
+  afterEach(() => {
+    window.google = originalGoogle;
+    if (originalKey === undefined) delete process.env.REACT_APP_GOOGLE_KEY;
+    else process.env.REACT_APP_GOOGLE_KEY = originalKey;
+  });
+
+  test('Enter selects a highlighted suggestion, then one confirmation sends the resolved address to the cart store', async () => {
+    const list = document.createElement('div');
+    list.className = 'pac-container';
+    const option = list.appendChild(document.createElement('div'));
+    option.className = 'pac-item-selected';
+    option.getClientRects = () => [{}];
+    document.body.appendChild(list);
+    try {
+      expect(fireEvent.keyDown(street, { key: 'Enter' })).toBe(false);
+    } finally { list.remove(); }
+    expect(submit()).toBeDisabled();
+    fireEvent.submit(street.form);
+    expect(api.post).not.toHaveBeenCalled();
+    act(() => placeChanged());
+    expect(street).toHaveValue('Calle Mayor 1, Vigo');
+    expect(submit()).toBeEnabled();
+    expect(api.post).not.toHaveBeenCalled();
+    api.post.mockResolvedValueOnce({ withinRange: true, nearestStore: vigo, deliveryFee: 2.5 });
+    await act(async () => fireEvent.click(submit()));
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', {
+      address: 'Calle Mayor 1, Vigo', formattedAddress: 'Calle Mayor 1, Vigo',
+      coords: { lat: 42.24, lng: -8.72 }, storeSlug: 'vigo',
+    });
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  test('editing a selected address clears its coordinates and manual Enter still permits submission', async () => {
+    act(() => placeChanged());
+    fireEvent.change(street, { target: { value: 'Otra calle 5' } });
+    expect(fireEvent.keyDown(street, { key: 'Enter' })).toBe(true);
+    api.post.mockResolvedValueOnce({ withinRange: false, coverageDistanceAvailable: false });
+    await act(async () => fireEvent.submit(street.form));
+    expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve',
+      expect.objectContaining({ address: 'Otra calle 5', formattedAddress: 'Otra calle 5', coords: null, storeSlug: 'vigo' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Elige una dirección de la lista/);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('a stalled selection releases the field without submitting an incomplete address', () => {
+    street.setAttribute('aria-activedescendant', 'suggestion');
+    fireEvent.keyDown(street, { key: 'Enter' });
+    expect(submit()).toBeDisabled();
+    act(() => jest.advanceTimersByTime(9000));
+    expect(submit()).toBeEnabled();
+    expect(street).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Vuelve a elegir/);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+});
+
 test('switching partners clears the address and ignores the old delivery response', async () => {
   api.get.mockResolvedValue({ slug: 'test', name: 'Test', stores: [ourense] });
   const view = render(<PartnerOrderPage />);
   await act(async () => { jest.advanceTimersByTime(1000); });
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
-  fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Dirección A 1' } });
+  fireEvent.change(screen.getByPlaceholderText('Busca tu dirección'), { target: { value: 'Dirección A 1' } });
   fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: '2B' } });
   let finish;
   api.post.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' }));
   expect(finish).toBeDefined();
   mockPartnerSlug = 'other';
   api.get.mockResolvedValue({ slug: 'other', name: 'Other', stores: [vigo] });
@@ -41,7 +119,7 @@ test('switching partners clears the address and ignores the old delivery respons
   await act(async () => { jest.advanceTimersByTime(1000); });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
-  expect(screen.getByPlaceholderText('Busca tu direccion')).toHaveValue('');
+  expect(screen.getByPlaceholderText('Busca tu dirección')).toHaveValue('');
   expect(screen.getByPlaceholderText('1B, bajo, casa azul...')).toHaveValue('');
   await act(async () => finish({ withinRange: true, nearestStore: ourense, deliveryFee: 3 }));
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -123,17 +201,17 @@ test.each(['', '   ', '  2A  '])('delivery accepts optional supplement %j but st
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   await show([ourense, vigo]);
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' }));
   expect(api.post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle 1' } });
+  fireEvent.change(screen.getByPlaceholderText('Busca tu dirección'), { target: { value: 'Calle 1' } });
   const supplementInput = screen.getByRole('textbox', { name: 'Piso, puerta o casa (opcional)' });
   expect(supplementInput).not.toBeRequired();
   fireEvent.change(supplementInput, { target: { value: supplement } });
   api.post.mockResolvedValue({ withinRange: false });
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })); });
   expect(mockNavigate).not.toHaveBeenCalled();
   api.post.mockResolvedValue({ withinRange: true, nearestStore: vigo, deliveryFee: 3 });
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })); });
   expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'delivery', deliveryAddress: 'Calle 1', deliveryAddressLine2: supplement.trim() }) }));
   expect(JSON.parse(sessionStorage.getItem('volta_storefront_delivery_selection'))).toEqual(expect.objectContaining({ partnerSlug: 'test', storeSlug: 'vigo', deliveryAddressLine2: supplement.trim() }));
 });
@@ -158,13 +236,13 @@ test('delivery from an existing cart is scoped to its store and rejects a differ
     orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] },
   });
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));
-  fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle Vigo 2' } });
+  fireEvent.change(screen.getByPlaceholderText('Busca tu dirección'), { target: { value: 'Calle Vigo 2' } });
   api.post.mockResolvedValue({ withinRange: true, nearestStore: ourense });
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })));
   expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', expect.objectContaining({ storeSlug: 'vigo' }));
   expect(mockNavigate).not.toHaveBeenCalled();
   expect(screen.getAllByText(/Tu pedido no se cambiará a otra tienda/).length).toBeGreaterThan(0);
   api.post.mockResolvedValue({ withinRange: true, nearestStore: vigo, deliveryFee: 2.5 });
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' })));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/vigo');
 });

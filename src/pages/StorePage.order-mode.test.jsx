@@ -66,9 +66,9 @@ async function changeTo(mode) {
   fireEvent.click(screen.getByRole('button', { name: 'Cambiar modalidad' }));
   fireEvent.click(await screen.findByRole('button', { name: mode === 'pickup' ? /Recoger En tienda/ : /Enviar a casa/ }));
   if (mode === 'delivery') {
-    fireEvent.change(screen.getByPlaceholderText('Busca tu direccion'), { target: { value: 'Calle Nueva 8' } });
+    fireEvent.change(screen.getByPlaceholderText('Busca tu dirección'), { target: { value: 'Calle Nueva 8' } });
     fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), { target: { value: '3A' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar direccion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' }));
   }
   return screen.findByRole('region', { name: 'Modalidad del pedido' });
 }

@@ -8,7 +8,6 @@ import api from "../services/api";
 import "../styles/Storefront.css";
 import { buildPartnerSeo, usePublicSeo } from "../utils/seo";
 
-const GOOGLE_KEY = process.env.REACT_APP_GOOGLE_KEY || "";
 const GOOGLE_PLACES_SCRIPT_ID = "volta-google-places-script";
 const DELIVERY_SELECTION_KEY = "volta_storefront_delivery_selection";
 
@@ -110,9 +109,8 @@ function PartnerOrderSession() {
   const [deliveryError, setDeliveryError] = useState("");
   const [isResolvingDelivery, setIsResolvingDelivery] = useState(false);
   const [placesReady, setPlacesReady] = useState(false);
-  const [placesMessage, setPlacesMessage] = useState("");
+  const [loadingPlace, setLoadingPlace] = useState(false);
   const addressInputRef = useRef(null);
-  const autocompleteRef = useRef(null);
   const partnerSeo = useMemo(
     () => buildPartnerSeo({ partner, partnerSlug }),
     [partner, partnerSlug]
@@ -400,8 +398,10 @@ function PartnerOrderSession() {
 
     let cancelled = false;
     let listener = null;
+    setPlacesReady(false);
+    setLoadingPlace(false);
 
-    loadGooglePlaces(GOOGLE_KEY)
+    loadGooglePlaces(process.env.REACT_APP_GOOGLE_KEY)
       .then((google) => {
         if (cancelled || !addressInputRef.current || !google?.maps?.places) return;
 
@@ -412,12 +412,14 @@ function PartnerOrderSession() {
           ...(country.length === 2 ? { componentRestrictions: { country } } : {}),
         };
 
-        autocompleteRef.current = new google.maps.places.Autocomplete(
+        const autocomplete = new google.maps.places.Autocomplete(
           addressInputRef.current,
           options
         );
-        listener = autocompleteRef.current.addListener("place_changed", () => {
-          const place = autocompleteRef.current?.getPlace();
+        listener = autocomplete.addListener("place_changed", () => {
+          if (cancelled) return;
+          setLoadingPlace(false);
+          const place = autocomplete.getPlace();
           const nextAddress =
             place?.formatted_address ||
             addressInputRef.current?.value ||
@@ -435,12 +437,11 @@ function PartnerOrderSession() {
         });
 
         setPlacesReady(true);
-        setPlacesMessage("Google Places activo");
       })
       .catch((err) => {
+        if (cancelled) return;
         console.warn("[delivery places] unavailable", err?.message || err);
         setPlacesReady(false);
-        setPlacesMessage("Busqueda manual");
       });
 
     return () => {
@@ -449,12 +450,38 @@ function PartnerOrderSession() {
     };
   }, [deliveryModalOpen, partner?.country, resetDelivery, serviceMode]);
 
+  // Capture before the Places widget removes its highlighted option. Let it
+  // handle Enter, but don't submit the form while place details are loading.
+  const handleAddressKey = (event) => {
+    if (event.key !== "Enter" || !placesReady || event.nativeEvent.isComposing) return;
+    const input = event.currentTarget;
+    const activeOption = input.getAttribute("aria-activedescendant") ||
+      Array.from(input.ownerDocument.querySelectorAll(".pac-container .pac-item-selected"))
+        .some(option => option.getClientRects().length > 0);
+    if (!activeOption && !loadingPlace) return;
+    event.preventDefault();
+    if (!loadingPlace) {
+      resetDelivery();
+      setLoadingPlace(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!loadingPlace || !deliveryModalOpen) return undefined;
+    const timer = window.setTimeout(() => {
+      setLoadingPlace(false);
+      setDeliveryError("No pudimos cargar la dirección. Vuelve a elegir una sugerencia.");
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, [loadingPlace, deliveryModalOpen]);
+
   const resolveDeliveryAddress = async (event) => {
     event?.preventDefault();
+    if (loadingPlace || isResolvingDelivery) return;
 
     const trimmedAddress = deliveryAddress.trim();
     if (!trimmedAddress) {
-      setDeliveryError("Escribe una direccion para revisar cobertura.");
+      setDeliveryError("Escribe una dirección para comprobar la cobertura.");
       return;
     }
 
@@ -503,12 +530,15 @@ function PartnerOrderSession() {
         });
       } else {
         setSelectedStoreSlug("");
-        setDeliveryError(
-          resolution?.message || (resolution?.coverageDistanceAvailable === false
-            ? "No pudimos confirmar la cobertura. Selecciona una dirección sugerida con calle y número y vuelve a intentarlo."
-            : "Esta direccion esta fuera del area de cobertura."
-          )
-        );
+        if (resolution?.message) {
+          setDeliveryError(resolution.message);
+        } else if (resolution?.coverageDistanceAvailable === false) {
+          setDeliveryError(!deliveryCoords && placesReady
+            ? "Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad."
+            : "No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde.");
+        } else {
+          setDeliveryError("Esta dirección está fuera del área de reparto.");
+        }
       }
     } catch (err) {
       console.error(err);
@@ -658,7 +688,7 @@ function PartnerOrderSession() {
                     <span className="sf-serviceEyebrow">Domicilio</span>
                     <strong className="sf-serviceTitle">Enviar a casa</strong>
                     <span className="sf-serviceBody">
-                      Busca tu direccion con Google y confirma cobertura.
+                      Indica tu dirección para comprobar la cobertura.
                     </span>
                   </button>
                 )}
@@ -845,7 +875,7 @@ function PartnerOrderSession() {
             <div className="sf-cartModalHead">
               <div>
                 <span>Domicilio</span>
-                <h3>Direccion de entrega</h3>
+                <h3>Dirección de entrega</h3>
               </div>
               <button
                 type="button"
@@ -860,19 +890,23 @@ function PartnerOrderSession() {
 
             <form className="sf-deliveryForm" onSubmit={resolveDeliveryAddress} noValidate>
               <label>
-                <span>Calle y numero</span>
-                <em className={`sf-googlePlaceHint ${placesReady ? "is-ready" : ""}`}>
-                  {placesMessage || "Preparando Google Places"}
+                <span>Calle y número</span>
+                <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
+                  {loadingPlace ? "Cargando dirección…" : deliveryCoords ? "Dirección seleccionada"
+                    : placesReady ? "Elige una sugerencia o escribe la dirección completa" : "Incluye también la ciudad"}
                 </em>
                 <input
                   ref={addressInputRef}
                   type="text"
+                  onKeyDownCapture={handleAddressKey}
+                  readOnly={loadingPlace}
                   value={deliveryAddress}
                   onChange={(event) => {
+                    setLoadingPlace(false);
                     setDeliveryAddress(event.target.value);
                     resetDelivery();
                   }}
-                  placeholder="Busca tu direccion"
+                  placeholder="Busca tu dirección"
                   autoComplete="street-address"
                   disabled={isResolvingDelivery}
                 />
@@ -891,9 +925,9 @@ function PartnerOrderSession() {
               </label>
 
               {deliveryError && (
-                <div className="sf-deliveryCoverage is-error">
+                <div className="sf-deliveryCoverage is-error" role="alert">
                   <strong>{deliveryError}</strong>
-                  <span>Puedes cambiar la direccion o elegir recogida.</span>
+                  {pickupAvailable && <span>También puedes elegir recogida.</span>}
                 </div>
               )}
 
@@ -922,9 +956,9 @@ function PartnerOrderSession() {
                 <button
                   type="submit"
                   className="sf-primaryBtn"
-                  disabled={isResolvingDelivery}
+                  disabled={loadingPlace || isResolvingDelivery}
                 >
-                  {isResolvingDelivery ? "Revisando..." : "Confirmar direccion"}
+                  {isResolvingDelivery ? "Revisando..." : "Confirmar dirección"}
                 </button>
               </div>
             </form>

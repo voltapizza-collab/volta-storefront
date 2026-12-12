@@ -1,10 +1,10 @@
 # MET-01 · Dónde se interrumpe la compra
 
-12 de diciembre de 2026 · P2 · MET-01A, B y C implementadas en local. Pendiente de publicación.
+12 de diciembre de 2026 · P2 · MET-01A, B y C publicadas en producción.
 
 ## Uso del panel
 
-En **Mis pedidos → Recorrido de compra**, el selector de tienda de la página delimita el informe. El panel tiene su propio periodo móvil de 24 horas, 7 o 30 días y filtros de modalidad y servicio. Actualizar vuelve a consultar los agregados. Disponible en ES, EN, IT, FR y PT. El panel requiere un negocio concreto.
+En **Pedidos → Recorrido de compra**, el selector de tienda de la página delimita el informe. El panel tiene su propio periodo móvil de 24 horas, 7 o 30 días y filtros de modalidad y servicio. Actualizar vuelve a consultar los agregados. Disponible en ES, EN, IT, FR y PT. El panel requiere un negocio concreto.
 
 - **Recorridos** cuenta inicios medidos en el periodo. La modalidad y el servicio son los últimos observados dentro del ámbito elegido. Una visita sin tienda puede quedar solo en el total del negocio. Los subtotales de tiendas pueden solaparse cuando cambia el destino.
 - **Vistos** cuenta una vez cada recorrido que llegó al paso. **Evaluables** limita esa base a recorridos con pedido o salida estimada. **Salidas** indica número y porcentaje sobre los evaluables del paso, y se compara con el intervalo inmediatamente anterior de igual duración. El guion indica que falta denominador. El último tramo del periodo actual todavía puede cambiar.
@@ -16,8 +16,14 @@ En **Mis pedidos → Recorrido de compra**, el selector de tienda de la página 
 
 1. El control **Ayudar a mejorar la compra** aparece en la entrada, selección y pie de la carta. Se inicia apagado, separado de las condiciones. La elección se guarda por negocio en la pestaña. Desmarcar interrumpe los envíos futuros. Los navegadores automatizados y las pestañas abiertas con `?volta_qa=1` omiten la medición. En una prueba manual usar esa opción desde la primera entrada.
 2. El cliente envía solo códigos cerrados y un identificador aleatorio, que cambia al confirmar o tras 30 minutos de inactividad. No hay perfil de cliente en analítica. Los eventos se limitan a 500 por recorrido. El servidor aplica un límite de solicitudes, valida la tienda, calcula el servicio con `buildOrderAvailability` y guarda un hash por negocio. La limpieza diaria elimina registros de más de 62 días, con un máximo previsto de 63 días en operación normal.
-3. Publicar primero backend con la migración aditiva `20261212120000_storefront_funnel`. Se crea únicamente `StorefrontEvent`. La ruta pública de escritura es `POST /api/storefront-funnel/events`. La lectura autenticada `GET /api/storefront-funnel/summary` devuelve agregados. Comprobar el acceso y el aislamiento de tiendas. Verificar la recepción de los eventos firmados de caducidad y fallo de Stripe. No cambiar estados de pedido por motivos estadísticos.
-4. Publicar storefront. Revisar la interfaz de dos marcas con y sin medición, sin crear pedidos. Activar el borrador de aviso en el catálogo del backend solo después de comprobar ambos despliegues. Si hay que revertir, retirar primero el cliente y conservar la tabla hasta finalizar la retención. No se requiere editar ninguna pizzería.
+3. La migración aditiva `20261212120000_storefront_funnel` creó únicamente `StorefrontEvent`. La ruta pública de escritura es `POST /api/storefront-funnel/events`. La lectura autenticada `GET /api/storefront-funnel/summary` devuelve agregados. Si hay que revertir, retirar primero el cliente y conservar la tabla hasta finalizar la retención. No se requiere editar ninguna pizzería.
+
+## Verificación de producción del 12 de diciembre
+
+- Se publicó primero el backend `afcf384` y se confirmó la migración en Railway y MySQL. El resumen sin sesión devolvió 401 y la escritura sin consentimiento devolvió 400. La suscripción de Stripe está activa para pago completado, éxito y fallo asíncronos y caducidad.
+- Se publicó después el storefront `d05c8ac`. Se probaron MyCrushPizza y Magic Pizza hasta la revisión en efectivo. Con la opción activada, ambos recorridos distinguieron el teléfono inválido, su corrección y el avance. Desactivada, ninguno generó señales de MET-01. En la primera carga sin medición de MyCrushPizza se agotó el tiempo de espera del navegador. La repetición terminó correctamente.
+- Las señales sintéticas se interceptaron en el navegador. No se guardaron visitas de prueba ni se hicieron pedidos o pagos reales. La persistencia, los reintentos y las conversiones se probaron en local. La comprobación de Stripe se limitó a consultar la suscripción. Queda por observar la primera conversión real con consentimiento.
+- El panel de Pedidos de la cuenta de demostración respondió a seis consultas, incluidos filtros de periodo, modalidad, disponibilidad y tienda. Se comprobó el estado sin datos. Los 26 campos de configuración pública de los 11 negocios coincidían antes y después.
 
 ## Inventario anterior al cambio
 
@@ -32,7 +38,7 @@ Hoy podemos contar pedidos confirmados y contrastar el resultado de intentos onl
 | Carta, producto y carrito | `StorePage` conserva el borrador local por negocio y tienda. El TPV ve actividad reciente. | Separar vista de producto, añadido confirmado y apertura del carrito. Tener artículos ya activa `cart`. |
 | Pago y contacto | `startCheckout` comprueba servicio, mínimos, descuentos y contacto. Abrir métodos activa `checkout`. | Separar intención, validación fallida, corrección, envío y creación de sesión en el proveedor. |
 | Pedido | El backend guarda `Sale` tras validar y antes de abrir Stripe. Hay negocio, tienda, modalidad, medio y estado. | Enlazar varios intentos al recorrido. Distinguir espera real, sesión sin crear, caducidad y fallo. |
-| Backoffice | Mis pedidos tiene cola, histórico y mapa de productos por día y hora. Hay informes de ventas, cupones y reseñas. | Denominador de recorridos elegibles y último paso alcanzado. La cola `PAID` sin procesar representa trabajo operativo. El histórico procesado incluye otros canales. |
+| Backoffice | Pedidos tiene cola, histórico y mapa de productos por día y hora. Hay informes de ventas, cupones y reseñas. | Denominador de recorridos elegibles y último paso alcanzado. La cola `PAID` sin procesar representa trabajo operativo. El histórico procesado incluye otros canales. |
 
 ## Comprobaciones
 
@@ -55,7 +61,7 @@ Vincular al recorrido los intentos de Sale y su resultado verificado. Distinguir
 
 **Aceptación.** Simular en pruebas un intento caducado y otro confirmado, retorno ausente y webhook repetido. Una conversión, dos intentos y ningún cobro online atribuido al efectivo.
 
-### MET-01C · Backoffice · Mis pedidos
+### MET-01C · Backoffice · Pedidos
 
 Mostrar recorridos únicos, avance, último paso y bloqueos corregidos por negocio, tienda, periodo, modalidad y estado de servicio. Separar pruebas, recorridos abiertos y pasos omitidos.
 

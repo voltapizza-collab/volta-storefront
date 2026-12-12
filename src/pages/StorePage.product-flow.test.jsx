@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import StorePage, { StorefrontTermsGateModal } from './StorePage';
 import api from '../services/api';
+import * as funnel from '../utils/storefrontFunnel';
 
 let mockSlug = 'a';
 let mockLocation;
@@ -134,3 +135,35 @@ test('a confirmation and cart do not leak when navigating to another business',a
   expect(draft()).toHaveLength(0);
   expect(screen.queryByRole('button',{name:/^Ver pedido,/})).not.toBeInTheDocument();
 });
+
+test('MET-01 tracks explicit returns to the menu without overwriting additions or transitions to payment', async () => {
+  const events = jest.spyOn(funnel, 'record').mockImplementation(() => undefined);
+  const steps = () => events.mock.calls.map(([, , , step]) => step);
+  try {
+    funnel.consent(1, true);
+    render(<StorePage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Acepto y entrar' }, { timeout: 3500 }));
+    const open = screen.getByRole('button', { name: 'Comprar Pizza a 1' });
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al menú' }));
+    expect(steps().slice(-3)).toEqual(['menu', 'product', 'menu']);
+    expect(draft()).toHaveLength(0);
+
+    fireEvent.click(open);
+    const modal = within(document.querySelector('.sf-standardProductModal'));
+    fireEvent.click(modal.getByRole('button', { name: /^M 10,00/ }));
+    fireEvent.click(modal.getByRole('button', { name: /^Añadir · 10,00/ }));
+    expect(steps().slice(-2)).toEqual(['product', 'added']);
+    fireEvent.click(screen.getByRole('button', { name: /^Ver pedido,/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir comprando' }));
+    expect(steps().slice(-2)).toEqual(['cart', 'menu']);
+    expect(draft()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Ver pedido,/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Tarjeta/ }));
+    expect(steps().slice(-2)).toEqual(['cart', 'methods']);
+    expect(steps().filter(step => step === 'added')).toHaveLength(1);
+    expect(events.mock.calls.every(([business, store]) => business === 1 && store === 1)).toBe(true);
+  } finally {
+    events.mockRestore();
+  }
+}, 10000);

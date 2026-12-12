@@ -2,6 +2,16 @@
 
 12 de diciembre de 2026 · P2 · MET-01A, B y C publicadas en producción.
 
+## Retornos a la carta · Corrección local del 13 de diciembre de 2026
+
+La carta permanece montada bajo las ventanas de compra. Al salir del producto sin añadir o pulsar «Seguir comprando», el último paso medido podía quedar en producto o carrito aunque el cliente ya estuviese en la carta. En ese caso una salida posterior se asignaría al paso equivocado.
+
+La corrección reutiliza las señales existentes de carta o destino al cerrar explícitamente las fichas de producto, promociones, carrito y contacto. Se conserva «Añadido» cuando se confirma un producto y se respetan los cambios de pantalla durante el pago. El informe sigue contando una visita por paso y recorrido. Volver a la carta tras un error de teléfono no demuestra que se haya resuelto.
+
+- Reproducción en el storefront publicado con MyCrushPizza y Magic Pizza. Las señales se interceptaron en el navegador.
+- Verificación en Chrome móvil con la compilación local y lecturas públicas de ambas marcas. Producto → carta → producto → añadido → carrito → carta. Al cerrar contacto se registró la carta. Las pruebas sin consentimiento no generaron señales. No se enviaron pedidos, pagos ni eventos de prueba a producción.
+- Pendiente de publicación y comprobación en ambas marcas. Se aplica a las nuevas interacciones. No hay migraciones, cambios en el consentimiento ni ajustes por negocio.
+
 ## Uso del panel
 
 En **Pedidos → Recorrido de compra**, el selector de tienda de la página delimita el informe. El panel tiene su propio periodo móvil de 24 horas, 7 o 30 días y filtros de modalidad y servicio. Actualizar vuelve a consultar los agregados. Disponible en ES, EN, IT, FR y PT. El panel requiere un negocio concreto.

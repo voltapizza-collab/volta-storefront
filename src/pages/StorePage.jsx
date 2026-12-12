@@ -5806,13 +5806,27 @@ function StorefrontSession() {
   const measuring = visibleStore && termsAccepted;
   const cartBlock = availability?.acceptingOrders === false || serviceModeIssue ? "service" :
     cartBelowMinimumPayment ? "minimum" : couponBlocksPayment && !couponNeedsValidation ? "coupon" : null;
-  useFunnelStep(track, directDeliveryGateRequired ? "destination" : "menu", measuring);
+  const catalogStep = directDeliveryGateRequired ? "destination" : "menu";
+  useFunnelStep(track, catalogStep, measuring);
   useFunnelStep(track, "product", measuring && viewingProduct);
   useFunnelStep(track, "cart", measuring && cartOpen, cartBlock);
   useFunnelStep(track, "methods", measuring && paymentMethodModalOpen);
   useFunnelStep(track, "contact", measuring && checkoutProfileOpen);
   useFunnelStep(track, "schedule", measuring && scheduleOpen, availabilityError ? "technical" : null);
   useFunnelStep(track, "review", measuring && cashConfirmationOpen);
+
+  // The catalog stays mounted under the dialogs. Only explicit dismissals return
+  // to it. Adding an item or advancing checkout must keep its own last step.
+  const dismissToCatalog = (close) => () => {
+    close();
+    if (measuring && !checkoutLoading) track(catalogStep);
+  };
+  const cancelProduct = dismissToCatalog(closeProductModal);
+  const cancelPromo = dismissToCatalog(closePromoPicker);
+  const cancelHalf = dismissToCatalog(() => setHalfModalOpen(false));
+  const cancelCustom = dismissToCatalog(() => setCustomModalOpen(false));
+  const leaveCart = dismissToCatalog(() => setCartOpen(false));
+  const leaveContact = dismissToCatalog(() => setCheckoutProfileOpen(false));
 
   if (error) {
     return (
@@ -6719,7 +6733,7 @@ function StorefrontSession() {
       </div>
 
       {productModalOpen && (
-        <div className="sf-modalOverlay" onClick={closeProductModal}>
+        <div className="sf-modalOverlay" onClick={cancelProduct}>
           <div
             className="sf-modalCard sf-productModal sf-standardProductModal"
             onClick={(event) => event.stopPropagation()}
@@ -6735,7 +6749,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={closeProductModal}
+                onClick={cancelProduct}
                 aria-label={sfText("Cerrar")}
               >
                 x
@@ -6907,7 +6921,7 @@ function StorefrontSession() {
                 <button
                   type="button"
                   className="sf-secondaryBtn"
-                  onClick={closeProductModal}
+                  onClick={cancelProduct}
                 >
                   {sfText("Volver al menú")}
                 </button>
@@ -6930,7 +6944,7 @@ function StorefrontSession() {
       )}
 
       {promoPickerOpen && pendingPromo && (
-        <div className="sf-modalOverlay" onClick={closePromoPicker}>
+        <div className="sf-modalOverlay" onClick={cancelPromo}>
           <div
             className="sf-modalCard sf-promoPickerModal"
             onClick={(event) => event.stopPropagation()}
@@ -6943,7 +6957,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={closePromoPicker}
+                onClick={cancelPromo}
                 aria-label={sfText("Cerrar")}
               >
                 x
@@ -7019,7 +7033,7 @@ function StorefrontSession() {
             </div>
 
             <div className="sf-productPickerActions">
-              <button type="button" className="sf-secondaryBtn" onClick={closePromoPicker}>
+              <button type="button" className="sf-secondaryBtn" onClick={cancelPromo}>
                 {sfText("Volver al menú")}
               </button>
               <button type="button" className="sf-primaryBtn" onClick={confirmPromoPicker}>
@@ -7031,7 +7045,7 @@ function StorefrontSession() {
       )}
 
       {cartOpen && (
-        <div className="sf-modalOverlay" onClick={() => setCartOpen(false)}>
+        <div className="sf-modalOverlay" onClick={leaveCart}>
           <div
             className="sf-modalCard sf-cartModal"
             onClick={(event) => event.stopPropagation()}
@@ -7050,7 +7064,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={() => setCartOpen(false)}
+                onClick={leaveCart}
                 aria-label={sfText("Cerrar")}
               >
                 x
@@ -7245,7 +7259,7 @@ function StorefrontSession() {
                     <div className="sf-cartMinimumNotice">
                       {sfText("Pedido mínimo")} {formatMoney(minimumPaymentAmount, currency)} {sfText("en productos, después de descuentos y sin portes. Faltan")} {formatMoney(minimumPaymentMissing, currency)}.
                       <div className="sf-cartMinimumActions">
-                        <button type="button" className="sf-primaryBtn" onClick={() => setCartOpen(false)}>{sfText("Seguir comprando")}</button>
+                        <button type="button" className="sf-primaryBtn" onClick={leaveCart}>{sfText("Seguir comprando")}</button>
                         {getStoreServiceMode(store, orderSelection) === "delivery" && storeAllowsPickup(store) && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>{sfText("Cambiar a recogida")}</button>}
                       </div>
                     </div>
@@ -7332,7 +7346,7 @@ function StorefrontSession() {
                     <button
                       type="button"
                       className="sf-cartContinueBtn"
-                      onClick={() => setCartOpen(false)}
+                      onClick={leaveCart}
                     >
                       {sfText("Seguir comprando")}
                     </button>
@@ -7408,7 +7422,7 @@ function StorefrontSession() {
       )}
 
       {checkoutProfileOpen && (
-        <div className="sf-modalOverlay" onClick={() => !checkoutLoading && setCheckoutProfileOpen(false)}>
+        <div className="sf-modalOverlay" onClick={() => !checkoutLoading && leaveContact()}>
           <div
             className="sf-modalCard sf-checkoutProfileModal"
             onClick={(event) => event.stopPropagation()}
@@ -7421,7 +7435,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={() => setCheckoutProfileOpen(false)}
+                onClick={leaveContact}
                 disabled={checkoutLoading}
                 aria-label={sfText("Cerrar")}
               >
@@ -7492,7 +7506,7 @@ function StorefrontSession() {
                 <button
                   type="button"
                   className="sf-secondaryBtn"
-                  onClick={() => setCheckoutProfileOpen(false)}
+                  onClick={leaveContact}
                   disabled={checkoutLoading}
                 >
                   {sfText("Volver")}
@@ -7511,7 +7525,7 @@ function StorefrontSession() {
       )}
 
       {halfModalOpen && (
-        <div className="sf-modalOverlay" onClick={() => setHalfModalOpen(false)}>
+        <div className="sf-modalOverlay" onClick={cancelHalf}>
           <div
             className="sf-modalCard sf-productModal sf-halfModal"
             onClick={(event) => event.stopPropagation()}
@@ -7524,7 +7538,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={() => setHalfModalOpen(false)}
+                onClick={cancelHalf}
                 aria-label={sfText("Volver al menú")}
               >
                 x
@@ -7693,7 +7707,7 @@ function StorefrontSession() {
                   <span>{sfText("Total")}</span>
                   <strong>{formatMoney(halfGrandTotal, currency)}</strong>
                 </div>
-                <button type="button" className="sf-secondaryBtn" onClick={() => setHalfModalOpen(false)}>
+                <button type="button" className="sf-secondaryBtn" onClick={cancelHalf}>
                   {sfText("Volver al menú")}
                 </button>
                 <button
@@ -7713,7 +7727,7 @@ function StorefrontSession() {
       )}
 
       {customModalOpen && (
-        <div className="sf-modalOverlay sf-modalOverlay--custom" onClick={() => setCustomModalOpen(false)}>
+        <div className="sf-modalOverlay sf-modalOverlay--custom" onClick={cancelCustom}>
           <div
             className={`sf-modalCard sf-productModal sf-customModal ${selectedCustomCategory && customVisualMode ? 'sf-customModal--visual' : ''}`}
             onClick={(event) => event.stopPropagation()}
@@ -7726,7 +7740,7 @@ function StorefrontSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={() => setCustomModalOpen(false)}
+                onClick={cancelCustom}
                 aria-label={sfText("Volver al menú")}
               >
                 x
@@ -8112,7 +8126,7 @@ function StorefrontSession() {
                     <span>{sfText("Total armado")}</span>
                     <strong>{formatMoney(customGrandTotal, currency)}</strong>
                   </div>
-                  <button type="button" className="sf-secondaryBtn" onClick={() => setCustomModalOpen(false)}>
+                  <button type="button" className="sf-secondaryBtn" onClick={cancelCustom}>
                     {sfText("Volver al menú")}
                   </button>
                   <button

@@ -27,6 +27,6 @@ Railway publicó primero el backend `f4eebff` y después el storefront `a5a6a6c`
 - Magic Pizza, sin radio configurado, admitió la dirección de Vigo escrita manualmente. La carta mostró la dirección sin complemento y, en otra prueba, con «2B».
 - La API de cobertura se comprobó sin coordenadas en las ocho sucursales activas con reparto habilitado. Cuatro no admitían pedidos y no se redirigieron a otra tienda. Dos requerían distancia y no confirmaron cobertura. Las otras dos admitieron la dirección manual con tarifa cero. Los 24 campos de configuración pública comparados en 11 negocios permanecieron iguales. Sin pedidos ni pagos.
 
-## Incidencia pendiente de revisión
+## Incidencia de teclado resuelta en [ENT-05](storefront-address-selection.md)
 
-En MyCrushPizza, seleccionar con flecha abajo y Enter inició la comprobación antes de que apareciera la dirección completa. Mostró un error de cobertura. Confirmar de nuevo con la sugerencia ya cargada permitió avanzar sin rellenar el complemento. La API indicó que falta la clave de geocodificación del servidor para direcciones manuales. Revisar la sincronización de Enter con Google Places y el tratamiento del texto manual sin omitir radios ni tarifas. Evidencias en `outputs/storefront-ent04-publicacion.json`, `outputs/ent04-coverage.json` y `outputs/ent04-production-config-check.json`.
+En la revisión de ENT-04, seleccionar con flecha abajo y Enter inició una comprobación prematura de cobertura. ENT-05 ya espera la dirección seleccionada. Sigue pendiente la credencial de servidor para el texto manual cuando se necesita distancia. Evidencias originales en `outputs/storefront-ent04-publicacion.json`, `outputs/ent04-coverage.json` y `outputs/ent04-production-config-check.json`.

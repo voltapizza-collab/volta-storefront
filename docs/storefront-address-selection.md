@@ -1,6 +1,6 @@
 # ENT-05 · Selección de la dirección y geocodificación manual
 
-12 de diciembre de 2026. Cambio local, pendiente de publicación.
+12 de diciembre de 2026. Publicada y verificada en producción.
 
 ## Comportamiento del formulario
 
@@ -25,3 +25,14 @@ Para habilitar el texto manual con distancia, configurar una credencial de servi
 - Google Places real en navegador, servidor local de cobertura y dos negocios simulados. Una selección con flecha abajo y Enter seguida de una confirmación envió una sola consulta con coordenadas y llegó a la carta. Se comprobó también la confirmación con un segundo Enter.
 - Con un radio de 5 km y tarifa de 2,50 €, Ourense pasó, Vigo quedó fuera y el texto sin coordenadas pidió elegir una sugerencia. Una tienda sin radio con tarifa fija aceptó la dirección manual con «2B».
 - 51 pruebas del storefront, 29 del backend, incluidas las del catálogo de avisos, y compilación con CI. La prueba de tarifa variable simula las respuestas del proveedor. No se crearon pedidos ni pagos.
+
+## Comprobación en producción
+
+Railway completó primero el backend `cc840eb` y después el storefront `510ec04`, que sirve `main.5cc10916.js`. Se activó el aviso del backoffice en cinco idiomas con `54ca76b` tras comprobar el formulario. Pasaron las 12 pruebas del catálogo.
+
+- MyCrushPizza mostró «Cargando dirección…» y deshabilitó la confirmación al seleccionar con flecha abajo y Enter. Al aparecer «Dirección seleccionada», un segundo Enter abrió Plaza Diario sin complemento ni error. El carrito mostró 10,99 € de producto, 2,50 € de envío y 13,49 € de total.
+- Desde el mismo carrito, Vigo quedó fuera del radio de 5 km. Escribir la dirección de Ourense sin seleccionar una sugerencia pidió elegirla de la lista. Se recuperó la recogida en Plaza Diario con un producto por 10,99 €.
+- Magic Pizza, sin radio configurado, aceptó la misma dirección de Vigo seleccionada con Enter. El botón de confirmación abrió la carta con el complemento «2B».
+- Pasaron 19 consultas de cobertura en ocho sucursales activas con reparto habilitado, incluidas las cuatro con recepción cerrada. La prueba de tarifa variable devolvió 3,90 € para una distancia estimada de 3,76 km. Se compararon 24 campos públicos en 11 negocios sin diferencias.
+
+Se mantiene la limitación del texto manual cuando el servidor necesita distancia. No se modificaron credenciales, reglas ni horarios. Sin pedidos ni pagos. El registro y las evidencias están en `outputs/storefront-ent05-publicacion.json`, `outputs/ent05-coverage.json` y `outputs/ent05-production-config-check.json`.

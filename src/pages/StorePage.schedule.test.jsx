@@ -46,6 +46,20 @@ async function openCart() {
   fireEvent.click(buttons[0]);
 }
 
+test("menu and cart show the same current cutoff and drop it when the store pauses", async () => {
+  const scheduled = availability;
+  availability = { ...availability, serviceOpen: true, requiresSchedule: false, serviceClosesAt: "2099-01-03T23:17:00.000Z" };
+  await openCart();
+  expect(await screen.findAllByText(/Pedidos inmediatos hasta las 00:17.*4 ene/)).toHaveLength(2);
+  availability = { ...scheduled, operationsPaused: true };
+  fireEvent(window, new Event("focus"));
+  await screen.findByText(/Servicio inmediato en pausa/);
+  expect(screen.queryByText(/Pedidos inmediatos hasta/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Programar y continuar" })).toBeEnabled();
+  expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
+  expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
+});
+
 test("off-hours checkout requires a selected slot; closing the modal cannot submit payment", async () => {
   await openCart();
   fireEvent.click(await screen.findByRole("button", { name: "Programar y continuar" }));

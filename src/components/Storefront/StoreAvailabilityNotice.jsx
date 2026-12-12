@@ -3,13 +3,39 @@ import { useEffect, useState } from "react";
 import api from "../../services/api";
 import "../../styles/StoreAvailabilityNotice.css";
 
+// The server clock is authoritative, even if the device's date or timezone is wrong.
+function untilClose(availability) {
+  const serverTime = Date.parse(availability?.serverTime);
+  return Date.parse(availability?.serviceClosesAt) - (Number.isFinite(serverTime) ? serverTime : Date.now());
+}
+
+export function serviceClosingLabel(availability) {
+  if (!availability?.serviceOpen || !availability.acceptingOrders || availability.operationsPaused ||
+      availability.hoursConfigured === false || !availability.timeZone) return "";
+  const end = Date.parse(availability.serviceClosesAt);
+  if (!(untilClose(availability) > 0)) return "";
+  try {
+    const timeZone = availability.timeZone;
+    const time = new Intl.DateTimeFormat(storefrontLocale, { timeZone, hour: "2-digit", minute: "2-digit" }).format(end);
+    const date = new Intl.DateTimeFormat(storefrontLocale, { timeZone, day: "numeric", month: "short" }).format(end);
+    return sfText("Pedidos inmediatos hasta las {} · {} ({})", time, date, timeZone);
+  } catch { return ""; }
+}
+
+export function refreshAtServiceClose(availability, onClose) {
+  const delay = untilClose(availability);
+  if (!availability?.serviceOpen || !(delay > 0) || delay > 2147483647) return undefined;
+  const timer = window.setTimeout(onClose, delay);
+  return () => window.clearTimeout(timer);
+}
+
 // Only the server decides opening hours, pauses and bookable slots.
 export function availabilityCopy(availability, error) {
   if (error) return { title: sfText("Disponibilidad sin confirmar"), detail: sfText("No pudimos comprobar los horarios. Vuelve a intentarlo.") };
   if (!availability || typeof availability.serviceOpen !== "boolean") return { title: sfText("Comprobando disponibilidad…"), detail: "" };
   if (availability.status === "hours_missing") return { title: sfText("Horario pendiente de confirmar"), detail: sfText("Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados.") };
   if (availability.acceptingOrders === false) return { title: sfText("Pedidos online cerrados"), detail: sfText("Esta tienda no admite pedidos online en este momento.") };
-  if (availability.serviceOpen) return { title: sfText("Disponible ahora"), detail: sfText("Puedes pedir para ahora.") };
+  if (availability.serviceOpen) return { title: sfText("Disponible ahora"), detail: serviceClosingLabel(availability) || sfText("Puedes pedir para ahora.") };
   const nextSlot = (availability.days || []).flatMap(day => day.slots || [])
     .filter(slot => Date.parse(slot.scheduledFor) > Date.now())
     .sort((a, b) => Date.parse(a.scheduledFor) - Date.parse(b.scheduledFor))[0];
@@ -76,6 +102,11 @@ export default function LiveStoreAvailability({ store, onAvailabilityChange }) {
     };
   }, [store.id, attempt, onAvailabilityChange]);
   const current = snapshot?.id === store.id ? snapshot : null;
+  useEffect(() => refreshAtServiceClose(current?.availability, () => {
+    setSnapshot(null);
+    onAvailabilityChange?.(store.id, null);
+    setAttempt(value => value + 1);
+  }), [current, store.id, onAvailabilityChange]);
   return <StoreAvailabilityNotice storeName={store.storeName || store.slug} availability={current?.availability}
     error={current?.error} onRetry={() => { setSnapshot(null); setAttempt(value => value + 1); }} />;
 }

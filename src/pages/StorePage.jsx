@@ -23,7 +23,7 @@ import "../styles/CatalogDesktop.css";
 import "../styles/StorefrontDark.css";
 import { STOREFRONT_MODE_THEMES } from "../constants/storefrontModes";
 import DeliveryMethodSelector from "../components/Storefront/DeliveryMethodSelector";
-import { StoreAvailabilityNotice } from "../components/Storefront/StoreAvailabilityNotice";
+import { StoreAvailabilityNotice, refreshAtServiceClose, serviceClosingLabel } from "../components/Storefront/StoreAvailabilityNotice";
 import ViewOrderButton from "../components/Storefront/ViewOrderButton";
 import OrderModeConfirmation from "../components/Storefront/OrderModeConfirmation";
 import CatalogNavigation, { CatalogFocusCategory, CatalogSearch, CatalogTools } from "../components/Storefront/CatalogNavigation";
@@ -259,41 +259,6 @@ const NON_INCENTIVE_LINE_TYPES = new Set([
 ]);
 const CUSTOM_CATEGORY_ORDER = ["SALSAS_CONDIMENTOS_BASES", "QUESOS", ...getTaxonomyCategories().map(row => row.key).filter(key => !["SALSAS_CONDIMENTOS_BASES", "QUESOS"].includes(key))];
 const INCENTIVE_TIME_ZONE = "Europe/Madrid";
-
-function formatCountdown(totalMinutes) {
-  if (totalMinutes <= 0) return sfText("Cerrando ahora");
-
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-
-  if (hours > 0 && minutes > 0) {
-    return sfText("Cierra en {}h {}m", hours, minutes);
-  }
-
-  if (hours > 0) {
-    return sfText("Cierra en {}h", hours);
-  }
-
-  return sfText("Cierra en {}m", minutes);
-}
-
-function buildClosingSnapshot(now, closeHour = 23, closeMinute = 30) {
-  const closingTime = new Date(now);
-  closingTime.setHours(closeHour, closeMinute, 0, 0);
-
-  const diffMs = closingTime.getTime() - now.getTime();
-  const diffMinutes = Math.max(Math.ceil(diffMs / 60000), 0);
-  const hours = Math.floor(diffMinutes / 60);
-  const minutes = diffMinutes % 60;
-  const countdownValue =
-    hours > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}m` : `${minutes}m`;
-
-  return {
-    countdownLabel: formatCountdown(diffMinutes),
-    countdownValue,
-    closingLabel: sfText("Hoy {}:{}", String(closeHour).padStart(2, "0"), String(closeMinute).padStart(2, "0")),
-  };
-}
 
 const SCHEDULE_DAYS_AHEAD = 5;
 function parseStoreTimeToMinutes(value) {
@@ -3207,55 +3172,6 @@ function StorefrontSession() {
   const phoneHref = storePhone
     ? `tel:${storefrontPhone(storePhone, partner?.country) || storePhone.replace(/[^\d+]/g, "")}`
     : null;
-  const deliveryLabel = useMemo(() => {
-    if (!partner) return sfText("Reparto activo");
-
-    if (partner.deliveryPricingMode === "VARIABLE") {
-      const baseFee = Number(partner.deliveryFeeBase || 0);
-      const baseKm = Number(partner.deliveryBaseKm || 0);
-
-      if (baseFee > 0 && baseKm > 0) {
-        return sfText("Reparto desde {} · {} km", formatMoney(baseFee, currency), baseKm);
-      }
-
-      if (baseFee > 0) {
-        return sfText("Reparto desde {}", formatMoney(baseFee, currency));
-      }
-
-      return sfText("Reparto variable");
-    }
-
-    const fixedFee = Number(partner.deliveryFeeFixed || 0);
-
-    if (fixedFee > 0) {
-      return sfText("Reparto {}", formatMoney(fixedFee, currency));
-    }
-
-    return sfText("Reparto activo");
-  }, [partner, currency]);
-  const deliveryMetaLabel = useMemo(() => {
-    if (!partner) return sfText("Modo activo");
-
-    const radiusKm = Number(partner.deliveryRadiusKm || 0);
-    const pricingLabel =
-      partner.deliveryPricingMode === "VARIABLE"
-        ? sfText("Tarifa variable")
-        : sfText("Tarifa fija");
-
-    if (radiusKm > 0) {
-      return `${pricingLabel} - ${radiusKm} km`;
-    }
-
-    return pricingLabel;
-  }, [partner]);
-  const countryBadgeLabel = useMemo(() => {
-    const countryCode = String(partner?.country || "").trim().toUpperCase();
-
-    if (!countryCode) return sfText("Zona activa");
-
-    return countryCode;
-  }, [partner?.country]);
-  const closingSnapshot = useMemo(() => buildClosingSnapshot(now), [now]);
   const refreshAvailability = useCallback(async () => {
     if (!store?.id) return null;
     const request = ++availabilityRequestRef.current;
@@ -3296,6 +3212,12 @@ function StorefrontSession() {
   useEffect(() => {
     if (scheduleOpen) refreshAvailability().catch(() => {});
   }, [scheduleOpen, refreshAvailability]);
+  useEffect(() => refreshAtServiceClose(availability, () => {
+    setAvailability(null);
+    refreshAvailability().catch(() => {});
+  }), [availability, refreshAvailability]);
+  const immediateServiceLabel = useMemo(() =>
+    availabilityError ? "" : serviceClosingLabel(availability), [availability, availabilityError]);
   const scheduleDays = availability?.days || [];
   const scheduleSlots = scheduleDays.find((day) => day.date === scheduleDate)?.slots || [];
   const scheduledSlot = scheduleDays.flatMap((day) => day.slots).find((slot) => slot.scheduledFor === scheduledAt);
@@ -3464,56 +3386,6 @@ function StorefrontSession() {
     store?.id,
     triggerReservationMissingShake,
   ]);
-
-  const utilityPills = useMemo(
-    () => [
-      {
-        key: "city",
-        tone: "neutral",
-        primary: store?.city || "Pizza Engine",
-        secondary: countryBadgeLabel,
-      },
-      {
-        key: "delivery",
-        tone: "neutral",
-        primary: deliveryLabel,
-        secondary: deliveryMetaLabel,
-      },
-      ...(reservationEnabled
-        ? [
-            {
-              key: "reservations",
-              tone: "accent live",
-              primary: sfText("Reserva"),
-              secondary: sfText("Hoy"),
-            },
-          ]
-        : []),
-      ...(availability?.hoursConfigured === false ? [] : [{
-        key: "closing",
-        tone: "dark live",
-        primary: sfText("Cierra en"),
-        secondary: closingSnapshot.countdownValue,
-      }]),
-    ],
-    [availability?.hoursConfigured, closingSnapshot, countryBadgeLabel, deliveryLabel, deliveryMetaLabel, reservationEnabled, store?.city]
-  );
-
-  useEffect(() => {
-    if (!partner && !store) return;
-
-    console.log("[StorePage] utility pills debug", {
-      storeCity: store?.city,
-      partnerCountry: partner?.country,
-      deliveryPricingMode: partner?.deliveryPricingMode,
-      deliveryRadiusKm: partner?.deliveryRadiusKm,
-      deliveryFeeFixed: partner?.deliveryFeeFixed,
-      deliveryFeeBase: partner?.deliveryFeeBase,
-      deliveryLabel,
-      deliveryMetaLabel,
-      utilityPills,
-    });
-  }, [deliveryLabel, deliveryMetaLabel, partner, store, utilityPills]);
 
   const selectedProduct = useMemo(() => {
     if (selectedProductSnapshot) return selectedProductSnapshot;
@@ -7444,7 +7316,9 @@ function StorefrontSession() {
                     ? availability?.operationsPaused
                       ? sfText("Servicio inmediato en pausa. Puedes pedir programando fecha y hora.")
                       : sfText("Fuera del horario de servicio. Elige fecha y hora para tu pedido programado antes de pagar.")
-                    : sfText("Pedido para el servicio actual"))}</p>
+                    : availabilityError ? sfText("Disponibilidad sin confirmar")
+                    : !availability ? sfText("Comprobando disponibilidad…")
+                    : immediateServiceLabel || sfText("Pedido para el servicio actual"))}</p>
                   {availabilityError && <p role="alert">{availabilityError}</p>}
                   <div className="sf-cartActions sf-cartActions--checkout">
                     <button

@@ -15,7 +15,7 @@ La disponibilidad y los requisitos para abrir recepción comparten la validació
 - Entrada y carta explican «Horario pendiente de confirmar». El carrito conserva sus productos, marca, moneda y destino; el pago y la confirmación de programación quedan deshabilitados.
 - El backoffice y el control compartido de recepción explican cómo resolverlo desde «Horarios», en ES/EN/IT/FR/PT, incluso para tiendas antiguas cuya recepción sigue habilitada.
 - Al guardar franjas válidas, la disponibilidad se recalcula. No se abre automáticamente la recepción ni se eliminan pausas o cierres.
-- Se oculta «Cierra en» cuando no hay horarios. El cálculo anterior de ese contador para tiendas con horarios no forma parte de este cambio y sigue pendiente de alinearse con el cierre real de cada sucursal.
+- Revisión del 13 de diciembre de 2026. El cálculo anterior de «Cierra en» solo alimentaba un registro de depuración. [INI-02](storefront-service-close.md) retira ese cálculo y muestra el cierre del turno real únicamente cuando procede.
 - Los resúmenes de mutaciones que no cargan la relación `hours` no inventan un estado de horario ausente; las lecturas completas sí calculan la disponibilidad.
 
 ## Impacto en producción, consulta de solo lectura

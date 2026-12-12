@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import LiveStoreAvailability, { availabilityCopy } from './StoreAvailabilityNotice';
+import LiveStoreAvailability, { availabilityCopy, serviceClosingLabel } from './StoreAvailabilityNotice';
 import api from '../../services/api';
 jest.mock('../../services/api', () => ({ __esModule: true, default: { get: jest.fn() } }));
 const open = { serviceOpen: true, acceptingOrders: true };
@@ -15,6 +15,34 @@ test('server states distinguish closed reception, pause and opening hours withou
   expect(availabilityCopy({ acceptingOrders:false, serviceOpen:false, status:'hours_missing', days:[] })).toEqual({
     title:'Horario pendiente de confirmar', detail:'Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados.',
   });
+});
+
+test('one closing instant is formatted in the store zone and only for available service', () => {
+  const future = { ...open, timeZone: 'Europe/Madrid', serviceClosesAt: '2099-01-03T23:17:00.000Z' };
+  expect(availabilityCopy(future).detail).toMatch(/00:17.*4 ene.*Europe\/Madrid/);
+  expect(availabilityCopy({ ...future, timeZone: 'UTC' }).detail).toMatch(/23:17.*3 ene.*UTC/);
+  expect(availabilityCopy(open).detail).toBe('Puedes pedir para ahora.');
+  expect(serviceClosingLabel({ ...future, serverTime: future.serviceClosesAt })).toBe('');
+  for (const change of [{ serviceOpen: false }, { operationsPaused: true }, { acceptingOrders: false },
+    { hoursConfigured: false }, { timeZone: 'bad/zone' }, { serviceClosesAt: 'invalid' }]) {
+    expect(serviceClosingLabel({ ...future, ...change })).toBe('');
+  }
+});
+
+test('at closing, the entrance refreshes availability before the normal 30s poll', async () => {
+  jest.useFakeTimers();
+  const remember = jest.fn();
+  api.get.mockResolvedValueOnce({ ...open, timeZone: 'UTC', serverTime: '2020-01-01T10:59:55Z', serviceClosesAt: '2020-01-01T11:00:00Z' })
+    .mockResolvedValueOnce({ ...open, serviceOpen: false, requiresSchedule: true });
+  const view = render(<LiveStoreAvailability store={{ id: 4 }} onAvailabilityChange={remember} />);
+  try {
+    await act(async () => {});
+    expect(screen.getByText(/Pedidos inmediatos hasta/)).toBeInTheDocument();
+    await act(async () => { jest.advanceTimersByTime(5000); });
+    expect(screen.getByText('Fuera de horario')).toBeInTheDocument();
+    expect(remember).toHaveBeenCalledWith(4, null);
+    expect(api.get).toHaveBeenCalledTimes(2);
+  } finally { view.unmount(); jest.useRealTimers(); }
 });
 
 test('next slot uses the server timezone and never offers expired slots', () => {

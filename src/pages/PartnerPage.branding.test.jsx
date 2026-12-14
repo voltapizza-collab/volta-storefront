@@ -31,6 +31,7 @@ test.each([
 
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
   useParams.mockReturnValue({ partnerSlug: partner.slug });
   useNavigate.mockReturnValue(navigate);
   api.get.mockResolvedValue(partner);
@@ -216,13 +217,80 @@ test("one schedulable store goes directly to its catalog without listing closed 
   expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-1");
 });
 
+test.each([2, 3])("%i eligible stores show directly without search or location", async count => {
+  const prior = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: jest.fn() } });
+  try {
+    entrance([...Array.from({ length: count }, (_, i) => branch(i+1)), branch(4, {active:false}), branch(5,{acceptingOrders:false})]);
+    expect(await screen.findAllByRole("button", { name: /Local / })).toHaveLength(count);
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText("Usar mi ubicación")).toBeNull();
+    expect(screen.queryByText("Ver más tiendas")).toBeNull();
+  } finally {
+    if (prior) Object.defineProperty(navigator, "geolocation", prior);
+    else delete navigator.geolocation;
+  }
+});
+
+const historyKey = "volta-pickup-stores:pizzeria-nueva";
+test("four branches use pages of three and remember only the explicit choice for this business", async () => {
+  const stores = [branch(1), branch(2), branch(3), branch(4)];
+  localStorage.setItem("volta-pickup-stores:other", '["store-2"]');
+  const first = entrance(stores);
+  await screen.findByRole("searchbox");
+  expect(screen.queryByText("Local 4")).toBeNull();
+  fireEvent.click(screen.getByText("Ver más tiendas"));
+  expect(screen.getAllByRole("button", { name: /Local / })).toHaveLength(1);
+  expect(screen.getByText("4 / 4")).toBeVisible();
+  fireEvent.click(screen.getByText("Anteriores"));
+  expect(screen.getByText("Local 1")).toBeVisible();
+  fireEvent.click(screen.getByText("Ver más tiendas"));
+  fireEvent.click(screen.getByText("Local 4"));
+  await screen.findByText("Disponible ahora");
+  expect(localStorage.getItem(historyKey)).toBe('["store-4"]');
+  first.unmount();
+  entrance(stores);
+  await screen.findByText("Disponible ahora");
+  expect(screen.getByText("Local 4")).toBeVisible();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.getByText("Enviar a casa")).toBeVisible();
+  fireEvent.click(screen.getByText("Otras tiendas"));
+  fireEvent.click(screen.getByText("Local 2"));
+  fireEvent.click(await screen.findByRole("button", { name: /Pedir en línea/ }));
+  expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-2");
+  expect(localStorage.getItem(historyKey)).toBe('["store-2","store-4"]');
+  expect(localStorage.getItem("volta-pickup-stores:other")).toBe('["store-2"]');
+});
+
+test("a previous choice that stopped taking orders does not force another store", async () => {
+  localStorage.setItem(historyKey, '["store-3","store-2"]');
+  entrance([branch(1), branch(2), branch(3, {acceptingOrders:false})]);
+  expect(await screen.findAllByRole("button", { name: /Local / })).toHaveLength(2);
+  expect(screen.queryByText("Local 3")).toBeNull();
+  expect(api.get).toHaveBeenCalledTimes(1);
+});
+
+test("corrupt or blocked storage cannot prevent branch selection", async () => {
+  localStorage.setItem(historyKey, "invalid");
+  entrance([branch(1), branch(2)]);
+  const item = await screen.findByText("Local 2");
+  const save = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    fireEvent.click(item);
+    await screen.findByText("Disponible ahora");
+    expect(screen.getByText("Local 2")).toBeVisible();
+  } finally { save.mockRestore(); }
+});
+
 test("ten branches share one searchable list and only the selected branch loads live slots", async () => {
   entrance([...Array.from({ length: 10 }, (_, i) => branch(i+1)), branch(11, { orderStatus:"outside_hours" })]);
   const input = await screen.findByRole("searchbox");
   expect(screen.queryByText("Local 11")).toBeNull();
   expect(api.get).toHaveBeenCalledTimes(1);
   fireEvent.change(input, {target:{value:"leon"}});
-  expect(screen.getAllByRole("button", {name:/Local /})).toHaveLength(10);
+  expect(screen.getAllByRole("button", {name:/Local /})).toHaveLength(3);
+  fireEvent.click(screen.getByText("Ver más tiendas"));
+  expect(screen.getByText("Local 6")).toBeVisible();
   fireEvent.change(input, {target:{value:"99999"}});
   expect(screen.getByText(/Sin coincidencias/)).toBeVisible();
   fireEvent.change(input, {target:{value:"24008"}});
@@ -237,19 +305,27 @@ test("ten branches share one searchable list and only the selected branch loads 
   }));
 });
 
-test("only a deliberate location request selects the nearest open branch and denial leaves manual search", async () => {
+test("location ranks open stores by distance without auto-selection and denial leaves manual search", async () => {
   const prior = Object.getOwnPropertyDescriptor(navigator, "geolocation");
   const locate = jest.fn().mockImplementationOnce((ok, fail) => fail()).mockImplementationOnce(ok =>
     ok({ coords: {latitude:42.019, longitude:-5.6} }));
   Object.defineProperty(navigator, "geolocation", {configurable:true, value:{getCurrentPosition:locate}});
   try {
-    entrance([branch(1), branch(2), branch(3, {latitude:42.019, acceptingOrders:false})]);
+    entrance([branch(1), branch(2), branch(3, {latitude:42.019, acceptingOrders:false}), branch(4,{latitude:null}), branch(5)]);
     const button = await screen.findByRole("button", {name:"Usar mi ubicación"});
     expect(locate).not.toHaveBeenCalled();
     fireEvent.click(button);
     expect(screen.getByText(/No pudimos localizarte/)).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toBeEnabled();
     fireEvent.click(button);
+    const ranked = screen.getAllByRole("button", {name:/Local /});
+    expect(ranked).toHaveLength(3);
+    expect(ranked[0]).toHaveTextContent("Local 2");
+    expect(ranked[0]).toHaveTextContent("0,1 km");
+    expect(ranked[2]).toHaveTextContent("Local 5");
+    expect(localStorage.getItem(historyKey)).toBeNull();
+    fireEvent.click(ranked[0]);
+    expect(localStorage.getItem(historyKey)).toBe('["store-2"]');
     fireEvent.click(await screen.findByRole("button",{name:/Pedir en línea/}));
     expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-2");
     expect(api.get.mock.calls.map(([url])=>url)).toEqual(["/partners/pizzeria-nueva","/api/checkout/availability/2"]);

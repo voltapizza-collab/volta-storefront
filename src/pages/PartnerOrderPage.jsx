@@ -1,5 +1,6 @@
 import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
+import { readRecentStores, rememberStore } from "../utils/recentStores";
 import { formatMoney } from "../utils/storefrontMoney";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -205,19 +206,9 @@ function PartnerOrderSession() {
     setSelectedStoreSlug("");
   }, [selectedStoreSlug, stores]);
 
-  const pickupHistoryKey = useMemo(
-    () => `volta-pickup-stores:${partnerSlug || "partner"}`,
-    [partnerSlug]
-  );
-
   useEffect(() => {
-    try {
-      const parsed = JSON.parse(window.localStorage.getItem(pickupHistoryKey) || "[]");
-      setRecentStoreSlugs(Array.isArray(parsed) ? parsed.filter(Boolean).slice(0, 3) : []);
-    } catch {
-      setRecentStoreSlugs([]);
-    }
-  }, [pickupHistoryKey]);
+    setRecentStoreSlugs(readRecentStores(partnerSlug));
+  }, [partnerSlug]);
 
   const pickupCities = useMemo(() => {
     const seen = new Set();
@@ -300,30 +291,11 @@ function PartnerOrderSession() {
     setSelectedStoreSlug("");
   }, []);
 
-  const rememberPickupStore = useCallback(
-    (storeSlug) => {
-      if (!storeSlug) return;
-
-      setRecentStoreSlugs((current) => {
-        const next = [storeSlug, ...current.filter((slug) => slug !== storeSlug)].slice(0, 3);
-
-        try {
-          window.localStorage.setItem(pickupHistoryKey, JSON.stringify(next));
-        } catch {
-          // Current session state is enough if storage is unavailable.
-        }
-
-        return next;
-      });
-    },
-    [pickupHistoryKey]
-  );
-
   const goToPickupStore = useCallback(
     (store, { replace = false } = {}) => {
       if (!store?.slug || !partner) return;
 
-      rememberPickupStore(store.slug);
+      setRecentStoreSlugs(rememberStore(partnerSlug, store.slug));
       setSelectedStoreSlug(store.slug);
       setPickupModalOpen(false);
       try {
@@ -346,7 +318,7 @@ function PartnerOrderSession() {
         },
       });
     },
-    [navigate, partner, partnerSlug, rememberPickupStore, checkoutResume]
+    [navigate, partner, partnerSlug, checkoutResume]
   );
 
   const continueSingleService = useCallback(() => {

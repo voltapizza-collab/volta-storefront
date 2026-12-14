@@ -6,6 +6,8 @@ export const storefrontCopy = {
   "Pedir en línea": ["Order online","Ordina online","Commander en ligne","Pedir online"],
   "Ver carta y programar": ["View menu and schedule","Vedi menu e programma","Voir la carte et programmer","Ver menu e agendar"],
   "Código postal, ciudad o tienda": ["Postcode, city or store","CAP, città o negozio","Code postal, ville ou établissement","Código postal, cidade ou loja"],
+  "Ver más tiendas": ["More stores","Altri punti vendita","Voir plus","Ver mais lojas"],
+  "Anteriores": ["Previous","Precedenti","Précédents","Anteriores"],
   "Usar mi ubicación": ["Use my location","Usa la mia posizione","Utiliser ma position","Usar a minha localização"],
   "Buscando…": ["Searching…","Ricerca…","Recherche…","A procurar…"],
   "No pudimos localizarte. Elige una tienda de la lista.": ["Location unavailable. Choose a store from the list.","Posizione non disponibile. Scegli un negozio dalla lista.","Position indisponible. Choisissez un établissement dans la liste.","Localização indisponível. Escolha uma loja da lista."],

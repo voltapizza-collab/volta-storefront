@@ -1,5 +1,6 @@
 import { useFunnel, useFunnelStep } from "./Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
+import { readRecentStores, rememberStore } from "../utils/recentStores";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useState } from "react";
 import PartnerLogo from "./PartnerLogo";
@@ -15,7 +16,7 @@ export default function StoreGate({ partner, store, ...props }) {
 
 function BusinessEntrance({ partner, store, loading = false, error = "" }) {
   const navigate = useNavigate();
-  const [pickedSlug, setPickedSlug] = useState("");
+  const [pickedSlug, setPickedSlug] = useState(() => readRecentStores(partner?.slug)[0] || "");
   const name = partner?.name || store?.storeName || partner?.slug || sfText("Pizzería");
   const canOrder = Boolean(partner?.slug && !loading && !error);
   const [availabilityByStore, setAvailabilityByStore] = useState({});
@@ -37,7 +38,7 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
   const targetStore = singleStore || choices.find(candidate => candidate.slug === pickedSlug) || catalogOnly;
   const choosing = choices.length > 1 && !targetStore;
   const closed = Array.isArray(partner?.stores) && !store && choices.length === 0;
-  const allowDeliverySearch = choosing && choices.some(candidate => candidate.deliveryEnabled !== false);
+  const allowDeliverySearch = choices.some(candidate => candidate.deliveryEnabled !== false);
   const availability = availabilityByStore[targetStore?.id];
   const canSchedule = !catalogOnly && availability?.acceptingOrders && availability?.requiresSchedule &&
     availability?.days?.some(day => day.slots?.some(slot => Date.parse(slot.scheduledFor) > Date.now()));
@@ -87,7 +88,13 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
             />
           )}
         </div>
-        {canOrder && choosing && <StorePicker stores={choices} onSelect={candidate => setPickedSlug(candidate.slug)} />}
+        {canOrder && choosing && (
+          <StorePicker key={JSON.stringify(choices.map(candidate => candidate.slug))} stores={choices}
+            onSelect={candidate => {
+              rememberStore(partner.slug, candidate.slug);
+              setPickedSlug(candidate.slug);
+            }} />
+        )}
         {canOrder && targetStore && !catalogOnly && (
           <LiveStoreAvailability key={targetStore.id} store={targetStore} onAvailabilityChange={rememberAvailability} />
         )}

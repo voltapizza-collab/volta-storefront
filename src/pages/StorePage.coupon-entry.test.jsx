@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import StorePage from "./StorePage";
 import api from "../services/api";
@@ -6,6 +6,7 @@ import api from "../services/api";
 jest.mock("../services/api", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("../utils/seo", () => ({ buildStorefrontSeo: () => ({}), usePublicSeo: () => {} }));
 let storefrontMode = 'commercial-light';
+let currency = 'EUR';
 jest.mock("react-router-dom", () => {
   const location = { pathname: "/test/centro", search: "", hash: "", state: null };
   const navigate = jest.fn();
@@ -15,16 +16,18 @@ jest.mock("react-router-dom", () => {
 
 beforeEach(() => {
   storefrontMode = 'commercial-light';
+  currency = "EUR";
   jest.clearAllMocks();
   window.localStorage.clear();
   window.sessionStorage.clear();
+  window.localStorage.setItem("volta_storefront_terms_2026-12-platform-identity-v4", "accepted");
   window.scrollTo = jest.fn();
   Element.prototype.scrollTo = jest.fn();
   window.localStorage.setItem("volta-repeat-cart-draft:test:centro", JSON.stringify({ items: [
     { id: "pizza-1", pizzaId: 1, name: "Margherita", qty: 1, unitPrice: 10, subtotal: 10, source: "menu", size: "M" },
   ] }));
   api.get.mockImplementation(async path => {
-    if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency: "EUR", storefrontMode };
+    if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency, storefrontMode };
     if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true }, menu: [] };
     return {};
   });
@@ -40,10 +43,41 @@ async function openCouponEntry() {
   return { trigger, dialog, input: within(dialog).getByRole("textbox", { name: "Código del cupón" }) };
 }
 
+const validCoupon = {
+  valid: true, status: "valid", message: "Descuento aplicado.", discount: 2,
+  coupon: { id: 20, code: "PROMO20", kind: "PERCENT", percent: 20 },
+};
+
+test.each(["min_not_met", "empty_cart", "no_eligible_products", "no_delivery_fee"])(
+  "%s keeps the coupon details open while a condition is pending", async status => {
+    api.post.mockResolvedValue({ ...validCoupon, status, valid: false, discount: 0, message: "Condición pendiente." });
+    const { dialog, input } = await openCouponEntry();
+    fireEvent.change(input, { target: { value: "promo20" } });
+    fireEvent.submit(input.closest("form"));
+    expect(await within(dialog).findByText("Condición pendiente.")).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(document.querySelector(".sf-cartModal")).toBeNull();
+  }
+);
+
+test("a late validation cannot close the form while the customer edits a new code", async () => {
+  let complete;
+  api.post.mockImplementation(path => path === "/api/coupons/validate"
+    ? new Promise(resolve => { complete = resolve; }) : Promise.resolve({}));
+  const { dialog, input } = await openCouponEntry();
+  fireEvent.change(input, { target: { value: "promo20" } });
+  fireEvent.submit(input.closest("form"));
+  await waitFor(() => expect(complete).toBeDefined());
+  fireEvent.change(input, { target: { value: "nuevo" } });
+  await act(async () => complete(validCoupon));
+  expect(dialog).toBeInTheDocument();
+  expect(input).toHaveValue("NUEVO");
+  expect(document.querySelector(".sf-cartModal")).toBeNull();
+});
+
 test.each(['commercial-light', 'commercial-dark', 'sepia'])("%s: footer opens code entry, applies and retains the coupon", async mode => {
   storefrontMode = mode;
-  api.post.mockResolvedValue({ valid: true, status: "valid", message: "Descuento aplicado.", discount: 2,
-    coupon: { id: 20, code: "PROMO20", kind: "PERCENT", percent: 20 } });
+  api.post.mockResolvedValue(validCoupon);
   const { trigger, dialog, input } = await openCouponEntry();
   expect(trigger.closest('.sf-shell')).toHaveClass('sf-shell--mode-commercial-light');
   if (mode === 'commercial-dark') {
@@ -60,15 +94,44 @@ test.each(['commercial-light', 'commercial-dark', 'sepia'])("%s: footer opens co
   fireEvent.change(input, { target: { value: " promo20 " } });
   fireEvent.submit(input.closest("form"));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/coupons/validate", expect.objectContaining({ code: "PROMO20", storeId: 1 })));
-  expect(await screen.findByText("Descuento aplicado.")).toBeInTheDocument();
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(screen.getByText("Cupón aplicado").closest('[role="status"]')).toHaveTextContent(/−2,00\s*€/);
+  expect(document.querySelector(".sf-cartModal")).toBeNull();
   expect(trigger).toHaveTextContent("−20%");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar", exact: true }));
   expect(screen.queryByRole("dialog", { name: "Condiciones de la oferta" })).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
   fireEvent.click(trigger);
   expect(screen.getByRole("dialog", { name: "Condiciones de la oferta" })).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Código del cupón" })).toHaveValue("PROMO20");
   expect(api.post.mock.calls.filter(([path]) => path === "/api/coupons/validate")).toHaveLength(1);
+});
+
+test("a successful retry leaves the catalog open and briefly confirms the discount in the store currency", async () => {
+  currency = "USD";
+  let attempts = 0;
+  api.post.mockImplementation(async path => {
+    if (path !== "/api/coupons/validate") return {};
+    if (++attempts === 1) throw new Error("offline");
+    return validCoupon;
+  });
+  const { dialog, input, trigger } = await openCouponEntry();
+  fireEvent.change(input, { target: { value: "promo20" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Validar cupón" }));
+  const retry = await within(dialog).findByRole("button", { name: "Reintentar" });
+  jest.useFakeTimers();
+  try {
+    await act(async () => fireEvent.click(retry));
+    expect(dialog).not.toBeInTheDocument();
+    expect(document.querySelector(".sf-cartModal")).toBeNull();
+    const notice = screen.getByText("Cupón aplicado").closest('[role="status"]');
+    expect(notice).toHaveTextContent(/2,00\s*(US\$|\$|USD)/);
+    act(() => jest.advanceTimersByTime(2999));
+    expect(notice).toHaveTextContent("Cupón aplicado");
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.queryByText("Cupón aplicado")).not.toBeInTheDocument();
+    expect(trigger).toHaveTextContent("−20%");
+    expect(attempts).toBe(2);
+  } finally { jest.useRealTimers(); }
 });
 
 test("an invalid code can be edited and closing the modal preserves the draft", async () => {

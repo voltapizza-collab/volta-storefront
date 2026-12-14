@@ -2380,6 +2380,7 @@ function StorefrontSession() {
   const [couponStatus, setCouponStatus] = useState("");
   const [couponInfoOpen, setCouponInfoOpen] = useState(false);
   const [couponInfoData, setCouponInfoData] = useState(null);
+  const [couponNotice, setCouponNotice] = useState(null);
   const [couponLoading, setCouponLoading] = useState(false);
   const [hasDeliveryFreeCouponAvailable, setHasDeliveryFreeCouponAvailable] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -4527,7 +4528,17 @@ function StorefrontSession() {
   }, []);
   const editCouponCode = value => { removeCouponFromCart(); setCouponCode(value.toUpperCase()); };
 
-  const applyCouponCode = useCallback(async (rawCode, { openInfo = true, openCartOnValid = false, retry = false } = {}) => {
+  useEffect(() => {
+    if (!couponNotice) return;
+    if (lsfSurfaceStickySuspended || lastAddedLine || couponNotice !== couponInfoData || couponNeedsValidation) {
+      setCouponNotice(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setCouponNotice(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [couponNotice, lsfSurfaceStickySuspended, lastAddedLine, couponInfoData, couponNeedsValidation]);
+
+  const applyCouponCode = useCallback(async (rawCode, { openInfo = true, retry = false } = {}) => {
     const code = String(rawCode || "").trim().toUpperCase();
     if (!code) return null;
     const key = code + ":" + couponContextKey;
@@ -4560,16 +4571,22 @@ function StorefrontSession() {
       setCouponResultKey(key);
       setCouponInfoData(data);
       setCouponStatus((storefrontLocale === "es" && data.message) || sfText("Cupón revisado."));
+      const discount = num(data.discount);
+      const applied = data.valid && discount > 0 && data.coupon?.code;
       setCart(current => {
         const products = current.filter(line => !isCouponCartLine(line));
-        if (!data.valid || num(data.discount) <= 0 || !data.coupon?.code) return products;
-        const discount = num(data.discount);
+        if (!applied) return products;
         return [...products, { cartLineId: "coupon-" + data.coupon.code, type: "COUPON", source: "coupon",
           couponId: data.coupon.id, couponCode: data.coupon.code, coupon: data.coupon,
           name: "Cupón " + data.coupon.code, category: "Descuento", size: data.coupon.title || "Oferta",
           qty: 1, price: -discount, subtotal: -discount, discount }];
       });
-      if (data.valid && openCartOnValid) setCartOpen(true);
+      // Background checks must not interrupt browsing or dismiss a reopened coupon.
+      if (openInfo && applied) {
+        setCouponInfoOpen(false);
+        setLastAddedLineId(null);
+        setCouponNotice(data);
+      }
     }, () => couponContextRef.current === key);
   }, [couponContextKey, couponCart, couponEligibleSubtotal, shippingBenefitFee, partner?.id, store?.id, store?.partnerId]);
 
@@ -6025,7 +6042,11 @@ function StorefrontSession() {
       <div className="sf-wrap sf-menu">
         <StoreAvailabilityNotice availability={availability} error={availabilityError}
           onRetry={() => refreshAvailability().catch(() => {})} />
-        <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine ? "sf-cartAdditionNotice" : undefined}>
+        <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine || couponNotice ? "sf-cartAdditionNotice" : undefined}>
+          {couponNotice && <>
+            <span><strong>{sfText("Cupón aplicado")}</strong><span>−{formatMoney(couponNotice.discount, currency)}</span></span>
+            <button type="button" onClick={() => setCouponNotice(null)} aria-label={sfText("Cerrar")}>×</button>
+          </>}
           {lastAddedLine && <>
             <span><strong>{sfText("Añadido al pedido")}</strong><span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span></span>
             <button type="button" onClick={() => setLastAddedLineId(null)} aria-label={sfText("Cerrar confirmación de producto añadido")}>×</button>
@@ -8684,18 +8705,7 @@ function StorefrontSession() {
           removeCouponFromCart();
           setCouponInfoOpen(false);
         }}
-        onValidate={async () => {
-          const result = await applyCouponCode(couponInfoData?.coupon?.code || couponCode, {
-            openInfo: false,
-            openCartOnValid: true,
-            retry: true,
-          });
-          const closableStatuses = new Set(["empty_cart", "waiting_for_cart"]);
-          if (result?.valid || closableStatuses.has(String(result?.status || "").toLowerCase())) {
-            setCouponInfoOpen(false);
-            if (result?.valid) setCartOpen(true);
-          }
-        }}
+        onValidate={() => applyCouponCode(couponInfoData?.coupon?.code || couponCode, { retry: true })}
       />
 
       <StorefrontTermsGateModal

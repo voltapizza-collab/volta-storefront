@@ -28,7 +28,7 @@ beforeEach(() => {
   ] }));
   api.get.mockImplementation(async path => {
     if (path === "/partners/test") return { id: 1, slug: "test", name: "Test", currency, storefrontMode };
-    if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true }, menu: [] };
+    if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", pickupEnabled: true, deliveryEnabled: true }, menu: [] };
     return {};
   });
   api.post.mockResolvedValue({ valid: false, status: "not_found", message: "No encontramos ese cupón." });
@@ -45,7 +45,7 @@ async function openCouponEntry() {
 
 const validCoupon = {
   valid: true, status: "valid", message: "Descuento aplicado.", discount: 2,
-  coupon: { id: 20, code: "PROMO20", kind: "PERCENT", percent: 20 },
+  coupon: { id: 20, code: "PROMO20", kind: "PERCENT", type: "FIXED_PERCENT", percent: 20 },
 };
 
 test.each(["min_not_met", "empty_cart", "no_eligible_products", "no_delivery_fee"])(
@@ -95,7 +95,7 @@ test.each(['commercial-light', 'commercial-dark', 'sepia'])("%s: footer opens co
   fireEvent.submit(input.closest("form"));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/coupons/validate", expect.objectContaining({ code: "PROMO20", storeId: 1 })));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
-  expect(screen.getByText("Cupón aplicado").closest('[role="status"]')).toHaveTextContent(/−2,00\s*€/);
+  expect(screen.getByText("Cupón aplicado").closest('[role="status"]')).toHaveTextContent("−20%");
   expect(document.querySelector(".sf-cartModal")).toBeNull();
   expect(trigger).toHaveTextContent("−20%");
   expect(screen.queryByRole("dialog", { name: "Condiciones de la oferta" })).not.toBeInTheDocument();
@@ -106,13 +106,64 @@ test.each(['commercial-light', 'commercial-dark', 'sepia'])("%s: footer opens co
   expect(api.post.mock.calls.filter(([path]) => path === "/api/coupons/validate")).toHaveLength(1);
 });
 
+test.each([
+  ["RANDOM_PERCENT", { kind: "PERCENT", variant: "RANGE", percent: 27, percentMin: 5, percentMax: 50, maxAmount: 2 }, /−27%/],
+  ["FIXED_AMOUNT", { kind: "AMOUNT", variant: "FIXED", amount: 2 }, /−2,00\s*€/],
+  ["SURPRISE_AMOUNT", { kind: "AMOUNT", variant: "FIXED", amount: 2 }, /−2,00\s*€/],
+])("%s uses the assigned benefit in the notice and footer", async (type, benefit, expected) => {
+  api.post.mockResolvedValue({ ...validCoupon, coupon: { id: 20, code: "PROMO", type, ...benefit } });
+  const { dialog, input, trigger } = await openCouponEntry();
+  fireEvent.change(input, { target: { value: "promo" } });
+  fireEvent.submit(input.closest("form"));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  const notice = screen.getByText("Cupón aplicado").closest('[role="status"]');
+  expect(notice).toHaveTextContent(expected);
+  expect(trigger).toHaveTextContent(expected);
+  expect(notice).not.toHaveTextContent(type === "RANDOM_PERCENT" ? "€" : "%");
+  expect(document.querySelector(".sf-cartModal")).toBeNull();
+});
+
+test.each([
+  ["delivery", 2.5],
+  ["delivery", 0],
+  ["pickup", 0],
+])("Delivery Free with %s and fee %s distinguishes activation from saving", async (serviceMode, fee) => {
+  if (serviceMode === "delivery") {
+    sessionStorage.setItem("volta_storefront_delivery_selection", JSON.stringify({
+      partnerSlug: "test", storeSlug: "centro", serviceMode, deliveryAddress: "Calle de prueba 1",
+      deliveryResolution: { deliveryFee: fee },
+    }));
+  }
+  api.post.mockResolvedValue({
+    valid: fee > 0, status: fee > 0 ? "valid" : "no_delivery_fee", discount: fee,
+    coupon: { id: 21, code: "ENVIO", type: "DELIVERY_FREE", kind: "AMOUNT", amount: 0 },
+  });
+  const { dialog, input, trigger } = await openCouponEntry();
+  fireEvent.change(input, { target: { value: "envio" } });
+  fireEvent.submit(input.closest("form"));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(api.post).toHaveBeenCalledWith("/api/coupons/validate", expect.objectContaining({ deliveryFee: fee }));
+  const notice = document.querySelector(".sf-cartAdditionNotice");
+  expect(notice).toHaveTextContent(fee ? "¡Envío gratis activado!" : "Cupón guardado");
+  expect(notice).not.toHaveTextContent(/[€%0-9]/);
+  expect(trigger).toHaveTextContent(fee ? "Envío gratis" : "Guardado");
+  if (!fee) {
+    expect(notice).toHaveTextContent("Se aplicará cuando el pedido tenga gastos de envío compatibles.");
+    expect(notice).not.toHaveTextContent("activado");
+    fireEvent.click(trigger);
+    expect(screen.getByRole("textbox", { name: "Código del cupón" })).toHaveValue("ENVIO");
+    expect(screen.getByText(/Cupón de envío guardado/)).toBeInTheDocument();
+  }
+  expect(document.querySelector(".sf-cartModal")).toBeNull();
+});
+
 test("a successful retry leaves the catalog open and briefly confirms the discount in the store currency", async () => {
   currency = "USD";
   let attempts = 0;
   api.post.mockImplementation(async path => {
     if (path !== "/api/coupons/validate") return {};
     if (++attempts === 1) throw new Error("offline");
-    return validCoupon;
+    return { ...validCoupon, coupon: { id: 20, code: "PROMO20", type: "FIXED_AMOUNT", kind: "AMOUNT", amount: 2 } };
   });
   const { dialog, input, trigger } = await openCouponEntry();
   fireEvent.change(input, { target: { value: "promo20" } });
@@ -129,7 +180,7 @@ test("a successful retry leaves the catalog open and briefly confirms the discou
     expect(notice).toHaveTextContent("Cupón aplicado");
     act(() => jest.advanceTimersByTime(1));
     expect(screen.queryByText("Cupón aplicado")).not.toBeInTheDocument();
-    expect(trigger).toHaveTextContent("−20%");
+    expect(trigger).toHaveTextContent(/−2,00\s*(US\$|\$|USD)/);
     expect(attempts).toBe(2);
   } finally { jest.useRealTimers(); }
 });

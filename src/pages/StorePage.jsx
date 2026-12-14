@@ -2104,6 +2104,30 @@ function formatPromoDate(value) {
   }).format(date);
 }
 
+const isSavedShippingCoupon = (data, fee) =>
+  fee <= 0 && data?.status === "no_delivery_fee" && isDeliveryFreeCouponData(data.coupon);
+
+const getCouponFeedback = (data, currency, extraDeliveryFee) => {
+  if (data.status === "no_delivery_fee") {
+    return {
+      title: sfText("Cupón guardado"),
+      detail: sfText("Se aplicará cuando el pedido tenga gastos de envío compatibles."),
+      label: sfText("Guardado"),
+    };
+  }
+  if (isDeliveryFreeCouponData(data.coupon)) {
+    return {
+      title: sfText("¡Envío gratis activado!"),
+      detail: extraDeliveryFee > 0 ? sfText("El reparto adicional cuesta {}.", formatMoney(extraDeliveryFee, currency)) : "",
+      label: sfText("Envío gratis"),
+    };
+  }
+  // The assigned percentage can differ from the effective discount due to caps and rounding.
+  const percent = data.coupon?.kind === "PERCENT" ? num(data.coupon.percent) : 0;
+  const label = percent > 0 ? sfText("−{}%", percent) : "−" + formatMoney(data.discount, currency);
+  return { title: sfText("Cupón aplicado"), detail: label, label };
+};
+
 const formatCouponBenefit = (coupon, currency) => {
   if (!coupon) return sfText("Sin beneficio disponible");
   if (isDeliveryFreeCouponData(coupon)) return sfText("Envío gratis");
@@ -4449,21 +4473,13 @@ function StorefrontSession() {
     () => cart.filter(line => isCouponCartLine(line) && !isShippingCouponCartLine(line)).reduce((sum, item) => sum + Math.abs(num(item.subtotal)), 0),
     [cart]
   );
-  const couponFooterPercent = useMemo(() => {
-    if (couponDiscountTotal <= 0 || couponEligibleSubtotal <= 0) return 0;
-    return Math.max(
-      1,
-      Math.min(99, Math.round((couponDiscountTotal / couponEligibleSubtotal) * 100))
-    );
-  }, [couponDiscountTotal, couponEligibleSubtotal]);
   const couponCart = useMemo(() => cart.filter(line => !isCouponCartLine(line)), [cart]);
   const activeCouponCode = selectedCouponCode || cart.find(isCouponCartLine)?.couponCode || "";
   const couponContextKey = JSON.stringify([partner?.id || store?.partnerId, store?.id, deliverySelectionKey, shippingBenefitFee, couponCart]);
   const currentCouponKey = activeCouponCode ? activeCouponCode + ":" + couponContextKey : "";
   couponContextRef.current = currentCouponKey;
   const couponNeedsValidation = Boolean(activeCouponCode && (couponLoading || couponResultKey !== currentCouponKey));
-  const shippingCouponSaved = !couponNeedsValidation && shippingBenefitFee <= 0 &&
-    couponInfoData?.status === "no_delivery_fee" && isDeliveryFreeCouponData(couponInfoData?.coupon);
+  const shippingCouponSaved = !couponNeedsValidation && isSavedShippingCoupon(couponInfoData, shippingBenefitFee);
   const couponBlocksPayment = Boolean(activeCouponCode && (couponNeedsValidation || (!couponInfoData?.valid && !shippingCouponSaved)));
   const selectedServiceMode = getStoreServiceMode(store, orderSelection);
   const shippingCouponDiscount = selectedServiceMode === "delivery" && !couponNeedsValidation && couponInfoData?.valid
@@ -4471,6 +4487,10 @@ function StorefrontSession() {
       cart.filter(isShippingCouponCartLine).reduce((sum, line) => sum + Math.abs(num(line.subtotal)), 0))))
     : 0;
   const hasDeliveryFreeCouponApplied = shippingCouponDiscount > 0;
+  const couponApplied = !couponNeedsValidation && couponInfoData?.valid && (hasDeliveryFreeCouponApplied || couponDiscountTotal > 0);
+  const couponFeedback = couponApplied || shippingCouponSaved
+    ? getCouponFeedback(couponInfoData, currency, roundMoney(deliveryCheckoutFee - shippingCouponDiscount)) : null;
+  const visibleCouponNotice = couponNotice === couponInfoData ? couponFeedback : null;
   const cartTotal = roundMoney(cartSubtotal + deliveryCheckoutFee - shippingCouponDiscount);
   const serviceModeIssue = (selectedServiceMode === "delivery" ? !storeAllowsDelivery(store) : !storeAllowsPickup(store))
     ? sfText("Esta modalidad no está disponible en esta tienda. Pulsa Cambiar modalidad para elegir otra opción.")
@@ -4582,7 +4602,7 @@ function StorefrontSession() {
           qty: 1, price: -discount, subtotal: -discount, discount }];
       });
       // Background checks must not interrupt browsing or dismiss a reopened coupon.
-      if (openInfo && applied) {
+      if (openInfo && (applied || isSavedShippingCoupon(data, shippingBenefitFee))) {
         setCouponInfoOpen(false);
         setLastAddedLineId(null);
         setCouponNotice(data);
@@ -6042,9 +6062,12 @@ function StorefrontSession() {
       <div className="sf-wrap sf-menu">
         <StoreAvailabilityNotice availability={availability} error={availabilityError}
           onRetry={() => refreshAvailability().catch(() => {})} />
-        <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine || couponNotice ? "sf-cartAdditionNotice" : undefined}>
-          {couponNotice && <>
-            <span><strong>{sfText("Cupón aplicado")}</strong><span>−{formatMoney(couponNotice.discount, currency)}</span></span>
+        <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine || visibleCouponNotice ? "sf-cartAdditionNotice" : undefined}>
+          {visibleCouponNotice && <>
+            <span>
+              <strong>{visibleCouponNotice.title}</strong>
+              {visibleCouponNotice.detail && <span>{visibleCouponNotice.detail}</span>}
+            </span>
             <button type="button" onClick={() => setCouponNotice(null)} aria-label={sfText("Cerrar")}>×</button>
           </>}
           {lastAddedLine && <>
@@ -6579,6 +6602,7 @@ function StorefrontSession() {
                   type="button"
                   className="sf-footerNavItem sf-footerNavItem--coupons"
                   aria-label={sfText("Cupones: introducir o validar código")}
+                  aria-description={couponFeedback?.label}
                   aria-haspopup="dialog"
                   aria-expanded={couponInfoOpen}
                   onClick={() => setCouponInfoOpen(true)}
@@ -6587,7 +6611,7 @@ function StorefrontSession() {
                     <FooterPercentIcon />
                   </span>
                   <span className="sf-footerNavLabel">
-                    {hasDeliveryFreeCouponApplied ? sfText("Envío gratis") : couponFooterPercent > 0 ? sfText("−{}%", couponFooterPercent) : sfText("Cupones")}
+                    {couponFeedback?.label || sfText("Cupones")}
                   </span>
                 </button>
               )}
@@ -6688,37 +6712,17 @@ function StorefrontSession() {
               </button>
               <span
                 className={`sf-couponDockTicker ${
-                  couponFooterPercent > 0
-                    ? "is-applied"
-                    : hasDeliveryFreeCouponApplied
-                      ? "is-applied"
-                    : couponCode.trim()
-                      ? "is-ready"
-                      : ""
+                  couponApplied ? "is-applied" : couponCode.trim() ? "is-ready" : ""
                 }`}
                 aria-live="polite"
               >
                 <span>
-                  {hasDeliveryFreeCouponApplied
-                    ? sfText("ENVÍO GRATIS")
-                    : couponFooterPercent > 0
-                      ? sfText("−{}%", couponFooterPercent)
-                      : couponCode.trim()
-                        ? sfText("Validar")
-                        : hasDeliveryFreeCouponAvailable
-                          ? sfText("Cupones")
-                          : sfText("Cupones")}
+                  {couponFeedback?.label || (couponCode.trim() ? sfText("Validar") : sfText("Cupones"))}
                 </span>
                 <span>
-                  {hasDeliveryFreeCouponApplied
-                    ? sfText("Aplicado")
-                    : couponFooterPercent > 0
-                      ? sfText("Aplicado")
-                      : couponCode.trim()
-                        ? sfText("Validar")
-                        : hasDeliveryFreeCouponAvailable
-                          ? sfText("Envío gratis aquí")
-                          : sfText("Aquí")}
+                  {couponApplied ? sfText("Aplicado") : shippingCouponSaved ? sfText("Guardado")
+                    : couponCode.trim() ? sfText("Validar")
+                    : hasDeliveryFreeCouponAvailable ? sfText("Envío gratis aquí") : sfText("Aquí")}
                 </span>
               </span>
               {couponStatus && <small>{couponStatus}</small>}

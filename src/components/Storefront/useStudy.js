@@ -40,7 +40,8 @@ export default function useStudy(partnerId, storeId) {
       const { studyId } = state;
       try {
         const res = await fetch(endpoint + "count", {
-          ...options, method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+          // Allow Chrome to reuse CORS permission. The API never caches counts.
+          ...options, cache: "default", method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ studyId, partnerId, storeId, ...hit }),
         });
         if (res.status === 409 && state.studyId === studyId) clear();

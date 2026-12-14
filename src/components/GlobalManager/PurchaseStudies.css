@@ -34,6 +34,10 @@
 .study-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:18px 0 8px }
 .study-stats div { padding:14px; border-radius:12px; background:#f6f4fb; font-size:13px }
 .study-stats div:last-child { background:#e4f6ed; color:#155f45 }
+.gm-studies .study-blocks { width:100%; border-collapse:collapse; color:inherit; font-size:14px }
+.gm-studies .study-blocks :is(th,td) { text-align:right; padding:9px 5px; border-bottom:1px solid #e6e1ef; font-variant-numeric:tabular-nums }
+.gm-studies .study-blocks th:first-child { text-align:left }
+.gm-studies .study-blocks small { display:block; font-weight:400 }
 .study-stats b { display:block; font-size:25px; margin-top:5px }
 .gm-studies summary { cursor:pointer; font-size:14px }
 .gm-studies details a { padding:5px 0 }

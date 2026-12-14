@@ -26,6 +26,8 @@ test("active study without journey consent sends only counters, opt-out persists
   const [url,opt]=posts()[0];
   expect(url).toMatch(/storefront-studies\/count$/);
   expect(opt.credentials).toBe("omit");
+  expect(opt.cache).toBe("default");
+  expect(fetch.mock.calls[0][1].cache).toBe("no-store");
   expect(opt.referrerPolicy).toBe("no-referrer");
   expect(JSON.parse(opt.body)).toEqual({partnerId:1,storeId:2,studyId:11,mode:"pickup",step:"menu",reason:null});
   expect(sessionStorage.length).toBe(0);

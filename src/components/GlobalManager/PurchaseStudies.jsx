@@ -130,13 +130,20 @@ function Report({study, partners, revision}) {
   if (!data) return <p role="status">Cargando informe…</p>;
   if (data.error) return <p role="alert">No se pudo consultar el informe. <button onClick={()=>{set({});retry(n => n + 1);}}>Quitar filtros</button></p>;
   const c = data.consented;
-  const totals = {}, reasons = {}, back = {};
+  const totals = {}, patterns = new Map(), back = {};
   for (const row of data.daily) {
     const step = returns[row.step] ? "menu" : row.step;
     if (returns[row.step]) back[row.step] = (back[row.step] || 0) + row.total;
     totals[step] = (totals[step] || 0) + row.total;
-    if (row.reason) reasons[row.reason] = (reasons[row.reason] || 0) + row.total;
+    if (row.reason) {
+      const key = step + "/" + row.reason;
+      const pattern = patterns.get(key) || {key, step, reason:row.reason, days:new Set(), total:0};
+      pattern.days.add(row.localDay);
+      pattern.total += row.total;
+      patterns.set(key, pattern);
+    }
   }
+  const blocks = [...patterns.values()].sort((a,b) => b.days.size - a.days.size || b.total - a.total);
   const max = Math.max(1,...Object.values(totals));
   const rows = data.steps.filter(step=>totals[step]);
   return <>
@@ -172,10 +179,15 @@ function Report({study, partners, revision}) {
           <div><i style={{width:100*totals[k]/max+"%"}} /></div><b>{number(totals[k])}</b></div>)}
         <h4>Vueltas a la carta</h4>
         {Object.keys(returns).map(k=><div className="studies-head" key={k}>{returns[k]}<b>{number(back[k] || 0)}</b></div>)}
-        <h4>Bloqueos observados</h4>
-        <p>Un aviso puede resolverse durante la compra.</p>
-        {!Object.keys(reasons).length && <p>Sin bloqueos registrados.</p>}
-        {Object.entries(reasons).sort((a,b)=>b[1]-a[1]).map(([k,n])=><div className="studies-head" key={k}>{k === "minimum" ? "Pedido mínimo" : labels[k]}<b>{number(n)}</b></div>)}
+        <h4>Bloqueos por pantalla</h4>
+        <p>Primero se muestran los que aparecen en más días del periodo. Un aviso puede resolverse durante la compra.</p>
+        {!blocks.length ? <p>Sin bloqueos registrados.</p> :
+          <table className="study-blocks">
+            <thead><tr><th>Paso y motivo</th><th>Días</th><th>Veces</th></tr></thead>
+            <tbody>{blocks.map(({key,step,reason,days,total}) =>
+              <tr key={key}><th scope="row">{labels[step]}<small>{reason === "minimum" ? "Pedido mínimo" : labels[reason]}</small></th>
+                <td>{number(days.size)}</td><td>{number(total)}</td></tr>)}</tbody>
+          </table>}
       </div>
       <div className="study-path"><h3>Recorridos con permiso</h3>
         <p>Solo recorridos iniciados en el intervalo, según su estado al cierre del periodo. Los totales de acciones incluyen también a quienes colaboran.</p>

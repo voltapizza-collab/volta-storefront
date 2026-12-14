@@ -14,6 +14,21 @@ const list = {
 const data = {zone:list.zone, start:study.startsAt, cutoff:now, from:"2026-12-14", to:"2026-12-14",
   daily:[{step:"return_contact",total:3}],steps:["menu"],orders:2,consented:{journeys:0}};
 
+test("recurring blocks rank by distinct days per step, then frequency, even across modes",async()=>{
+  api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,daily:[
+    {localDay:"2026-12-14",step:"submit",reason:"technical",total:8},
+    {localDay:"2026-12-14",step:"checkout",reason:"technical",total:1},
+    {localDay:"2026-12-14",step:"cart",mode:"pickup",reason:"minimum",total:1},
+    {localDay:"2026-12-14",step:"cart",mode:"delivery",reason:"minimum",total:3},
+    {localDay:"2026-12-15",step:"cart",reason:"minimum",total:2},
+  ]}:{...list,studies:[{...study,stoppedAt:now}]}}));
+  render(<PurchaseStudies/>);
+  const rows = await screen.findAllByRole("row");
+  expect(rows.map(row=>row.textContent)).toEqual([
+    "Paso y motivoDíasVeces","CarritoPedido mínimo26","Envío del pedidoError técnico18","ContinuarError técnico11"
+  ]);
+});
+
 test("a single switch starts Volta without a tenant, filters only reports and retains history on stop",async()=>{
   let studies=[];
   api.get.mockImplementation(async url=>({data:url.endsWith("report")?data:{...list,studies}}));

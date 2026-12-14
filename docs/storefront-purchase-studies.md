@@ -23,3 +23,20 @@ El contador acepta códigos cerrados. No guarda eventos individuales, contenido 
 Antes de publicar, revisar con el responsable de privacidad el uso de estadísticas conjuntas, los avisos y la retención. Aplicar la migración `20261214100000_storefront_studies` y publicar el backend antes del storefront. Verificar los dos despliegues antes de habilitar la nota de novedades. El inicio de un estudio es una acción independiente.
 
 En una base de pruebas aislada, comprobar el acceso de administrador y el rechazo de otros roles, dos marcas bajo el mismo estudio, la exclusión voluntaria, las vueltas a la carta, el CSV, el cierre y el rechazo de acciones tardías. Comprobar que la compra sigue operativa si falla la medición. No usar credenciales de producción en pruebas. Si el acceso devuelve `admin_access_not_configured`, comprobar en el proceso del backend las variables `VOLTA_ADMIN_USERNAME` y `VOLTA_ADMIN_PASSWORD_HASH`. La validación de la contraseña ocurre después.
+
+## Detección de problemas repetidos
+
+El informe agrupa cada motivo por pantalla y cuenta en cuántos días distintos aparece. Se ordena primero por días y después por número de avisos. Un mismo aviso que aparece dos veces el lunes y tres veces el martes suma dos días y cinco avisos. La columna de días permite separar picos de problemas persistentes. Para decidir qué cambiar, comprobar la modalidad, contrastar varias semanas y reproducir el caso antes de atribuir una causa. El CSV conserva el detalle diario agregado.
+
+## Tráfico de MET-02
+
+Prueba local del 14 de diciembre de 2026 con Chrome, HTTP/1.1 en dos orígenes, rutas reales de Express y respuestas simuladas de base de datos. Se simularon la entrada y el paso a una tienda durante menos de un minuto. Solo se contabilizó el tráfico HTTP adicional del control y los contadores, incluidas las cabeceras.
+
+| Estado | Consultas de estado | Permisos CORS | Acciones enviadas | Entrada al servidor | Salida del servidor |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Apagado | 2 | 0 | 0 | 1.218 B | 752 B |
+| Activo con 15 acciones | 2 | 1 | 15 | 12.039 B | 5.376 B |
+
+Al reutilizar durante diez minutos el permiso CORS de los contadores, las 15 comprobaciones previas de la simulación se redujeron a una. Las respuestas y los contadores no se almacenan en la caché del navegador. La consulta del estado se realiza al entrar, al cambiar de tienda y en la siguiente acción si pasó más de un minuto. Una pestaña inactiva no sondea el estado. El servidor recuerda durante diez segundos la ausencia de estudio y vacía ese dato al iniciar uno. Verifica cada escritura contra el estudio vigente.
+
+Con la [tarifa de red de Railway](https://docs.railway.com/pricing/plans) de 0,05 USD por GB, 100.000 recorridos como el simulado supondrían unos 0,025 USD en salida HTTP de estos endpoints con la función activa. Es una proyección orientativa. Excluye la descarga de la aplicación, la apertura de informes, MET-01, TLS, base de datos, cómputo y almacenamiento. Los tiempos, el protocolo y el navegador pueden cambiar el resultado. Revisar uso real de CPU, consultas y errores del backend durante la primera ventana de medición.

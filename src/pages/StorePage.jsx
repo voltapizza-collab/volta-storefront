@@ -835,7 +835,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
     const opener = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const initialFocus = modalRef.current?.querySelector("input") || modalRef.current?.querySelector("button");
+    const initialFocus = modalRef.current?.querySelector("input[data-entry]") || modalRef.current?.querySelector("button");
     initialFocus?.focus({ preventScroll: true });
     const keydown = event => {
       if (event.key === "Escape") {
@@ -843,7 +843,7 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
         event.stopPropagation();
         closeRef.current?.();
       } else if (event.key === "Tab") {
-        const controls = modalRef.current?.querySelectorAll("button:not(:disabled), input:not(:disabled), a[href]");
+        const controls = modalRef.current?.querySelectorAll("button:not(:disabled), input:not(:disabled), summary, a[href]");
         const first = controls?.[0], last = controls?.[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault(); last?.focus();
@@ -880,8 +880,6 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
   if (!open || (!validation && !onCodeChange)) return null;
 
   const coupon = data.coupon;
-  const severity =
-    secondsLeft == null ? "ok" : secondsLeft <= 15 * 60 ? "critical" : secondsLeft <= 2 * 60 * 60 ? "warning" : "ok";
   const readableStatus = {
     valid: sfText("APLICADO"),
     empty_cart: sfText("LISTO PARA PRODUCTOS"),
@@ -900,96 +898,71 @@ export function CouponInfoModal({ open, onClose, onRemove, onValidate, onChooseP
     not_found: sfText("NO ENCONTRADO"),
   }[String(data.status || "").toLowerCase()] || sfText("Revisa el estado del cupón.");
   const pendingStatuses = new Set(["empty_cart", "waiting_for_cart", "min_not_met", "no_delivery_fee", "no_eligible_products"]);
-  const statusTone = data.valid ? "is-valid" : pendingStatuses.has(String(data.status || "").toLowerCase()) ? "is-pending" : "is-invalid";
-  const discountPreview = (() => {
-    if (!coupon) return formatMoney(0, currency);
-    if (data.valid) return formatMoney(num(data.discount), currency);
-    if (isDeliveryFreeCouponData(coupon)) return sfText("Envío gratis");
-    if (coupon.kind === "AMOUNT") return formatMoney(num(data.discountPotential ?? coupon.amount), currency);
-    if (coupon.kind === "PERCENT") return `${num(coupon.percent)}%`;
-    return formatMoney(num(data.discountPotential || data.discount), currency);
-  })();
-  const discountLabel = data.valid ? sfText("Descuento aplicado") : sfText("Descuento aplicable");
+  const pending = pendingStatuses.has(data.status);
+  const review = Boolean(coupon && (data.valid || pending));
+  const showCart = data.valid || data.status === "no_delivery_fee";
+  const action = showCart ? onCart : pending ? onChooseProducts : onValidate;
+  const actionLabel = showCart ? sfText("Ir al carrito") : pending ? sfText("Elegir productos") : sfText("Reintentar");
+  const statusMessage = validating ? sfText("Comprobando tu descuento...")
+    : storefrontLocale === "es" && data.message ? data.message : readableStatus;
 
   return (
     <div className="sf-modalOverlay sf-centeredOverlay" onClick={onClose}>
       <div className="sf-modalCard sf-couponInfoModal" ref={modalRef} role="dialog" aria-modal="true" aria-labelledby={dialogId} onClick={(event) => event.stopPropagation()}>
-        <div className="sf-cartModalHead">
-          <div>
-            <span>{data.valid ? sfText("Cupón aplicado") : sfText("Cupones")}</span>
-            <h3 id={dialogId}>{validation ? sfText("Condiciones de la oferta") : sfText("Introduce tu cupón")}</h3>
-          </div>
-          <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
-            x
-          </button>
+        <div className="sf-couponHeader">
+          <h3 id={dialogId}>{validation ? sfText("Condiciones de la oferta") : sfText("Introduce tu cupón")}</h3>
+          <button type="button" className="sf-couponClose" onClick={onClose} aria-label={sfText("Cerrar")}>×</button>
         </div>
 
         {onCodeChange && <form className="sf-couponCodeForm" onSubmit={event => {
           event.preventDefault();
-          if (code.trim() && !validating) onSubmitCode?.(event);
+          if (code.trim() && !validating && !review) onSubmitCode?.(event);
         }}>
           <label htmlFor={`${dialogId}-code`}>{sfText("Código del cupón")}</label>
           <div className="sf-couponCodeForm__field">
-            <input id={`${dialogId}-code`} type="text" value={code} onChange={event => onCodeChange(event.target.value)}
+            <input data-entry={!review ? "" : undefined} id={`${dialogId}-code`} type="text" value={code} onChange={event => onCodeChange(event.target.value)}
               placeholder={sfText("Escribe o pega tu código")} autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="done" />
-            <button type="submit" className="sf-primaryBtn" disabled={validating || !code.trim()}>
+            {!validation && <button type="submit" className="sf-couponPrimary" disabled={validating || !code.trim()}>
               {validating ? sfText("Validando…") : sfText("Validar cupón")}
-            </button>
+            </button>}
           </div>
           {!validation && !validating && <p>{sfText("Comprueba tu código para ver el descuento y sus condiciones.")}</p>}
         </form>}
 
         {(validation || validating) && <div className="sf-couponInfoBody">
-          <div className={`sf-couponInfoStatus ${validating ? "is-pending" : statusTone}`} role="status" aria-live="polite">
-            <strong>{validating ? sfText("Comprobando tu descuento...") : storefrontLocale === "es" && data.message ? data.message : readableStatus}</strong>
-            {!validating && <span>{sfText("Estado:")} {readableStatus}</span>}
-          </div>
-
-          {coupon ? (
+          <p className="sf-couponInfoStatus" role="status" aria-live="polite">{statusMessage}</p>
+          {coupon && (
             <>
-              <div className={`sf-couponCodeHero${String(coupon.code || "").length > 16 ? " sf-couponCodeHero--long" : ""}`}>
-                <span>{sfText("Código del cupón")}</span>
-                <strong>{coupon.code}</strong>
-              </div>
               <div className="sf-couponSummary">
-                {coupon.id && <p><b>{sfText("Beneficio:")}</b> {formatCouponBenefit(coupon, currency)}</p>}
-                {coupon.expiresAt && <p><b>{sfText("Caduca:")}</b> {formatCouponExpiry(coupon.expiresAt)}</p>}
-                <p><b>{discountLabel}:</b> {discountPreview}</p>
+                {!onCodeChange && <p><b>{sfText("Código del cupón")}</b> {coupon.code}</p>}
+                {(!data.valid || coupon.kind === "PERCENT" || isDeliveryFreeCouponData(coupon)) &&
+                  <p><b>{sfText("Beneficio:")}</b> {formatCouponBenefit(coupon, currency)}</p>}
+                {data.valid && <p><b>{sfText("Descuento aplicado")}:</b> {formatMoney(num(data.discount), currency)}</p>}
+                {coupon.expiresAt && <p><b>{sfText("Caduca:")}</b> {formatCouponExpiry(coupon.expiresAt)}
+                  {secondsLeft != null && <> · <span>{formatCouponValidity(secondsLeft)}</span></>}
+                </p>}
               </div>
 
-              {coupon.expiresAt && (
-                <div className={`sf-couponTimer sf-couponTimer--${severity}`} role="status" aria-live="polite">
-                  <span>{sfText("Validez del cupón")}</span>
-                  <strong>{formatCouponValidity(secondsLeft)}</strong>
-                </div>
-              )}
-
-              <section className="sf-couponConditions" aria-label={sfText("Condiciones del cupón")}>
-              <h4>{sfText("Condiciones")}</h4>
-              <ul>
-                <li>{sfText("Válido por")} <b>{sfText("1 cupón por pedido")}</b> {sfText("y")} <b>{sfText("no acumulable")}</b> {sfText("con otros cupones.")}</li>
-                <li>{isDeliveryFreeCouponData(coupon) ? sfText("Elimina los gastos de envío.") : sfText("Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío.")}</li>
-                {num(coupon.minAmount) > 0 && <li>{sfText("Mínimo del cupón:")} <b>{formatMoney(num(coupon.minAmount), currency)}</b> {sfText("en productos compatibles, antes del descuento.")}</li>}
-                <li>{sfText("El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.")}</li>
-                <li>{sfText("Debe estar activo, dentro de horario y antes de su caducidad.")}</li>
-                <li>{sfText("Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.")}</li>
-              </ul>
-              </section>
+              <details key={coupon.code} className="sf-couponConditions">
+                <summary>{sfText("Condiciones del cupón")}</summary>
+                <ul>
+                  <li>{sfText("Válido por")} <b>{sfText("1 cupón por pedido")}</b> {sfText("y")} <b>{sfText("no acumulable")}</b> {sfText("con otros cupones.")}</li>
+                  <li>{isDeliveryFreeCouponData(coupon) ? sfText("Elimina los gastos de envío.") : sfText("Se aplica a productos sin oferta. No se acumula con Top Deals, Promos, Boost ni recompensas; tampoco descuenta el envío.")}</li>
+                  {num(coupon.minAmount) > 0 && <li>{sfText("Mínimo del cupón:")} <b>{formatMoney(num(coupon.minAmount), currency)}</b> {sfText("en productos compatibles, antes del descuento.")}</li>}
+                  <li>{sfText("El pedido mínimo se comprueba sobre los productos, después de sus descuentos y sin portes. El descuento de envío no reduce ese importe.")}</li>
+                  <li>{sfText("Debe estar activo, dentro de horario y antes de su caducidad.")}</li>
+                  <li>{sfText("Con tarjeta, el uso se registra al confirmar el pago. En efectivo, al confirmar el pedido.")}</li>
+                </ul>
+              </details>
             </>
-          ) : (
-            <p>{sfText("Introduce un código válido para ver las condiciones y aplicar el descuento.")}</p>
           )}
         </div>}
 
-        {validation && <div className="sf-cartActions sf-couponInfoActions">
-          <button type="button" className="sf-primaryBtn" onClick={data.valid || data.status === "no_delivery_fee" ? onCart : pendingStatuses.has(data.status) ? onChooseProducts : onValidate} disabled={validating}>
-            {validating ? sfText("Validando...") : data.valid || data.status === "no_delivery_fee" ? sfText("Ir al carrito") : pendingStatuses.has(data.status) ? sfText("Elegir productos") : sfText("Reintentar")}
+        {validation && <div className="sf-couponInfoActions">
+          <button type="button" className="sf-couponPrimary" onClick={action} disabled={validating}>
+            {validating ? sfText("Validando...") : actionLabel}
           </button>
-          {data && (
-            <button type="button" className="sf-secondaryBtn" onClick={onRemove}>
-              {sfText("Quitar cupón")}
-            </button>
-          )}
+          <button type="button" className="sf-couponRemove" onClick={onRemove}>{sfText("Quitar cupón")}</button>
         </div>}
       </div>
     </div>
@@ -2107,7 +2080,17 @@ function formatPromoDate(value) {
 const isSavedShippingCoupon = (data, fee) =>
   fee <= 0 && data?.status === "no_delivery_fee" && isDeliveryFreeCouponData(data.coupon);
 
+const isSavedProductCoupon = data =>
+  Boolean(data?.coupon?.code && !data.valid && ["empty_cart", "waiting_for_cart"].includes(data.status));
+
 const getCouponFeedback = (data, currency, extraDeliveryFee) => {
+  if (isSavedProductCoupon(data)) {
+    return {
+      title: sfText("Cupón guardado"),
+      detail: sfText("Añade productos sin oferta para aplicar el descuento."),
+      label: sfText("Guardado"),
+    };
+  }
   if (data.status === "no_delivery_fee") {
     return {
       title: sfText("Cupón guardado"),
@@ -2156,7 +2139,6 @@ const formatCouponExpiry = (value) => {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
   }).format(date);
 };
 
@@ -4488,7 +4470,8 @@ function StorefrontSession() {
     : 0;
   const hasDeliveryFreeCouponApplied = shippingCouponDiscount > 0;
   const couponApplied = !couponNeedsValidation && couponInfoData?.valid && (hasDeliveryFreeCouponApplied || couponDiscountTotal > 0);
-  const couponFeedback = couponApplied || shippingCouponSaved
+  const couponSaved = shippingCouponSaved || (!couponNeedsValidation && isSavedProductCoupon(couponInfoData));
+  const couponFeedback = couponApplied || couponSaved
     ? getCouponFeedback(couponInfoData, currency, roundMoney(deliveryCheckoutFee - shippingCouponDiscount)) : null;
   const visibleCouponNotice = couponNotice === couponInfoData ? couponFeedback : null;
   const cartTotal = roundMoney(cartSubtotal + deliveryCheckoutFee - shippingCouponDiscount);
@@ -4602,7 +4585,7 @@ function StorefrontSession() {
           qty: 1, price: -discount, subtotal: -discount, discount }];
       });
       // Background checks must not interrupt browsing or dismiss a reopened coupon.
-      if (openInfo && (applied || isSavedShippingCoupon(data, shippingBenefitFee))) {
+      if (openInfo && (applied || isSavedProductCoupon(data) || isSavedShippingCoupon(data, shippingBenefitFee))) {
         setCouponInfoOpen(false);
         setLastAddedLineId(null);
         setCouponNotice(data);
@@ -6720,7 +6703,7 @@ function StorefrontSession() {
                   {couponFeedback?.label || (couponCode.trim() ? sfText("Validar") : sfText("Cupones"))}
                 </span>
                 <span>
-                  {couponApplied ? sfText("Aplicado") : shippingCouponSaved ? sfText("Guardado")
+                  {couponApplied ? sfText("Aplicado") : couponSaved ? sfText("Guardado")
                     : couponCode.trim() ? sfText("Validar")
                     : hasDeliveryFreeCouponAvailable ? sfText("Envío gratis aquí") : sfText("Aquí")}
                 </span>

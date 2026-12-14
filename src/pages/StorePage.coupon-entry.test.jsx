@@ -48,7 +48,32 @@ const validCoupon = {
   coupon: { id: 20, code: "PROMO20", kind: "PERCENT", type: "FIXED_PERCENT", percent: 20 },
 };
 
-test.each(["min_not_met", "empty_cart", "no_eligible_products", "no_delivery_fee"])(
+test.each(["empty_cart", "waiting_for_cart"])("%s saves the coupon and returns to the menu without an extra click", async status => {
+  localStorage.removeItem("volta-repeat-cart-draft:test:centro");
+  api.post.mockResolvedValue({
+    status, valid: false, discount: 0, message: "Cupón guardado. Añade productos sin oferta.",
+    coupon: { id: 21, code: "VOLTA", kind: "AMOUNT", amount: 5, expiresAt: "2027-12-31T19:24:00Z" },
+  });
+  const { dialog, input, trigger } = await openCouponEntry();
+  fireEvent.change(input, { target: { value: "volta" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Validar cupón" }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(screen.getByText("Cupón guardado").closest('[role="status"]')).toHaveTextContent("Añade productos sin oferta");
+  expect(screen.queryByText("Cupón aplicado")).not.toBeInTheDocument();
+  expect(trigger).toHaveTextContent("Guardado");
+  expect(trigger).toHaveFocus();
+  expect(document.querySelector(".sf-cartModal")).toBeNull();
+  fireEvent.click(trigger);
+  const review = screen.getByRole("dialog");
+  expect(within(review).getByRole("textbox")).toHaveValue("VOLTA");
+  expect(within(review).queryByRole("button", { name: "Validar cupón" })).not.toBeInTheDocument();
+  expect(within(review).getByText("Condiciones del cupón").closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(within(review).getByRole("button", { name: "Elegir productos" }));
+  expect(review).not.toBeInTheDocument();
+  expect(api.post.mock.calls.filter(([path]) => path === "/api/coupons/validate")).toHaveLength(1);
+});
+
+test.each(["min_not_met", "no_eligible_products", "no_delivery_fee"])(
   "%s keeps the coupon details open while a condition is pending", async status => {
     api.post.mockResolvedValue({ ...validCoupon, status, valid: false, discount: 0, message: "Condición pendiente." });
     const { dialog, input } = await openCouponEntry();

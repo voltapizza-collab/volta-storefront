@@ -170,36 +170,6 @@
 .sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .svb .svb-confirm { background: var(--sf-mode-accent); color: var(--sf-mode-on-accent); }
 .sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) :is(.sf-customStartCard > span, .sf-halfCard strong, .sf-customBaseSummary, .sf-customAccordionHead strong) { color: var(--sf-mode-ink); }
 
-/* Coupon content needs explicit surfaces: legacy nested text used black ink. */
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponInfoBody { color: var(--sf-mode-ink); }
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) :is(.sf-couponSummary, .sf-couponConditions, .sf-couponCodeHero) {
-  padding: 14px 16px; border: 1px solid var(--sf-mode-line); border-radius: 14px;
-  background: var(--sf-mode-soft); color: var(--sf-mode-ink); box-shadow: none;
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) :is(.sf-couponSummary p, .sf-couponConditions ul, .sf-couponConditions li) { color: var(--sf-mode-ink); line-height: 1.55; }
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) :is(.sf-couponSummary b, .sf-couponConditions b, .sf-couponCodeHero strong) { color: var(--sf-mode-ink); }
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponCodeHero span { color: var(--sf-mode-muted); }
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponConditions li + li { margin-top: 8px; }
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponInfoStatus {
-  background: var(--sf-mode-danger-bg); color: var(--sf-mode-danger-ink); border-color: var(--sf-mode-danger-line);
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponInfoStatus.is-valid {
-  background: var(--sf-mode-success-bg); color: var(--sf-mode-success-ink); border-color: var(--sf-mode-success-line);
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponInfoStatus.is-pending {
-  background: var(--sf-mode-warm); color: var(--sf-mode-warm-ink); border-color: var(--sf-mode-warm-line);
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponTimer {
-  background: var(--sf-mode-soft); color: var(--sf-mode-ink); border: 1px solid var(--sf-mode-line); box-shadow: none;
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponTimer--warning {
-  background: var(--sf-mode-warm); color: var(--sf-mode-warm-ink); border-color: var(--sf-mode-warm-line);
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-couponTimer--critical {
-  background: var(--sf-mode-danger-bg); color: var(--sf-mode-danger-ink); border-color: var(--sf-mode-danger-line);
-}
-.sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) :is(.sf-couponInfoStatus, .sf-couponTimer) :is(strong, span) { color: inherit; }
-
 /* Modal interiors must use the same palette as their shell, including empty and selected states.
    The repeat R intentionally inherits the shared commercial identity in every palette. */
 .sf-shell.sf-catalog:is(.sf-shell--mode-commercial-dark, .sf-shell--mode-sepia) .sf-schedule {

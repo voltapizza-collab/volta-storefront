@@ -117,6 +117,7 @@ export const storefrontCopy = {
   "Descuento aplicable": ["Available discount","Sconto disponibile","Remise disponible","Desconto disponível"],
   "¡Envío gratis activado!": ["Free delivery activated!","Consegna gratuita attivata!","Livraison offerte activée !","Entrega grátis ativada!"],
   "Guardado": ["Saved","Salvato","Enregistré","Guardado"],
+  "Añade productos sin oferta para aplicar el descuento.": ["Add full-price items to apply the discount.","Aggiungi prodotti non in offerta per applicare lo sconto.","Ajoutez des produits hors promotion pour appliquer la réduction.","Adicione produtos sem promoção para aplicar o desconto."],
   "Cupón guardado": ["Coupon saved","Buono salvato","Code enregistré","Cupão guardado"],
   "Se aplicará cuando el pedido tenga gastos de envío compatibles.": ["It will apply when the order has eligible delivery fees.","Si applicherà quando l’ordine avrà spese di consegna idonee.","Il s’appliquera si la commande comporte des frais de livraison éligibles.","Será aplicado quando o pedido tiver custos de entrega elegíveis."],
   "El reparto adicional cuesta {}.": ["Extra delivery costs {}.","La consegna aggiuntiva costa {}.","La livraison supplémentaire coûte {}.","A entrega adicional custa {}."],

@@ -83,23 +83,10 @@
 .sf-catalog :is(.sf-catalogNav, .sf-catalogFocusToolbar, .sf-catalogMobileToolbar, .sf-catalogSearch, .sf-catalogContext) :is(button,select,input,summary):focus-visible { outline: 3px solid #7c22ee; outline-offset: 2px; }
 .sf-catalog .sf-catalogSearch .sf-catalogSearch__field input:focus-visible { outline: none; }
 
-/* The footer opens a full-size coupon field instead of editing inside the navigation. */
-.sf-shell .sf-couponInfoModal { box-sizing: border-box; width: min(560px, 100%); max-height: calc(100dvh - 40px); overscroll-behavior: contain; }
-.sf-couponCodeForm { display: grid; gap: 8px; margin: 0; }
-.sf-couponCodeForm > label { color: #372348; font-size: 13px; font-weight: 700; }
-.sf-couponCodeForm__field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.sf-shell .sf-couponCodeForm input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; border: 1px solid #d3c2e6; border-radius: 12px; padding: 10px 12px; background: #fff; color: #372348; font: 600 16px/1.4 Arial, sans-serif; }
-.sf-shell .sf-couponCodeForm input:focus { outline: 2px solid #7c22ee; outline-offset: 2px; }
-.sf-shell .sf-couponCodeForm button { min-height: 48px; border: 0; border-radius: 12px; padding: 10px 16px; background: #6500d8; color: #fff; font: 700 14px/1.4 Arial, sans-serif; box-shadow: none; }
-.sf-shell .sf-couponCodeForm button:disabled { background: #e8e0f0; color: #776584; cursor: not-allowed; }
-.sf-couponCodeForm > p { margin: 0; color: #71647b; font-size: 13px; line-height: 1.5; }
 .sf-modalOverlay.sf-centeredOverlay { place-items: center; padding: 16px; }
 .sf-centeredOverlay > .sf-modalCard { box-sizing: border-box; max-width: 100%; max-height: calc(100dvh - 32px); margin: 0; overscroll-behavior: contain; }
 .sf-centeredOverlay > .sf-bootsModal { overflow-y: auto; }
 .sf-repeatOverlay .sf-modalCard.sf-repeatModal { box-sizing: border-box; width: min(520px, 100%); max-height: calc(100dvh - 32px); margin: 0; overscroll-behavior: contain; }
-@media (max-width: 480px) {
-  .sf-couponCodeForm__field { grid-template-columns: minmax(0, 1fr); }
-}
 
 @media (max-width: 760px) {
   .sf-shell.sf-catalog .sf-catalogMobilePromotion { display: block; padding: 0; min-width: 0; }

@@ -3963,173 +3963,122 @@
   white-space: nowrap;
 }
 
-.sf-couponInfoModal {
-  width: min(560px, calc(100vw - 28px));
-  background: #ffffff;
-  color: #171717;
-  border: 1px solid rgba(59, 0, 139, 0.18);
+.sf-shell .sf-modalCard.sf-couponInfoModal {
+  --coupon-line: color-mix(in srgb, currentColor 16%, transparent);
+  --coupon-soft: color-mix(in srgb, currentColor 5%, transparent);
+  --coupon-accent: var(--sf-theme-primary, #3b008b);
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 40px);
+  overscroll-behavior: contain;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: clamp(16px, 4vw, 22px);
+  border-radius: 20px;
+  background: var(--sf-theme-surface, white);
+  color: var(--sf-theme-on-surface, #202020);
+  font-family: var(--sf-font-family, inherit);
+  font-size: 14px;
+  line-height: 1.45;
 }
-
-.sf-couponInfoModal .sf-cartModalHead {
-  border-bottom: 1px solid rgba(17, 17, 17, 0.08);
-  padding-bottom: 14px;
+.sf-couponInfoModal .sf-couponHeader, .sf-couponInfoModal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
-
-.sf-couponInfoModal .sf-cartModalHead span {
-  color: #6a3df0;
-}
-
-.sf-couponInfoModal .sf-cartModalHead h3 {
-  color: #111111;
-}
-
-.sf-couponInfoBody {
-  display: grid;
-  gap: 12px;
-  color: #171717;
-}
-
-.sf-couponInfoBody p {
+.sf-couponInfoModal .sf-couponHeader h3 {
   margin: 0;
-  color: #25212d;
-  font-size: 0.9rem;
-  line-height: 1.35;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 750;
 }
-
-.sf-couponSummary, .sf-couponConditions { display: grid; gap: 12px; min-width: 0; }
-
-.sf-couponInfoBody b,
-.sf-couponInfoBody strong,
-.sf-couponInfoBody li {
-  color: #171717;
+.sf-couponInfoModal :is(button, input, summary) {
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
 }
-
-.sf-couponInfoBody code {
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: #f2ecff;
-  color: #3b008b;
-  font-weight: 900;
+.sf-couponInfoModal :is(button, summary) {
+  cursor: pointer;
+  font-weight: 650;
+  border: 0;
+  background: none;
+  min-height: 44px;
 }
-
-.sf-couponCodeHero {
+.sf-couponInfoModal .sf-couponClose {
+  flex: 0 0 40px;
+  min-height: 40px;
+  font-size: 24px;
+  padding: 0;
+  background: var(--coupon-soft);
+  border-radius: 50%;
+}
+.sf-couponInfoModal :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--coupon-accent);
+  outline-offset: 2px;
+}
+.sf-couponInfoModal :is(.sf-couponCodeForm, .sf-couponCodeForm__field, .sf-couponInfoBody, .sf-couponSummary, .sf-couponInfoActions) {
   display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #2a1047, #3b008b);
-  color: #ffffff;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
 }
-
-.sf-couponCodeHero span {
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.72rem;
-  font-weight: 1000;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.sf-couponInfoModal .sf-couponCodeForm > label { font-size: 13px; font-weight: 650; }
+.sf-couponInfoModal .sf-couponCodeForm input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid var(--coupon-line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
 }
-
-.sf-couponCodeHero strong {
-  color: #ffffff;
-  font-size: 1.55rem;
-  font-weight: 1000;
-  line-height: 1.05;
+.sf-couponInfoModal .sf-couponPrimary {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--coupon-accent);
+  color: var(--sf-theme-on-primary, white);
+}
+.sf-couponInfoModal .sf-couponPrimary:disabled { opacity: .55; cursor: not-allowed; }
+.sf-couponInfoModal .sf-couponInfoActions { gap: 2px; }
+.sf-couponInfoModal .sf-couponRemove { font-weight: 500; }
+.sf-couponInfoModal .sf-couponRemove:hover { text-decoration: underline; }
+.sf-couponInfoModal p, .sf-couponInfoModal ul {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: inherit;
   overflow-wrap: anywhere;
 }
-
-.sf-couponCodeHero--long strong {
-  font-size: 1rem;
-  line-height: 1.3;
-}
-
-.sf-couponInfoBody h4 {
-  margin: 6px 0 0;
-  font-size: 0.9rem;
-}
-
-.sf-couponInfoBody ul {
-  margin: 0;
-  padding-left: 20px;
-  color: #25212d;
-  font-size: 0.88rem;
-  line-height: 1.25;
-}
-
-.sf-couponInfoStatus {
-  display: grid;
-  gap: 4px;
+.sf-couponInfoModal .sf-couponInfoStatus {
   padding: 10px 12px;
-  border-radius: 8px;
-  background: #fff1f5;
-  color: #9f0038;
-  border: 1px solid rgba(244, 0, 70, 0.16);
+  background: var(--coupon-soft);
+  border-radius: 10px;
+  font-weight: 550;
 }
-
-.sf-couponInfoStatus.is-valid {
-  background: #effff2;
-  color: #08751b;
-  border-color: rgba(8, 117, 27, 0.18);
+.sf-couponInfoModal .sf-couponSummary { gap: 4px; }
+.sf-couponInfoModal .sf-couponConditions {
+  border-block: 1px solid var(--coupon-line);
 }
-
-.sf-couponInfoStatus.is-pending {
-  background: #fff8e7;
-  color: #7a4100;
-  border-color: rgba(255, 182, 28, 0.28);
+.sf-couponInfoModal summary { list-style: none; padding: 8px 2px; }
+.sf-couponInfoModal summary::-webkit-details-marker { display: none; }
+.sf-couponInfoModal summary::after {
+  content: "";
+  margin: 0 5px 4px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
-
-.sf-couponInfoStatus strong {
-  color: inherit;
-  font-size: 0.94rem;
-}
-
-.sf-couponInfoStatus span {
-  color: inherit;
-  font-size: 0.76rem;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.sf-couponTimer {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 12px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #ff2f7d, #ff0062);
-  color: #ffffff;
-  box-shadow: 0 12px 22px rgba(244, 0, 70, 0.22);
-}
-
-.sf-couponTimer--warning {
-  background: linear-gradient(135deg, #ffb61c, #ff5f00);
-}
-
-.sf-couponTimer--critical {
-  background: linear-gradient(135deg, #e00022, #7a0014);
-}
-
-.sf-couponTimer span {
-  font-size: 0.68rem;
-  font-weight: 1000;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
-.sf-couponTimer strong {
-  font-size: 1.65rem;
-  font-weight: 1000;
-  line-height: 1;
-}
-
-.sf-couponInfoActions {
-  margin-top: 14px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.sf-couponInfoActions .sf-secondaryBtn,
-.sf-couponInfoActions .sf-primaryBtn {
-  color: #3b008b;
-}
+.sf-couponInfoModal details[open] summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+.sf-couponInfoModal ul { padding: 0 4px 12px 19px; }
+.sf-couponInfoModal li + li { margin-top: 6px; }
 
 .sf-termsGateOverlay {
   z-index: 90;

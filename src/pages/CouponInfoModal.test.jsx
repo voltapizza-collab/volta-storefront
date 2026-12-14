@@ -12,7 +12,13 @@ test("long validity uses days and a saved coupon leads to products", () => {
   expect(screen.getByText("400 días")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Elegir productos" }));
   expect(choose).toHaveBeenCalledTimes(1);
-  expect(screen.getByText(/Top Deals, Promos/)).toBeInTheDocument();
+  const summary = screen.getByText("Condiciones del cupón");
+  const terms = screen.getByText(/Top Deals, Promos/);
+  expect(terms).not.toBeVisible();
+  fireEvent.click(summary);
+  expect(terms).toBeVisible();
+  fireEvent.click(summary);
+  expect(terms).not.toBeVisible();
 });
 test("short validity uses minutes and validation blocks the main action", () => {
   render(<CouponInfoModal open validating data={{ coupon: { ...coupon, expiresAt: "2026-09-09T13:00:00Z" }, status: "valid", valid: true }} />);
@@ -21,7 +27,8 @@ test("short validity uses minutes and validation blocks the main action", () => 
 });
 test("delivery-free conditions and cash redemption are explicit", () => {
   render(<CouponInfoModal open data={{ coupon: { ...coupon, campaign: "DELIVERY_FREE" }, valid: true, status: "valid" }} />);
-  expect(screen.getByText(/Elimina los gastos de envío/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Condiciones del cupón"));
+  expect(screen.getByText(/Elimina los gastos de envío/)).toBeVisible();
   expect(screen.getByText(/En efectivo, al confirmar el pedido/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Ir al carrito" })).toBeEnabled();
 });

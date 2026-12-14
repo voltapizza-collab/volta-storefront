@@ -21,11 +21,11 @@ const labels = {
 };
 
 const privacy = {
-  es: "En estudios temporales de Volta se cuentan acciones por pantalla y día, sin cookies de seguimiento ni identificadores de visitante. Los totales se conservan hasta 63 días. Puedes excluir este navegador en el aviso de la tienda. Guardamos esa preferencia para esta pizzería. Vincular pasos con el resultado del pedido requiere activar «Ayudar a mejorar la compra» por separado.",
-  en: "During temporary Volta studies, actions are counted by page and day without tracking cookies or visitor IDs. Totals are kept for up to 63 days. You can exclude this browser in the store notice. We save that choice for this store. Linking steps to an order outcome requires opting into “Help improve checkout” separately.",
-  fr: "Pendant les études temporaires de Volta, les actions sont comptées par page et par jour sans cookies de suivi ni identifiants de visiteur. Les totaux sont conservés jusqu’à 63 jours. Vous pouvez exclure ce navigateur dans l’avis de la boutique. Ce choix est enregistré pour cette boutique. Relier les étapes au résultat de la commande nécessite un accord distinct.",
-  it: "Durante gli studi temporanei di Volta le azioni vengono contate per pagina e giorno senza cookie di tracciamento o identificativi dei visitatori. I totali vengono conservati fino a 63 giorni. Puoi escludere questo browser nell’avviso del negozio. Salviamo la scelta per questo negozio. Collegare i passaggi all’esito dell’ordine richiede un consenso separato.",
-  pt: "Durante os estudos temporários da Volta, as ações são contadas por página e dia sem cookies de rastreio nem identificadores de visitantes. Os totais são guardados até 63 dias. Pode excluir este navegador no aviso da loja. Guardamos essa opção para esta loja. Associar os passos ao resultado do pedido exige consentimento separado.",
+  es: "En estudios temporales de Volta se cuentan acciones por pantalla y día, sin cookies de seguimiento ni identificadores de visitante. También se cuenta cuántos pagos interrumpidos se recuperan, sin asociarlos con esas acciones. Los datos del estudio se conservan hasta 63 días. Puedes excluir este navegador en el aviso de la tienda. Guardamos esa preferencia para esta pizzería. Vincular pasos con el resultado del pedido requiere activar «Ayudar a mejorar la compra» por separado.",
+  en: "During temporary Volta studies, actions are counted by page and day without tracking cookies or visitor IDs. We also count recovered payments separately from those actions. Study data is kept for up to 63 days. You can exclude this browser in the store notice. We save that choice for this store. Linking steps to an order outcome requires opting into “Help improve checkout” separately.",
+  fr: "Pendant les études temporaires de Volta, les actions sont comptées par page et par jour sans cookies de suivi ni identifiants de visiteur. Les paiements récupérés sont comptés séparément de ces actions. Les données de l’étude sont conservées jusqu’à 63 jours. Vous pouvez exclure ce navigateur dans l’avis de la boutique. Ce choix est enregistré pour cette boutique. Relier les étapes au résultat de la commande nécessite un accord distinct.",
+  it: "Durante gli studi temporanei di Volta le azioni vengono contate per pagina e giorno senza cookie di tracciamento o identificativi dei visitatori. I pagamenti recuperati vengono contati separatamente da queste azioni. I dati dello studio sono conservati fino a 63 giorni. Puoi escludere questo browser nell’avviso del negozio. Salviamo la scelta per questo negozio. Collegare i passaggi all’esito dell’ordine richiede un consenso separato.",
+  pt: "Durante os estudos temporários da Volta, as ações são contadas por página e dia sem cookies de rastreio nem identificadores de visitantes. Os pagamentos recuperados são contabilizados separadamente dessas ações. Os dados do estudo são guardados até 63 dias. Pode excluir este navegador no aviso da loja. Guardamos essa opção para esta loja. Associar os passos ao resultado do pedido exige consentimento separado.",
 };
 
 export const studyPrivacy = privacy[storefrontLocale] || privacy.es;
@@ -41,7 +41,7 @@ export function useFunnel(partnerId, storeId = null, mode = null, { compact = fa
   function change(value) {
     setChoice({ id: partnerId, enabled: consent(partnerId, value) });
   }
-  return { track, control: partnerId ? <FunnelConsent compact={compact} enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
+  return { track, studyActive: active, control: partnerId ? <FunnelConsent compact={compact} enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
 }
 
 export function useFunnelStep(track, step, visible, reason = null) {

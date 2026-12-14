@@ -171,6 +171,7 @@ function Report({study, partners, revision}) {
       <div>Pedidos web confirmados<b>{number(data.orders)}</b></div>
     </div>
     <small>Los pedidos se cuentan aparte, según su fecha de creación. Las acciones no se vinculan a esos pedidos.</small>
+    <PaymentRecovery stats={data.recovery} />
     <div className="study-columns">
       <div><h3>Acciones por pantalla</h3>
         <p>Una visita puede repetir acciones. La diferencia entre barras no indica abandono.</p>
@@ -205,12 +206,60 @@ function Report({study, partners, revision}) {
   </>;
 }
 
+const recoveryLabels = {
+  interrupted: "Compras interrumpidas", resumed: "Reanudaciones aceptadas",
+  stripe: "Recuperadas en Stripe", sameSession: "En la misma sesión", newSession: "En una nueva sesión",
+  cash: "Confirmadas en efectivo", mature: "Con 24 h completas", matureStripe: "Recuperadas en Stripe con 24 h completas",
+  unresolved: "Sin confirmación en 24 h", incomplete: "Con menos de 24 h de seguimiento", rate: "Tasa de recuperación en Stripe (%)",
+};
+
+function PaymentRecovery({stats}) {
+  if (!stats) return <p role="status">La medición de recuperación en Stripe aún no está disponible en este servidor.</p>;
+  const { interrupted, mature, rate } = stats;
+  return <section className="study-recovery" aria-label="Recuperación en Stripe">
+    <div className="studies-head">
+      <h3>Recuperación en Stripe</h3>
+      <span>Primeras {stats.windowHours} h</span>
+    </div>
+    {!interrupted ? <p>Sin interrupciones registradas en este periodo. Solo se miden compras nuevas con el estudio activo.</p> :
+      <>
+        <div className="recovery-summary">
+          <div>
+            <strong>{number(stats.stripe)} <span>de {number(interrupted)}</span></strong>
+            <b>Compras recuperadas en Stripe</b>
+            <p>{number(stats.sameSession)} en la misma sesión · {number(stats.newSession)} en una nueva</p>
+          </div>
+          <div>
+            <strong>{rate == null ? "—" : number(rate) + " %"}</strong>
+            <b>Tasa de recuperación en Stripe</b>
+            {mature ? <>
+              <div className="recovery-meter" aria-hidden="true"><i style={{width:rate+"%"}} /></div>
+              <p>{number(stats.matureStripe)} de {number(mature)} con 24 h completas</p>
+            </> : <p>Aún no hay compras con 24 h completas de seguimiento.</p>}
+          </div>
+        </div>
+        <dl>{["resumed","cash","unresolved","incomplete"].map(k =>
+          <div key={k}><dt>{recoveryLabels[k]}</dt><dd>{number(stats[k])}</dd></div>)}</dl>
+      </>}
+    <details><summary>Cómo se cuentan las compras</summary>
+      <p>Se cuenta una vez cada compra al retomar o cerrar una sesión, o cuando Stripe comunica que ha vencido o fallado. Una consulta de estado o un pago pendiente por sí solos no cuentan.</p>
+      <p>El periodo y la modalidad corresponden a la primera interrupción. Se siguen sus reintentos en la misma sucursal durante 24 horas, hasta el cierre del estudio. Una compra puede terminar después del último día elegido.</p>
+      <p>Solo un pago confirmado en Stripe cuenta como recuperación. Reanudar el pago no garantiza el cobro. El efectivo se muestra aparte. La tasa excluye las compras con menos de 24 horas observadas, aunque ya se hayan recuperado.</p>
+    </details>
+  </section>;
+}
+
 function download(data,partner,study,filters) {
   const scope = [partner?.name || "Volta · Todas",study.id,storeName(partner,Number(filters.storeId)),data.start,data.cutoff,data.zone];
   const rows = [["Negocio","Estudio","Sucursal","Inicio UTC","Fin UTC","Zona","Día local","Modalidad","Grupo","Indicador","Bloqueo","Total"]];
   for (const r of data.daily) rows.push([...scope,r.localDay,labels[r.mode] || "Sin definir","Acciones",labels[r.step],labels[r.reason] || "",r.total]);
   const mode = labels[filters.mode] || "Todas";
   rows.push([...scope,"",mode,"Pedidos web","Confirmados","",data.orders]);
+  if (data.recovery) {
+    for (const [k,label] of Object.entries(recoveryLabels)) {
+      rows.push([...scope,"",mode,"Recuperación Stripe · 24 h",label,"",data.recovery[k] ?? ""]);
+    }
+  }
   const c = data.consented;
   for (const k of ["journeys","converted","exits","active","pending","unavailable","switched"])
     rows.push([...scope,"",mode,"Con permiso",labels[k],"",c[k]]);

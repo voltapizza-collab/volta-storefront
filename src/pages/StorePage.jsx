@@ -1,3 +1,4 @@
+import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
 import useCheckoutRecovery, { activeCheckoutKey } from "../utils/useCheckoutRecovery";
 import { finishJourney } from "../utils/storefrontFunnel";
@@ -2379,7 +2380,7 @@ function StorefrontSession() {
   const currency = storefrontCurrency(partner?.currency);
   const [error, setError] = useState("");
   const [portalReady, setPortalReady] = useState(false);
-  const { track, control: funnelControl } = useFunnel(partner?.id || store?.partnerId, store?.id, getStoreServiceMode(store, orderSelection));
+  const { track, studyActive, control: funnelControl } = useFunnel(partner?.id || store?.partnerId, store?.id, getStoreServiceMode(store, orderSelection));
   const [search, setSearch] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [selectedCouponCode, setSelectedCouponCode] = useState(checkoutResume?.couponCode || "");
@@ -4734,6 +4735,8 @@ function StorefrontSession() {
       }
       const checkoutResponse = await api.post(resume ? "/api/checkout/session/resume" : "/api/checkout/session", {
         attemptKey: attempt.attemptKey,
+        // A resume can only update an attempt enrolled at its creation.
+        measureRecovery: Boolean((resume || studyActive) && studyAllowed(partner?.id)),
         ...(!resume ? { funnel: track("submit") } : {}),
         partnerId: Number(partner?.id || store?.partnerId),
         storeId: Number(store?.id),
@@ -4926,7 +4929,7 @@ function StorefrontSession() {
     }
   }, [
     cart,
-    beginPayment, checkPayment, finishPayment, recoveryRef,
+    beginPayment, checkPayment, finishPayment, recoveryRef, studyActive,
     cartDraftStorageKey,
     cartCount,
     cartTotal,

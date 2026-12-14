@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import api from "../services/api";
 import { sfText } from "../utils/storefrontLocale";
 import { finishJourney } from "../utils/storefrontFunnel";
@@ -101,7 +102,9 @@ export default function useCheckoutRecovery({
     try {
       if (record?.active) {
         const path = close ? "/api/checkout/session/close" : "/api/checkout/session/status";
-        const result = await api.post(path, { partnerId, storeId, attemptKey: record.attemptKey });
+        const result = await api.post(path, { partnerId, storeId, attemptKey: record.attemptKey,
+          ...(close && { measureRecovery: studyAllowed(partnerId) }),
+        });
         if (stale() || read(storageKey)?.attemptKey !== record.attemptKey) return;
         if (!matches(result, partnerId, storeId)) return wait(unknown());
         if (result.status === "CASH" && result.orderCode) return complete(record, result, true);

@@ -360,3 +360,14 @@ test("the return never discards an edited cart when an earlier payment is confir
   expect(JSON.parse(localStorage.getItem("volta-repeat-cart-draft:test:centro")).items[0].name).toBe("Margherita");
   expect(checkoutCalls()).toHaveLength(0);
 });
+
+test.each([true,false])("enrollment follows the existing study and exclusion, allowed=%s",async allowed=>{
+  global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>({studyId:11,remainingMs:60000})});
+  if(!allowed)localStorage.setItem("volta-study:off:1","1");
+  await openCart();
+  if (allowed) await screen.findByText("Excluir este navegador");
+  fireEvent.click(await button("Pagar ahora"));
+  await waitFor(()=>expect(checkoutCalls()).toHaveLength(1));
+  expect(checkoutCalls()[0][1].measureRecovery).toBe(allowed);
+  expect(checkoutCalls()[0][1].funnel).toBeUndefined();
+});

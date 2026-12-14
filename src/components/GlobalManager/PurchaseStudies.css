@@ -42,3 +42,22 @@
 .gm-studies summary { cursor:pointer; font-size:14px }
 .gm-studies details a { padding:5px 0 }
 @media (max-width:900px) { .study-stats { grid-template-columns:1fr 1fr } }
+
+.gm-studies .study-recovery { margin:22px 0; padding:20px; border:1px solid #dfdae9; border-radius:16px; background:white }
+.study-recovery .studies-head span { font-size:12px; font-weight:650; color:#4d2696; background:#f3eefc; padding:4px 10px; border-radius:12px }
+.recovery-summary { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 }
+.recovery-summary > div { background:#f6f4fb; padding:16px; border-radius:12px }
+.recovery-summary > div:first-child { background:#e9f8f2; color:#12563d }
+.recovery-summary strong { display:block; font-size:32px; line-height:1.15; margin-bottom:6px; font-variant-numeric:tabular-nums }
+.recovery-summary strong span { font-size:18px; font-weight:500 }
+.gm-studies .recovery-summary p { margin:6px 0 0; font-size:13px }
+.recovery-meter { margin-top:10px; height:7px; background:#e1dbf1; overflow:hidden; border-radius:5px }
+.recovery-meter i { display:block; height:100%; background:#6338b7 }
+.study-recovery dl { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; font-size:14px }
+.study-recovery dl div { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid #edeaf4 }
+.study-recovery dd { font-weight:700; font-variant-numeric:tabular-nums }
+.gm-studies .study-recovery details p { font-size:13px; margin:10px 0 0 }
+@media (max-width:740px) {
+  .gm-studies .study-recovery { padding:14px }
+  .study-recovery dl,.recovery-summary { grid-template-columns:1fr }
+}

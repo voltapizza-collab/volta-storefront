@@ -6,7 +6,7 @@ const endpoint = new URL("/api/storefront-studies/", baseURL).href;
 const options = { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" };
 const optOutKey = partnerId => "volta-study:off:" + partnerId;
 
-function allowed(partnerId) {
+export function allowed(partnerId) {
   try {
     return !!partnerId && !excluded() && !navigator.globalPrivacyControl &&
       navigator.doNotTrack !== "1" && !localStorage.getItem(optOutKey(partnerId));

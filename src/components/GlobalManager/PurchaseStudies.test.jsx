@@ -12,7 +12,7 @@ const list = {
   partners:[{id:2,name:"Pizzería A",slug:"a",stores:[{id:4,storeName:"Centro"}]}],
 };
 const data = {zone:list.zone, start:study.startsAt, cutoff:now, from:"2026-12-14", to:"2026-12-14",
-  daily:[{step:"return_contact",total:3}],steps:["menu"],orders:2,consented:{journeys:0}};
+  daily:[{step:"return_contact",total:3}],steps:["menu"],orders:2,consented:{journeys:0,converted:0,exits:0,active:0,pending:0,unavailable:0,switched:0,steps:{}}};
 
 test("recurring blocks rank by distinct days per step, then frequency, even across modes",async()=>{
   api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,daily:[
@@ -55,4 +55,54 @@ test("a single switch starts Volta without a tenant, filters only reports and re
   await screen.findByText("Activar estudio");
   expect(api.post).toHaveBeenLastCalledWith("/api/storefront-studies/5/stop",{});
   expect(await screen.findByText("Descargar CSV")).toBeEnabled();
+});
+
+const recovery = {windowHours:24,interrupted:6,resumed:4,sameSession:2,newSession:1,cash:1,
+  mature:4,matureStripe:2,unresolved:1,incomplete:2,stripe:3,rate:50};
+
+function withReport(stats) {
+  api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,recovery:stats}:{...list,studies:[study]}}));
+  render(<PurchaseStudies/>);
+}
+
+test("Stripe report separates same session, new attempt, cash and incomplete windows, including CSV",async()=>{
+  withReport(recovery);
+  const panel=await screen.findByRole("region",{name:"Recuperación en Stripe"});
+  expect(panel).toHaveTextContent("3 de 6");
+  expect(panel).toHaveTextContent("2 en la misma sesión · 1 en una nueva");
+  expect(panel).toHaveTextContent("50 %");
+  expect(panel).toHaveTextContent("2 de 4 con 24 h completas");
+  expect(panel).toHaveTextContent("Confirmadas en efectivo1");
+  const create = URL.createObjectURL, revoke=URL.revokeObjectURL;
+  let blob;
+  URL.createObjectURL=b=>{blob=b;return "blob:test";};
+  URL.revokeObjectURL=jest.fn();
+  const click=jest.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(()=>{});
+  jest.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByText("Descargar CSV"));
+    expect(click).toHaveBeenCalledTimes(1);
+    jest.runOnlyPendingTimers();
+  } finally {
+    jest.useRealTimers();click.mockRestore();URL.createObjectURL=create;URL.revokeObjectURL=revoke;
+  }
+  const csv=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsText(blob);});
+  expect(csv).toContain('"Recuperadas en Stripe";"";"3"');
+  expect(csv).toContain('"Tasa de recuperación en Stripe (%)";"";"50"');
+  expect(csv).toContain('"Confirmadas en efectivo";"";"1"');
+});
+
+test("incomplete 24 hour windows do not show zero percent and changing filters requests a new report",async()=>{
+  withReport({...recovery,rate:null,mature:0,matureStripe:0,incomplete:6,unresolved:0});
+  expect(await screen.findByText(/Aún no hay compras con 24 h/)).toBeInTheDocument();
+  expect(screen.queryByText("0 %")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Modalidad"),{target:{value:"delivery"}});
+  await waitFor(()=>expect(api.get.mock.calls.at(-1)[1].params).toEqual({mode:"delivery"}));
+  await screen.findByText("Recuperación en Stripe");
+});
+
+test("zero interruptions and unavailable measurement remain distinct",async()=>{
+  withReport({...recovery,interrupted:0});
+  expect(await screen.findByText(/Sin interrupciones registradas/)).toBeInTheDocument();
+  expect(screen.queryByText(/aún no está disponible en este servidor/)).not.toBeInTheDocument();
 });

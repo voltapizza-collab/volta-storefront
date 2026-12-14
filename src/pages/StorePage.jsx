@@ -1,4 +1,5 @@
 import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
+import useCheckoutRecovery, { activeCheckoutKey } from "../utils/useCheckoutRecovery";
 import { finishJourney } from "../utils/storefrontFunnel";
 import { storefrontPhone } from "../utils/storefrontPhone";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
@@ -2823,89 +2824,12 @@ function StorefrontSession() {
     }
   }, [cart, cartDraftStorageKey, scheduledAt]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const paymentStatus = params.get("payment");
-    const sessionId = params.get("session_id") || "";
-    let cancelled = false;
-    const rejectedPaymentStatuses = new Set(["rejected", "declined"]);
-    const rejectedPaymentMessage = sfText("Pago rechazado. Revisa los datos o elige otro método de pago.");
-    const pendingPaymentMessage = sfText("Pago pendiente de confirmación. Conservamos tu carrito. Comprueba el cobro antes de volver a pagar.");
-
-    if (paymentStatus === "success") {
-      setCheckoutResult(null);
-      setCheckoutTrackingCode("");
-      setCartOpen(true);
-      if (!sessionId) {
-        setCheckoutMessage(sfText("No pudimos confirmar el pago: falta la referencia de Stripe. Conservamos tu carrito. Si ya pagaste, revisa el enlace de seguimiento antes de volver a pagar."));
-        return;
-      }
-      if (!partner?.id || !store?.id) return;
-      setCheckoutMessage(sfText("Confirmando el pago con Stripe…"));
-
-      const confirmPayment = async () => {
-        try {
-          const confirmation = await api.post("/api/checkout/session/confirm", {
-            sessionId, partnerId: partner.id, storeId: store.id,
-          });
-          if (cancelled) return;
-          if (confirmation?.ok !== true || confirmation.status !== "PAID" || !confirmation.orderCode ||
-              confirmation.partnerId !== partner.id || confirmation.storeId !== store.id) {
-            throw new Error("payment_confirmation_mismatch");
-          }
-          setCheckoutTrackingCode(confirmation.orderCode);
-          finishJourney(partner.id);
-          setCheckoutResult("paid");
-          if (confirmation.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, confirmation.repeatReceipt);
-          setCheckoutMessage(sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento."));
-          setCart([]);
-          try {
-            window.localStorage.removeItem(cartDraftStorageKey);
-          } catch {
-            // Ignore storage cleanup failures.
-          }
-        } catch (error) {
-          console.error("[StorePage] payment confirmation failed", error);
-          if (!cancelled) {
-            const errorCode = error?.response?.data?.error || error?.message;
-            setCheckoutTrackingCode("");
-            setCheckoutMessage(
-              errorCode === "payment_not_paid"
-                ? pendingPaymentMessage
-                : sfText("No pudimos confirmar el pago con Stripe. Comprueba el cobro antes de volver a pagar.")
-            );
-          }
-        }
-      };
-
-      confirmPayment();
-    }
-
-    if (["pending", "processing", "failed", "failure", "error"].includes(paymentStatus)) {
-      setCheckoutResult(null);
-      setCheckoutTrackingCode("");
-      setCheckoutMessage(pendingPaymentMessage);
-      setCartOpen(true);
-    }
-
-    if (rejectedPaymentStatuses.has(paymentStatus)) {
-      setCheckoutResult("rejected");
-      setCheckoutTrackingCode("");
-      setCheckoutMessage(rejectedPaymentMessage);
-      setCartOpen(true);
-    }
-
-    if (paymentStatus === "cancel") {
-      setCheckoutResult(null);
-      setCheckoutTrackingCode("");
-      setCheckoutMessage(sfText("Pago cancelado. Puedes seguir comprando o intentarlo de nuevo."));
-      setCartOpen(true);
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [cartDraftStorageKey, partnerSlug, storeSlug, partner?.id, store?.id, location.search]);
+  const { state: recovery, check: checkPayment, begin: beginPayment, finish: finishPayment, current: recoveryRef } = useCheckoutRecovery({
+    partnerId: partner?.id, storeId: store?.id, partnerSlug, storeSlug, cart, cartDraftStorageKey,
+    checkoutRedirectingRef, checkoutInFlightRef, setCart, setCartOpen, setCheckoutResult, setCheckoutMessage,
+    setCheckoutTrackingCode, setCheckoutPaymentMode, setPaymentMethodModalOpen,
+    setCashConfirmationOpen, setCheckoutProfileOpen,
+  });
 
   const themeStyle = useMemo(
     () => ({
@@ -4558,6 +4482,7 @@ function StorefrontSession() {
         const response = await api.post("/api/coupons/validate", {
           partnerId: Number(partner?.id || store?.partnerId), storeId: Number(store?.id),
           code, cart: couponCart, subtotal: couponEligibleSubtotal, deliveryFee: shippingBenefitFee,
+          attemptKey: activeCheckoutKey(partnerSlug, storeSlug),
         });
         const data = response?.data || response || {};
         if (isDeliveryFreeCouponData(data.coupon) && shippingBenefitFee <= 0 &&
@@ -4592,7 +4517,7 @@ function StorefrontSession() {
         setCouponNotice(data);
       }
     }, () => couponContextRef.current === key);
-  }, [couponContextKey, couponCart, couponEligibleSubtotal, shippingBenefitFee, partner?.id, store?.id, store?.partnerId]);
+  }, [couponContextKey, couponCart, couponEligibleSubtotal, shippingBenefitFee, partner?.id, store?.id, store?.partnerId, partnerSlug, storeSlug]);
 
   const validateCouponCode = async event => {
     event.preventDefault();
@@ -4651,6 +4576,12 @@ function StorefrontSession() {
 
   const startCheckout = useCallback(async (paymentMode = "card", profileOverride = null, options = {}) => {
     if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
+    const resume = options.resume === true;
+    if (recoveryRef.current && !(resume && recoveryRef.current.status === "open")) {
+      setCartOpen(true);
+      return;
+    }
+    let attempt;
     if (options?.choosePayment) {
       openPaymentMethodPicker();
       return;
@@ -4697,6 +4628,10 @@ function StorefrontSession() {
       }
       const validSchedule = latestAvailability.days.some((day) => day.slots.some((slot) => slot.scheduledFor === scheduledAt));
       if ((latestAvailability.requiresSchedule || scheduledAt) && !validSchedule) {
+        if (resume) {
+          setCheckoutMessage(sfText("La fecha ya no está disponible. Elige otra franja."));
+          return;
+        }
         setPendingScheduleCheckout({ mode: selectedPaymentMethod });
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
@@ -4744,6 +4679,10 @@ function StorefrontSession() {
         ? savedCustomerProfile
         : null;
 
+      if (!basicProfile && resume) {
+        setCheckoutMessage(sfText("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar."));
+        return;
+      }
       if (!basicProfile) {
         setCheckoutPaymentMode(selectedPaymentMethod);
         setPendingCashProfile(null);
@@ -4787,8 +4726,15 @@ function StorefrontSession() {
         email: normalizeCheckoutEmailInput(basicProfile.email),
         address_1: [deliveryAddress, deliveryAddressLine2].filter(Boolean).join(", "),
       };
-      const checkoutResponse = await api.post("/api/checkout/session", {
-        funnel: track("submit"),
+      attempt = await beginPayment(resume);
+      if (!sessionActiveRef.current) return;
+      if (!attempt) {
+        await checkPayment();
+        return;
+      }
+      const checkoutResponse = await api.post(resume ? "/api/checkout/session/resume" : "/api/checkout/session", {
+        attemptKey: attempt.attemptKey,
+        ...(!resume ? { funnel: track("submit") } : {}),
         partnerId: Number(partner?.id || store?.partnerId),
         storeId: Number(store?.id),
         cart,
@@ -4820,7 +4766,8 @@ function StorefrontSession() {
         checkoutData?.checkout?.url ||
         checkoutData?.data?.url;
 
-      if (checkoutUrl) {
+      if (checkoutUrl && normalizedPaymentMode === "card") {
+        finishPayment(attempt, "redirect");
         try {
           const nextProfile = {
             id: checkoutData?.customerId || checkoutProfile.id || null,
@@ -4845,6 +4792,7 @@ function StorefrontSession() {
       }
 
       if (normalizedPaymentMode === "cash" && checkoutData?.orderCode) {
+        finishPayment(attempt, "cash");
         const nextProfile = {
           id: checkoutData?.customerId || checkoutProfile.id || null,
           name: checkoutProfile.name,
@@ -4875,22 +4823,24 @@ function StorefrontSession() {
       }
 
       track("submit", "payment");
-      console.warn("[StorePage] checkout session without url", checkoutData);
       checkoutRedirectingRef.current = false;
-      setCheckoutProfileOpen(false);
-      setCashConfirmationOpen(false);
-      setCheckoutMessage(sfText("No pudimos abrir el método de pago. Inténtalo de nuevo."));
-      setCartOpen(true);
+      await checkPayment();
     } catch (err) {
       checkoutRedirectingRef.current = false;
       setCheckoutProfileOpen(false);
       setCashConfirmationOpen(false);
-      console.error(err);
+      if (!sessionActiveRef.current) return;
       const errorCode = err.response?.data?.error;
+      if (attempt && (!errorCode || errorCode === "checkout_recheck" || err.response.status >= 500)) {
+        await checkPayment();
+        return;
+      }
+      if (!resume && attempt) finishPayment(attempt, "validation");
       track("submit", errorCode?.startsWith?.("delivery_") ? "coverage" :
         errorCode?.startsWith?.("coupon_") ? "coupon" : errorCode?.includes?.("schedule") ? "schedule" : "technical");
       setDeliveryNeedsReview(["delivery_address_required", "delivery_outside_area", "delivery_unavailable"].includes(errorCode));
       const messages = {
+        checkout_quote_changed: sfText("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar."),
         stripe_not_configured: sfText("El pago online no está disponible en esta tienda."),
         payment_method_not_available: sfText("Este método ya no está disponible. Elige otra opción de pago."),
         store_closed: sfText("La tienda ha cerrado los pedidos online temporalmente."),
@@ -4934,7 +4884,7 @@ function StorefrontSession() {
         database_unavailable: sfText("No pudimos conectar. Inténtalo de nuevo en unos segundos."),
         checkout_failed: sfText("No pudimos iniciar el pago. Inténtalo de nuevo."),
       };
-      if (errorCode === "customer_profile_required") {
+      if (!resume && errorCode === "customer_profile_required") {
         // A stored customer reference may be stale. Let the buyer correct it before retrying.
         setSavedCustomerProfile(null);
         setPendingCashProfile(null);
@@ -4957,7 +4907,7 @@ function StorefrontSession() {
             ? { ...line, availabilityRejected: true } : line));
         refreshMenu();
       }
-      if (["schedule_required", "schedule_invalid"].includes(errorCode)) {
+      if (!resume && ["schedule_required", "schedule_invalid"].includes(errorCode)) {
         setPendingScheduleCheckout({ mode: paymentMode });
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
@@ -4976,6 +4926,7 @@ function StorefrontSession() {
     }
   }, [
     cart,
+    beginPayment, checkPayment, finishPayment, recoveryRef,
     cartDraftStorageKey,
     cartCount,
     cartTotal,
@@ -7088,7 +7039,7 @@ function StorefrontSession() {
             </div>
 
             {checkoutMessage && (
-              <div className={`sf-reservationMessage ${
+              <div role="status" className={`sf-reservationMessage ${
                 checkoutConfirmed
                   ? "is-success"
                   : checkoutResult === "rejected"
@@ -7108,7 +7059,25 @@ function StorefrontSession() {
               <div className="sf-reservationMessage" role="status">{sfText("Reparto pendiente de confirmación por la tienda. El total incluye la tarifa base.")}</div>
             )}
 
-            {cart.length === 0 ? (
+            {recovery ? (
+              <div className="sf-cartActions sf-cartActions--confirmation sf-cartActions--recovery" aria-live="polite">
+                {recovery.status === "open" ? (
+                  <>
+                    {cart.length > 0 && recovery.same && (
+                      <button type="button" className="sf-primaryBtn" disabled={checkoutLoading}
+                        onClick={() => startCheckout(recovery.method, null, { resume: true })}>
+                        {checkoutLoading ? sfText("Preparando tu pago...") : sfText("Retomar pago")}
+                      </button>
+                    )}
+                    <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                      onClick={() => checkPayment(true)}>{sfText("Cerrar pago y revisar carrito")}</button>
+                  </>
+                ) : (
+                  <button type="button" className="sf-primaryBtn" disabled={recovery.status === "checking" || checkoutLoading}
+                    onClick={() => checkPayment()}>{sfText("Comprobar estado")}</button>
+                )}
+              </div>
+            ) : cart.length === 0 ? (
               checkoutMessage ? (
                 <div className="sf-cartActions sf-cartActions--confirmation">
                   {checkoutTrackingCode && (

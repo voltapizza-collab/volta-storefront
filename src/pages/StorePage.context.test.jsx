@@ -26,6 +26,7 @@ const ready = () => screen.findAllByRole("button", { name: "Abrir carrito" }, { 
 const confirmations = () => api.post.mock.calls.filter(([path]) => path === "/api/checkout/session/confirm");
 
 beforeEach(() => {
+  jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
   jest.clearAllMocks(); setTestRoute(); localStorage.clear(); sessionStorage.clear();
   window.history.replaceState({}, "", "/test/centro");
   window.scrollTo = jest.fn(); Element.prototype.scrollTo = jest.fn();

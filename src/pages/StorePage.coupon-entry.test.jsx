@@ -14,7 +14,9 @@ jest.mock("react-router-dom", () => {
     useNavigate: () => navigate, Link: ({ children }) => children };
 }, { virtual: true });
 
+afterEach(() => jest.restoreAllMocks());
 beforeEach(() => {
+  jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
   storefrontMode = 'commercial-light';
   currency = "EUR";
   jest.clearAllMocks();
@@ -223,4 +225,21 @@ test("an invalid code can be edited and closing the modal preserves the draft", 
   fireEvent.click(trigger);
   expect(screen.getByRole("textbox", { name: "Código del cupón" })).toHaveValue("NUEVO");
   expect(api.post.mock.calls.filter(([path]) => path === "/api/coupons/validate")).toHaveLength(1);
+});
+
+test("reloading a reserved coupon checks it against this store's own open payment", async () => {
+  const attemptKey = "a".repeat(64);
+  localStorage.setItem("volta-payment:test:centro", JSON.stringify({ active: true, attemptKey }));
+  const key = "volta-repeat-cart-draft:test:centro";
+  const cart = JSON.parse(localStorage.getItem(key));
+  cart.items.push({ type: "COUPON", source: "coupon", couponId: 7, couponCode: "SAVE", cartLineId: "coupon-SAVE",
+    coupon: { id: 7, code: "SAVE" }, name: "SAVE", qty: 1, price: -2, subtotal: -2 });
+  localStorage.setItem(key, JSON.stringify(cart));
+  api.post.mockImplementation(async path => path.endsWith("/status")
+    ? { ok: true, partnerId: 1, storeId: 1, status: "OPEN", paymentMethod: "card" }
+    : { valid: true, status: "valid", coupon: { id: 7, code: "SAVE" }, discount: 2 });
+  render(<StorePage />);
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/coupons/validate",
+    expect.objectContaining({ partnerId: 1, storeId: 1, code: "SAVE", attemptKey })), { timeout: 5000 });
+  expect(api.post.mock.calls.some(([path]) => path === "/api/checkout/session")).toBe(false);
 });

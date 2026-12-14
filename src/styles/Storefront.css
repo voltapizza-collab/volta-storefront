@@ -5873,6 +5873,16 @@
   margin-top: 2px;
 }
 
+.sf-cartActions.sf-cartActions--recovery {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.sf-cartActions--recovery button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sf-cartActions .sf-primaryBtn,
 .sf-cartActions .sf-secondaryBtn {
   box-sizing: border-box;

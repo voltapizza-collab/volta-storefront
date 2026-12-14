@@ -20,6 +20,8 @@ const availabilityCalls = () => api.get.mock.calls.filter(([path]) => path.inclu
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
+  window.history.replaceState({}, "", "/test/centro/menu");
   window.localStorage.clear();
   window.sessionStorage.clear();
   window.scrollTo = jest.fn();
@@ -211,4 +213,150 @@ test.each([
   } finally {
     Object.defineProperty(navigator, "languages", { configurable: true, value: prior });
   }
+});
+
+const recoveryKey = "volta-payment:test:centro";
+const status = (state, extra = {}) => ({ ok: true, partnerId: 1, storeId: 1, status: state, ...extra });
+const getAttempt = () => JSON.parse(localStorage.getItem(recoveryKey));
+const button = name => screen.findByRole("button", { name }, { timeout: 5000 });
+
+async function returnFromStripe(result) {
+  api.post.mockImplementation(async (path, body) => {
+    if (path === "/api/checkout/session") return { url: "#away", sessionId: "cs_test" };
+    if (path === "/api/checkout/session/resume") return { url: "#same", sessionId: "cs_test" };
+    if (path.endsWith("/status")) return result;
+    return {};
+  });
+  await openCart();
+  fireEvent.click(await button("Pagar ahora"));
+  await waitFor(() => expect(window.location.hash).toBe("#away"));
+  const show = new Event("pageshow");
+  Object.defineProperty(show, "persisted", { value: true });
+  await act(async () => window.dispatchEvent(show));
+}
+
+test("browser Back checks the saved attempt and the CTA resumes exactly that checkout", async () => {
+  await returnFromStripe(status("OPEN", { paymentMethod: "card" }));
+  const attempt = checkoutCalls()[0][1].attemptKey;
+  expect(attempt).toMatch(/^[a-f0-9]{64}$/);
+  expect(getAttempt().attemptKey).toBe(attempt);
+  expect(JSON.stringify(getAttempt())).not.toMatch(/612345678|cs_test|Margherita/);
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/status", { partnerId: 1, storeId: 1, attemptKey: attempt });
+  const resume = await button("Retomar pago");
+  fireEvent.click(resume);
+  fireEvent.click(resume);
+  await waitFor(() => expect(window.location.hash).toBe("#same"));
+  expect(checkoutCalls()).toHaveLength(1);
+  const resumes = api.post.mock.calls.filter(([path]) => path.endsWith("/resume"));
+  expect(resumes).toHaveLength(1);
+  expect(resumes[0][1]).toMatchObject({ attemptKey: attempt, paymentMethod: "card" });
+});
+
+test("no cash or new checkout during a check, then only configured methods after confirmed closure", async () => {
+  cashEnabled = false;
+  await returnFromStripe(status("OPEN"));
+  let finish;
+  api.post.mockImplementation(path => path.endsWith("/close") ? new Promise(resolve => { finish = resolve; }) : Promise.resolve({}));
+  fireEvent.click(await button("Cerrar pago y revisar carrito"));
+  expect(await button("Comprobar estado")).toBeDisabled();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  await act(async () => finish(status("EXPIRED", { nextKey: "b".repeat(64) })));
+  expect(await button("Pagar ahora")).toBeEnabled();
+  expect(getAttempt()).toMatchObject({ attemptKey: "b".repeat(64), active: false });
+  expect(screen.queryByRole("radio", { name: /Efectivo/ })).not.toBeInTheDocument();
+  expect(await openPicker()).toBeInTheDocument();
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test.each(["cancel", "success", "processing"])("reload %s does not trust URL and stops a second payment until verified", async payment => {
+  const draftKey = "volta-repeat-cart-draft:test:centro";
+  const draft = JSON.parse(localStorage.getItem(draftKey));
+  draft.items[0].cartLineId = "one";
+  localStorage.setItem(draftKey, JSON.stringify(draft));
+  localStorage.setItem(recoveryKey, JSON.stringify({ active: true, attemptKey: "c".repeat(64), basket: '[["one",1,10]]' }));
+  window.history.replaceState({}, "", "/test/centro/menu?payment=" + payment + "&session_id=untrusted");
+  api.post.mockResolvedValue(status("PENDING"));
+  render(<StorePage />);
+  const retry = await button("Comprobar estado");
+  await waitFor(() => expect(retry).toBeEnabled());
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.queryByText("Pagar ahora")).not.toBeInTheDocument();
+  api.post.mockImplementation(async path => path.endsWith("/status") ?
+    status("PAID", { sessionId: "verified" }) : status("PAID", { orderCode: "ABC" }));
+  fireEvent.click(retry);
+  await screen.findByText(/Pago recibido. Tu pedido/);
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/confirm", { sessionId: "verified", partnerId: 1, storeId: 1 });
+  expect(getAttempt()).toBeNull();
+  expect(localStorage.getItem(draftKey)).toBeNull();
+  expect(checkoutCalls()).toHaveLength(0);
+});
+
+test("offline or wrong tenant status keeps payment blocked and online checks again", async () => {
+  await returnFromStripe(status("EXPIRED", { storeId: 2, nextKey: "c".repeat(64) }));
+  expect(await button("Comprobar estado")).toBeEnabled();
+  api.post.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(await button("Comprobar estado"));
+  await waitFor(() => expect(screen.getByText(/No pudimos confirmar el pago/)).toBeInTheDocument());
+  api.post.mockResolvedValue(status("OPEN"));
+  await act(async () => window.dispatchEvent(new Event("online")));
+  expect(await button("Retomar pago")).toBeEnabled();
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test("lost creation response checks the original key before allowing another attempt", async () => {
+  api.post.mockImplementation(async path => {
+    if (path === "/api/checkout/session") throw new Error("offline");
+    if (path.endsWith("/status")) return status("PENDING");
+    return {};
+  });
+  await openCart();
+  fireEvent.click(await button("Pagar ahora"));
+  await screen.findByText(/Pago pendiente de confirmación/);
+  expect(getAttempt().attemptKey).toBe(checkoutCalls()[0][1].attemptKey);
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test("confirmation racing an explicit payment change shows tracking instead of opening cash", async () => {
+  await returnFromStripe(status("OPEN"));
+  api.post.mockImplementation(async path => path.endsWith("/close")
+    ? status("PAID", { sessionId: "cs_won" })
+    : status("PAID", { orderCode: "ABC" }));
+  fireEvent.click(await button("Cerrar pago y revisar carrito"));
+  await screen.findByText(/Pago recibido. Tu pedido/);
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.queryByText("Pagar ahora")).not.toBeInTheDocument();
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test("reopening an expired checkout without URL restores review with the successor key", async () => {
+  const nextKey = "f".repeat(64);
+  localStorage.setItem(recoveryKey, JSON.stringify({ active: true, attemptKey: "a".repeat(64) }));
+  api.post.mockImplementation(async path => path.endsWith("/status") ?
+    status("EXPIRED", { nextKey }) : { url: "#new-session" });
+  render(<StorePage />);
+  await screen.findByText(/El pago no se completó/, {}, { timeout: 5000 });
+  expect(checkoutCalls()).toHaveLength(0);
+  fireEvent.click(await button("Pagar ahora"));
+  await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
+  expect(checkoutCalls()[0][1].attemptKey).toBe(nextKey);
+});
+
+test("a different store's saved key is never used by the current cart", async () => {
+  const other = JSON.stringify({ active: true, attemptKey: "a".repeat(64) });
+  localStorage.setItem("volta-payment:other:centro", other);
+  localStorage.setItem("volta-payment:test:otra", other);
+  await openCart();
+  expect(api.post.mock.calls.some(([path]) => path.endsWith("/status"))).toBe(false);
+  expect(screen.getByRole("button", { name: "Pagar ahora" })).toBeEnabled();
+});
+
+test("the return never discards an edited cart when an earlier payment is confirmed", async () => {
+  localStorage.setItem(recoveryKey, JSON.stringify({ active: true, attemptKey: "c".repeat(64), basket: '[[1,8,80]]' }));
+  api.post.mockImplementation(async path => path.endsWith("/status") ?
+    status("PAID", { sessionId: "cs_confirmed" }) : status("PAID", { orderCode: "ABC" }));
+  render(<StorePage />);
+  await screen.findByText(/Pago recibido. Tu pedido/, {}, { timeout: 5000 });
+  expect(JSON.parse(localStorage.getItem("volta-repeat-cart-draft:test:centro")).items[0].name).toBe("Margherita");
+  expect(checkoutCalls()).toHaveLength(0);
 });

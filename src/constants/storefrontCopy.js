@@ -1,5 +1,11 @@
 // Source Spanish → English, Italian, French, Portuguese. {} marks a runtime value.
 export const storefrontCopy = {
+  "Retomar pago": ["Resume payment", "Riprendi il pagamento", "Reprendre le paiement", "Retomar pagamento"],
+  "Comprobar estado": ["Check status", "Controlla lo stato", "Vérifier le statut", "Verificar estado"],
+  "Cerrar pago y revisar carrito": ["Close payment and review cart", "Chiudi il pagamento e rivedi il carrello", "Fermer le paiement et revoir le panier", "Encerrar pagamento e rever carrinho"],
+  "Tu pago sigue abierto. Puedes retomarlo o volver al carrito para hacer cambios.": ["Your payment is still open. Resume it or return to your cart to make changes.", "Il pagamento è ancora aperto. Puoi riprenderlo o tornare al carrello per fare modifiche.", "Votre paiement est toujours en cours. Reprenez-le ou revenez au panier pour le modifier.", "O pagamento continua aberto. Pode retomá-lo ou voltar ao carrinho para fazer alterações."],
+  "El pago anterior se ha cerrado. Revisa tu carrito antes de continuar.": ["The previous payment session is closed. Review your cart before continuing.", "La sessione di pagamento precedente è chiusa. Controlla il carrello prima di continuare.", "La session de paiement précédente est fermée. Vérifiez votre panier avant de continuer.", "A sessão de pagamento anterior foi encerrada. Reveja o carrinho antes de continuar."],
+  "El pago no se completó. Revisa tu carrito antes de continuar.": ["Payment was not completed. Review your cart before continuing.", "Il pagamento non è stato completato. Controlla il carrello prima di continuare.", "Le paiement n’a pas abouti. Vérifiez votre panier avant de continuer.", "O pagamento não foi concluído. Reveja o carrinho antes de continuar."],
   "Pizzería": ["Pizzeria","Pizzeria","Pizzeria","Pizzaria"],
   "Cargando pizzería…": ["Loading pizzeria…","Caricamento pizzeria…","Chargement de la pizzeria…","A carregar a pizzaria…"],
   "No se pudo cargar la pizzería.": ["Could not load the pizzeria.","Impossibile caricare la pizzeria.","Impossible de charger la pizzeria.","Não foi possível carregar a pizzaria."],

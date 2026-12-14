@@ -445,6 +445,7 @@ export const storefrontCopy = {
   "Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta": ["Free delivery retained. Extra clearance delivery costs","Consegna gratuita mantenuta. Costo extra di consegna per liquidazione","Livraison offerte maintenue. Supplément de livraison pour déstockage","Entrega grátis mantida. Custo adicional de entrega em liquidação"],
   "Total": ["Total","Totale","Total","Total"],
   "Pedido mínimo": ["Minimum order","Ordine minimo","Commande minimum","Pedido mínimo"],
+  "Faltan {} para el mínimo": ["{} more to reach the minimum","Mancano {} al minimo","Encore {} pour le minimum","Faltam {} para o mínimo"],
   "en productos, después de descuentos y sin portes. Faltan": ["after discounts, excluding delivery. Add","dopo gli sconti, consegna esclusa. Mancano","après remises hors livraison. Ajoutez","após descontos sem portes. Faltam"],
   "Seguir comprando": ["Keep shopping","Continua gli acquisti","Continuer mes achats","Continuar a comprar"],
   "Cambiar a recogida": ["Switch to pickup","Passa al ritiro","Passer au retrait","Mudar para recolha"],

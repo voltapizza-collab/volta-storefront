@@ -4387,6 +4387,10 @@ function StorefrontSession() {
   const currentCouponKey = activeCouponCode ? activeCouponCode + ":" + couponContextKey : "";
   couponContextRef.current = currentCouponKey;
   const couponNeedsValidation = Boolean(activeCouponCode && (couponLoading || couponResultKey !== currentCouponKey));
+  const showViewOrder = isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading);
+  const minimumHint = cartBelowMinimumPayment && !couponNeedsValidation && !lsfSurfaceStickySuspended
+    ? sfText("Faltan {} para el mínimo", formatMoney(minimumPaymentMissing, currency))
+    : null;
   const shippingCouponSaved = !couponNeedsValidation && isSavedShippingCoupon(couponInfoData, shippingBenefitFee);
   const couponBlocksPayment = Boolean(activeCouponCode && (couponNeedsValidation || (!couponInfoData?.valid && !shippingCouponSaved)));
   const selectedServiceMode = getStoreServiceMode(store, orderSelection);
@@ -6011,11 +6015,16 @@ function StorefrontSession() {
             <span>
               <strong>{visibleCouponNotice.title}</strong>
               {visibleCouponNotice.detail && <span>{visibleCouponNotice.detail}</span>}
+              {!showViewOrder && minimumHint && <span>{minimumHint}</span>}
             </span>
             <button type="button" onClick={() => setCouponNotice(null)} aria-label={sfText("Cerrar")}>×</button>
           </>}
           {lastAddedLine && <>
-            <span><strong>{sfText("Añadido al pedido")}</strong><span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span></span>
+            <span>
+              <strong>{sfText("Añadido al pedido")}</strong>
+              <span>{getCartLineQty(lastAddedLine)} × {lastAddedLine.name} · {formatMoney(lastAddedLine.subtotal, currency)}</span>
+              {!showViewOrder && minimumHint && <span>{minimumHint}</span>}
+            </span>
             <button type="button" onClick={() => setLastAddedLineId(null)} aria-label={sfText("Cerrar confirmación de producto añadido")}>×</button>
           </>}
         </div>
@@ -6478,10 +6487,10 @@ function StorefrontSession() {
       </div>
 
       <div className="sf-stickyFooterShell" style={themeStyle}>
-        {isStorefrontButtonVisible("payNow") && (cartCount > 0 || checkoutLoading) && (
+        {showViewOrder && (
           <div className="sf-catalogPayRow">
             <ViewOrderButton count={cartCount} total={formatMoney(cartTotal, currency)}
-              onClick={handleViewOrder} busy={checkoutLoading} />
+              onClick={handleViewOrder} busy={checkoutLoading} minimumHint={minimumHint} />
           </div>
         )}
         <div className="sf-stickyFooter">
@@ -7331,13 +7340,13 @@ function StorefrontSession() {
                     >
                       {availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
                     </button>
-                    <button
+                    {!cartBelowMinimumPayment && <button
                       type="button"
                       className="sf-cartContinueBtn"
                       onClick={leaveCart}
                     >
                       {sfText("Seguir comprando")}
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </>

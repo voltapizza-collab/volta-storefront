@@ -34,6 +34,13 @@ beforeEach(()=>{
 });
 afterEach(()=>jest.restoreAllMocks());
 async function openCart(){render(<StorePage/>);fireEvent.click((await screen.findAllByRole('button',{name:'Abrir carrito'}))[0]);}
+test('a pickup with clearance products does not advertise an inapplicable minimum on the menu',async()=>{
+ localStorage.setItem('volta_storefront_terms_2026-12-platform-identity-v4','accepted');
+ setupCart();render(<StorePage/>);
+ const button=await screen.findByRole('button',{name:/^Ver pedido,/});
+ expect(button).not.toHaveAttribute('aria-describedby');
+ expect(button).not.toHaveTextContent('Faltan');
+});
 test('mixed pickup below minimum reaches checkout with the clearance price intact',async()=>{
  setupCart();await openCart();
  await screen.findByText('Tu pedido incluye liquidación: recogida sin pedido mínimo.');

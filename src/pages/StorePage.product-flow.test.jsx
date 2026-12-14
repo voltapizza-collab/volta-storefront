@@ -61,6 +61,26 @@ test.each([['a','€'],['b','US$']])('return does not add; a completed product a
   expect(api.post).not.toHaveBeenCalledWith('/api/checkout/session', expect.anything());
 });
 
+test.each([true, false])('the minimum hint follows items added with payNow=%s', async payNow => {
+  localStorage.setItem('volta_storefront_terms_2026-12-platform-identity-v4', 'accepted');
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => path === '/partners/a'
+    ? { ...await get(path), minimumPaymentAmount: 16, storefrontButtonConfig: { payNow } }
+    : get(path));
+  render(<StorePage />);
+  for (const id of [1, 2]) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Comprar Pizza a ' + id }));
+    const modal = within(document.querySelector('.sf-standardProductModal'));
+    fireEvent.click(modal.getByRole('button', { name: /^S 8,00/ }));
+    fireEvent.click(modal.getByRole('button', { name: /^Añadir · 8,00/ }));
+    await waitFor(() => expect(draft()).toHaveLength(id));
+    const button = screen.queryByRole('button', { name: /^Ver pedido,/ });
+    expect(Boolean(button)).toBe(payNow);
+    if (id === 1) expect(button || status()).toHaveTextContent('Faltan 8,00 € para el mínimo');
+    else expect(screen.queryByText(/para el mínimo/)).not.toBeInTheDocument();
+  }
+});
+
 test('terms use the selected commercial identity and the platform identity from the API',()=>{
   const collector = {displayName:'Plataforma común',legalName:'Operador de prueba SL',taxId:'TEST-123',address:'Dirección de prueba',contactEmail:'soporte@example.test'};
   const onAccept = jest.fn();

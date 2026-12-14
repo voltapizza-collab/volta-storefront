@@ -120,6 +120,37 @@ test.each(['delivery', 'pickup'])('%s switches through the existing editor, pres
     delivery: expect.objectContaining({ method: to === 'delivery' ? 'COURIER' : 'PICKUP', address: to === 'delivery' ? 'Calle Nueva 8' : '', deliveryFee: to === 'delivery' ? 3 : 0 }) }));
 });
 
+test('the menu shows the product shortfall even when delivery takes the total above the minimum', async () => {
+  localStorage.setItem('volta_storefront_terms_2026-12-platform-identity-v4', 'accepted');
+  partner.minimumPaymentAmount = 22;
+  partner.currency = 'USD';
+  render(<App />);
+  const viewOrder = await screen.findByRole('button', { name: /Ver pedido, 2 productos, 23,00\sUS\$/ });
+  expect(viewOrder).toHaveAccessibleDescription(/Faltan 2,00\sUS\$ para el mínimo/);
+  expect(viewOrder).toBeEnabled();
+  fireEvent.click(viewOrder);
+  expect(screen.getByRole('button', { name: 'Pagar ahora' })).toBeDisabled();
+  expect(screen.getByText(/Faltan 2,00/)).toHaveTextContent('22,00 US$');
+  fireEvent.click(screen.getByRole('button', { name: 'Seguir comprando' }));
+  expect(viewOrder).toHaveTextContent('Faltan 2,00 US$ para el mínimo');
+  expect(sessions()).toHaveLength(0);
+});
+
+test('the menu waits for validation and applies product discounts to the minimum', async () => {
+  localStorage.setItem('volta_storefront_terms_2026-12-platform-identity-v4', 'accepted');
+  partner.minimumPaymentAmount = 21;
+  mockLocation.state.checkoutResume = { items: [product], couponCode: 'SAVE' };
+  let finish;
+  couponPending = new Promise(resolve => { finish = resolve; });
+  render(<App />);
+  const viewOrder = await screen.findByRole('button', { name: /^Ver pedido,/ });
+  expect(viewOrder).not.toHaveAttribute('aria-describedby');
+  await act(async () => finish({ valid: true, discount: 2, status: 'valid',
+    coupon: { id: 2, code: 'SAVE', kind: 'AMOUNT', amount: 2 } }));
+  await waitFor(() => expect(viewOrder).toHaveTextContent('Faltan 3,00 € para el mínimo'));
+  expect(sessions()).toHaveLength(0);
+});
+
 test('Ver pedido keeps quantity and total visible and opens cart review before payment', async () => {
   render(<App />);
   const viewOrder = (await screen.findAllByRole('button', { name: /Ver pedido, 2 productos, 23,00\s€/ }))[0];

@@ -69,3 +69,23 @@ test("stale tenant response and stop from another tab never count in the next sc
   fireEvent.click(screen.getByText("Add"));
   expect(posts()).toHaveLength(1);
 });
+
+test("the entrance groups both controls while keeping detailed journeys opt-in",async()=>{
+  function Entrance() {
+    const {track, control} = useFunnel(1,2,null,{compact:true});
+    useFunnelStep(track,"entry",true);
+    return control;
+  }
+  render(<Entrance/>);
+  const info=await screen.findByText(/63 d.*as|63 days/, {selector:".sf-studyInfo"});
+  expect(info).not.toBeVisible();
+  expect(posts()).toHaveLength(1);
+  expect(posts()[0][0]).toMatch(/studies\/count$/);
+  fireEvent.click(screen.getByText(/Ayudar a mejorar|Help improve/));
+  expect(info).toBeVisible();
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  fireEvent.click(screen.getByRole("button",{name:/Excluir|Exclude/}));
+  expect(info).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(posts()).toHaveLength(1);
+});

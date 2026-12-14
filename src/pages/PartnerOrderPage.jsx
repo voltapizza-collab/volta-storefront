@@ -665,9 +665,11 @@ function PartnerOrderSession() {
             </div>
           ) : (
             <>
-              <div className="sf-availabilityList">
-                {stores.map(store => <LiveStoreAvailability key={store.id} store={store} />)}
-              </div>
+              {(destinationStore || stores.length === 1) && (
+                <div className="sf-availabilityList">
+                  <LiveStoreAvailability store={destinationStore || stores[0]} />
+                </div>
+              )}
               <div className={`sf-serviceSplit ${pickupAvailable !== deliveryAvailable ? "sf-serviceSplit--single" : ""}`}>
                 {pickupAvailable && (
                   <button

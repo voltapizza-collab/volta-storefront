@@ -1,0 +1,41 @@
+.mcp-landing .sf-availabilityNotice,
+.sf-storePicker {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  border-radius: 16px;
+  padding: 14px 16px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.mcp-landing .sf-availabilityNotice__store { font-size: 17px; font-weight: 750; }
+.sf-storePicker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.sf-storePicker__heading, .sf-storePicker__results button {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.sf-gateLink, .sf-storePicker__results button, .sf-storePicker input {
+  font: inherit; color: inherit; background: transparent; border: 0;
+  cursor: pointer; min-height: 40px; padding: 0; text-align: left;
+}
+.sf-gateLink { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.sf-storePicker input {
+  box-sizing: border-box; min-width: 0; width: 100%; padding: 10px;
+  cursor: text; border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  background: var(--sf-theme-surface); border-radius: 10px; font-size: 16px;
+}
+.sf-storePicker input::placeholder { color: inherit; opacity: .7; }
+.sf-storePicker__results {
+  max-height: min(220px, 30vh); overflow-y: auto;
+  overscroll-behavior: contain; scroll-padding: 5px;
+}
+.sf-storePicker__results button { padding: 10px 4px; width: 100%; }
+.sf-storePicker__results button + button { border-top: 1px solid color-mix(in srgb, currentColor 13%, transparent); }
+.sf-storePicker__results button:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.mcp-landing .sf-storePicker__results button:focus-visible { outline-offset: -2px; }
+.sf-storePicker__results small { display: block; font-size: 13px; margin-top: 3px; }
+.sf-storePicker__results [aria-hidden] { font-size: 22px; }
+.mcp-landing .sf-gateActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin-block: -10px; }

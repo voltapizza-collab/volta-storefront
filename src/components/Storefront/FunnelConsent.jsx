@@ -30,7 +30,7 @@ const privacy = {
 
 export const studyPrivacy = privacy[storefrontLocale] || privacy.es;
 
-export function useFunnel(partnerId, storeId = null, mode = null) {
+export function useFunnel(partnerId, storeId = null, mode = null, { compact = false } = {}) {
   const { count, active, optOut } = useStudy(partnerId, storeId);
   const [choice, setChoice] = useState(null);
   const enabled = Boolean(partnerId && (choice?.id === partnerId ? choice.enabled : optedIn(partnerId)));
@@ -41,7 +41,7 @@ export function useFunnel(partnerId, storeId = null, mode = null) {
   function change(value) {
     setChoice({ id: partnerId, enabled: consent(partnerId, value) });
   }
-  return { track, control: partnerId ? <FunnelConsent enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
+  return { track, control: partnerId ? <FunnelConsent compact={compact} enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
 }
 
 export function useFunnelStep(track, step, visible, reason = null) {
@@ -50,14 +50,16 @@ export function useFunnelStep(track, step, visible, reason = null) {
   }, [track, step, visible, reason]);
 }
 
-function FunnelConsent({ enabled, change, active, optOut }) {
+function FunnelConsent({ enabled, change, active, optOut, compact }) {
   const [info, exclude] = studyText[storefrontLocale] || studyText.es;
   const [title, detail] = labels[storefrontLocale] || labels.es;
+  const studyInfo = active && <div className="sf-studyInfo">{info} <button type="button" onClick={optOut}>{exclude}</button></div>;
   return (
     <div className="sf-funnelConsent">
-      {active && <div className="sf-studyInfo">{info} <button type="button" onClick={optOut}>{exclude}</button></div>}
+      {!compact && studyInfo}
       <details>
         <summary>{title}{enabled ? " ✓" : ""}</summary>
+        {compact && studyInfo}
         <label>
           <input type="checkbox" checked={enabled} onChange={event => change(event.target.checked)} />
           <span>{detail}</span>

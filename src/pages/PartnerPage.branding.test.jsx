@@ -191,3 +191,78 @@ test.each([
     Object.defineProperty(navigator, "languages", { configurable: true, value: prior });
   }
 });
+
+const branch = (id, fields = {}) => ({
+  id, slug: "store-" + id, storeName: "Local " + id, city: "León", zipCode: "2400" + id,
+  latitude: 42 + id / 100, longitude: -5.6, orderStatus: "open", ...fields,
+});
+const entrance = (stores, serviceOpen = true) => {
+  api.get.mockImplementation(async path => path.startsWith("/partners/") ? { ...partner, stores } : {
+    acceptingOrders: true, serviceOpen, requiresSchedule: !serviceOpen,
+    timeZone: "Europe/Madrid", days: [{ slots: [{ scheduledFor: "2099-01-02T17:00:00Z" }] }],
+  });
+  return render(<PartnerPage />);
+};
+
+test("one schedulable store goes directly to its catalog without listing closed or disabled stores", async () => {
+  entrance([branch(1, {orderStatus:"outside_hours"}), branch(2,{acceptingOrders:false}), branch(3,{active:false}),
+    branch(4,{orderStatus:"hours_missing"}), branch(5,{pickupEnabled:false,deliveryEnabled:false})], false);
+  const cta = await screen.findByRole("button", {name:/Ver carta y programar/});
+  expect(document.querySelector(".mcp-logoRipples")).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.queryByText("Local 2")).toBeNull();
+  expect(api.get.mock.calls.filter(([url]) => url.includes("/availability/"))).toEqual([["/api/checkout/availability/1"]]);
+  fireEvent.click(cta);
+  expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-1");
+});
+
+test("ten branches share one searchable list and only the selected branch loads live slots", async () => {
+  entrance([...Array.from({ length: 10 }, (_, i) => branch(i+1)), branch(11, { orderStatus:"outside_hours" })]);
+  const input = await screen.findByRole("searchbox");
+  expect(screen.queryByText("Local 11")).toBeNull();
+  expect(api.get).toHaveBeenCalledTimes(1);
+  fireEvent.change(input, {target:{value:"leon"}});
+  expect(screen.getAllByRole("button", {name:/Local /})).toHaveLength(10);
+  fireEvent.change(input, {target:{value:"99999"}});
+  expect(screen.getByText(/Sin coincidencias/)).toBeVisible();
+  fireEvent.change(input, {target:{value:"24008"}});
+  fireEvent.click(screen.getByRole("button", {name:/Local 8/}));
+  await screen.findByText("Disponible ahora");
+  expect(api.get.mock.calls[1]).toEqual(["/api/checkout/availability/8"]);
+  fireEvent.click(screen.getByRole("button", {name:"Otras tiendas"}));
+  expect(screen.getByRole("searchbox")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Enviar a casa"}));
+  expect(navigate).toHaveBeenCalledWith("/pizzeria-nueva/order", expect.objectContaining({
+    state: expect.objectContaining({startServiceMode:"delivery"})
+  }));
+});
+
+test("only a deliberate location request selects the nearest open branch and denial leaves manual search", async () => {
+  const prior = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  const locate = jest.fn().mockImplementationOnce((ok, fail) => fail()).mockImplementationOnce(ok =>
+    ok({ coords: {latitude:42.019, longitude:-5.6} }));
+  Object.defineProperty(navigator, "geolocation", {configurable:true, value:{getCurrentPosition:locate}});
+  try {
+    entrance([branch(1), branch(2), branch(3, {latitude:42.019, acceptingOrders:false})]);
+    const button = await screen.findByRole("button", {name:"Usar mi ubicación"});
+    expect(locate).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(screen.getByText(/No pudimos localizarte/)).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toBeEnabled();
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole("button",{name:/Pedir en línea/}));
+    expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-2");
+    expect(api.get.mock.calls.map(([url])=>url)).toEqual(["/partners/pizzeria-nueva","/api/checkout/availability/2"]);
+  } finally {
+    if (prior) Object.defineProperty(navigator,"geolocation",prior);
+    else delete navigator.geolocation;
+  }
+});
+
+test("closed branches are not listed or offered for online orders", async () => {
+  entrance([branch(1,{acceptingOrders:false}),branch(2,{orderStatus:"reception_closed"})]);
+  await screen.findByText("Pedidos online cerrados");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(screen.queryByText(/Local [12]/)).toBeNull();
+  expect(screen.queryByRole("button", {name:/Pedir en línea|Elegir tienda/})).toBeNull();
+});

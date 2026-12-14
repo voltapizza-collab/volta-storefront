@@ -3,7 +3,7 @@ import { baseURL } from "../apiBaseUrl";
 const key = id => "volta-funnel:v1:" + id;
 const timeout = 30 * 60 * 1000;
 
-function excluded() {
+export function excluded() {
   if (new URLSearchParams(window.location.search).get("volta_qa") === "1") {
     sessionStorage.setItem("volta-funnel:qa", "1");
   }

@@ -1,4 +1,4 @@
-import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
+import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
 import { finishJourney } from "../utils/storefrontFunnel";
 import { storefrontPhone } from "../utils/storefrontPhone";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
@@ -1099,6 +1099,7 @@ export function StorefrontTermsGateModal({ open, onAccept, partnerName, currency
           <ul>
             <li>Usamos cookies o almacenamiento local <b>necesario</b> para carrito, sesion, seguridad, preferencias y aceptacion legal.</li>
             <li>Servicios de pago o mapas pueden usar cookies tecnicas propias para seguridad y funcionamiento.</li>
+            <li lang={storefrontLocale}>{studyPrivacy}</li>
             <li>Las cookies analiticas o publicitarias solo se habilitaran si se activan expresamente en el portal.</li>
             <li>Puedes borrar o bloquear cookies desde el navegador; algunas funciones podrian dejar de funcionar.</li>
           </ul>
@@ -5817,16 +5818,16 @@ function StorefrontSession() {
 
   // The catalog stays mounted under the dialogs. Only explicit dismissals return
   // to it. Adding an item or advancing checkout must keep its own last step.
-  const dismissToCatalog = (close) => () => {
+  const dismissToCatalog = (close, action = "return_product") => () => {
     close();
-    if (measuring && !checkoutLoading) track(catalogStep);
+    if (measuring && !checkoutLoading) track(catalogStep, null, catalogStep === "menu" ? action : catalogStep);
   };
   const cancelProduct = dismissToCatalog(closeProductModal);
   const cancelPromo = dismissToCatalog(closePromoPicker);
   const cancelHalf = dismissToCatalog(() => setHalfModalOpen(false));
   const cancelCustom = dismissToCatalog(() => setCustomModalOpen(false));
-  const leaveCart = dismissToCatalog(() => setCartOpen(false));
-  const leaveContact = dismissToCatalog(() => setCheckoutProfileOpen(false));
+  const leaveCart = dismissToCatalog(() => setCartOpen(false), "return_cart");
+  const leaveContact = dismissToCatalog(() => setCheckoutProfileOpen(false), "return_contact");
 
   if (error) {
     return (

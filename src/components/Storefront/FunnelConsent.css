@@ -14,3 +14,11 @@
 }
 .sf-funnelConsent input { width: 20px; height: 20px; flex: none; margin: 1px 0; }
 .mcp-landing__stage > .sf-funnelConsent { margin-top: -18px; }
+
+.sf-studyInfo { padding: 8px 12px; border-radius: 12px; color: #23322c; background: white; }
+.sf-studyInfo button { font: inherit; color: inherit; text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 4px; }
+
+.sf-catalog .sf-menu > .sf-funnelConsent {
+  padding-bottom: calc(var(--catalog-footer-height, 72px) + 16px);
+  scroll-margin-bottom: calc(var(--catalog-footer-height, 72px) + 16px);
+}

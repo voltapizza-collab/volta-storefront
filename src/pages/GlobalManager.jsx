@@ -9,6 +9,7 @@ import IngredientsModule from "../components/GlobalManager/IngredientsModule";
 import FoodPackagesModule from '../components/GlobalManager/FoodPackagesModule';
 import CategoriesModule from "../components/GlobalManager/CategoriesModule";
 import SmsCreditsModule from "../components/GlobalManager/SmsCreditsModule";
+import PurchaseStudies from "../components/GlobalManager/PurchaseStudies";
 import MyOrdersModule from "../components/GlobalManager/MyOrdersModule";
 import BoostSettingsModule from "../components/GlobalManager/BoostSettingsModule";
 import OnboardingModule from "../components/GlobalManager/OnboardingModule";
@@ -186,8 +187,8 @@ export default function GlobalManager() {
             Partners
           </button>
 
-          <button className="gm-btn" disabled>
-            Analytics
+          <button className={activeModule === "studies" ? "gm-btn active" : "gm-btn"} onClick={() => setActiveModule("studies")}>
+            Estudios de compra
           </button>
 
         </div>
@@ -203,6 +204,7 @@ export default function GlobalManager() {
 
         <div className="gm-workspace">
           {activeModule === "myorders" && <MyOrdersModule />}
+          {activeModule === "studies" && <PurchaseStudies />}
           {activeModule === "ingredients" && <IngredientsModule />}
           {activeModule === "categories" && <>
             <div className="food-tabs"><button type="button" aria-pressed={categoryTab === 'categories'} onClick={() => setCategoryTab('categories')}>Categorías</button><button type="button" aria-pressed={categoryTab === 'packages'} onClick={() => setCategoryTab('packages')}>Paquetes de comida</button></div>
@@ -213,7 +215,7 @@ export default function GlobalManager() {
           {activeModule === "onboarding" && <OnboardingModule />}
           {activeModule === "partners" && <PartnersModule />}
 
-          {!["myorders", "ingredients", "categories", "smsCredits", "boostSettings", "onboarding", "partners"].includes(activeModule) && (
+          {!["myorders", "studies", "ingredients", "categories", "smsCredits", "boostSettings", "onboarding", "partners"].includes(activeModule) && (
             <div style={{ opacity: 0.6 }}>
               Module not implemented yet
             </div>

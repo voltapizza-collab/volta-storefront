@@ -44,5 +44,6 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P2 | [INI-02 · Cierre del turno](storefront-service-close.md) | Publicada. Disponibilidad verificada en 12 tiendas. En dos marcas se comprobó la programación fuera de horario en vivo y el paso automático a programación con el cierre simulado. |
 | P2 | SAS-02 · Reglas operativas | Condicional. Las ocho sucursales visibles consultadas usan Europe/Madrid. Añadir zonas o excepciones solo cuando haya una necesidad confirmada, sobre `Store` y `StoreHours`. |
 | P2 | [MET-01 · Abandono](storefront-funnel-inventory.md) | A, B y C publicadas. Medición opcional, intentos vinculados y panel en Pedidos. Recorridos de dos marcas y filtros comprobados en producción. Retornos a la carta desde producto, carrito y contacto comprobados en producción con y sin medición. |
+| P2 | [MET-02 · Estudios de compra](storefront-purchase-studies.md) | Verificada en local y pendiente de publicación. Estudio global por periodo, acciones agregadas, retornos, bloqueos y CSV. |
 
 SAS-03, PAG-03, INI-01, MEN-01, MEN-02 y SAS-04 están publicados. Los JSON del workspace contienen las evidencias de cada entrega; el PDF inicial conserva el estado de la auditoría original.

@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { storefrontLocale } from "../../utils/storefrontLocale";
 import { consent, optedIn, record } from "../../utils/storefrontFunnel";
+import useStudy from "./useStudy";
 import "./FunnelConsent.css";
+
+const studyText = {
+  es: ["Esta tienda cuenta acciones por pantalla y día sin identificar visitas. Conserva los totales hasta 63 días.", "Excluir este navegador"],
+  en: ["This store counts actions by page and day without identifying visits. Totals are kept for up to 63 days.", "Exclude this browser"],
+  it: ["Il negozio conta le azioni per pagina e giorno senza identificare le visite. I totali sono conservati fino a 63 giorni.", "Escludi questo browser"],
+  fr: ["Ce commerce compte les actions par page et par jour sans identifier les visites. Les totaux sont conservés jusqu’à 63 jours.", "Exclure ce navigateur"],
+  pt: ["Esta loja conta ações por página e por dia sem identificar visitas. Os totais são guardados até 63 dias.", "Excluir este navegador"],
+};
 
 const labels = {
   es: ["Ayudar a mejorar la compra", "Opcional. En esta pestaña compartes con este negocio los pasos, errores y resultado de la compra, sin datos de contacto. Se conservan hasta 63 días. Desmarca para dejar de compartir."],
@@ -11,16 +20,28 @@ const labels = {
   pt: ["Ajudar a melhorar a compra", "Opcional. Neste separador, partilhe com este negócio os passos, erros e resultado durante até 63 dias, sem dados de contacto. Desmarque para parar."],
 };
 
+const privacy = {
+  es: "En estudios temporales de Volta se cuentan acciones por pantalla y día, sin cookies de seguimiento ni identificadores de visitante. Los totales se conservan hasta 63 días. Puedes excluir este navegador en el aviso de la tienda. Guardamos esa preferencia para esta pizzería. Vincular pasos con el resultado del pedido requiere activar «Ayudar a mejorar la compra» por separado.",
+  en: "During temporary Volta studies, actions are counted by page and day without tracking cookies or visitor IDs. Totals are kept for up to 63 days. You can exclude this browser in the store notice. We save that choice for this store. Linking steps to an order outcome requires opting into “Help improve checkout” separately.",
+  fr: "Pendant les études temporaires de Volta, les actions sont comptées par page et par jour sans cookies de suivi ni identifiants de visiteur. Les totaux sont conservés jusqu’à 63 jours. Vous pouvez exclure ce navigateur dans l’avis de la boutique. Ce choix est enregistré pour cette boutique. Relier les étapes au résultat de la commande nécessite un accord distinct.",
+  it: "Durante gli studi temporanei di Volta le azioni vengono contate per pagina e giorno senza cookie di tracciamento o identificativi dei visitatori. I totali vengono conservati fino a 63 giorni. Puoi escludere questo browser nell’avviso del negozio. Salviamo la scelta per questo negozio. Collegare i passaggi all’esito dell’ordine richiede un consenso separato.",
+  pt: "Durante os estudos temporários da Volta, as ações são contadas por página e dia sem cookies de rastreio nem identificadores de visitantes. Os totais são guardados até 63 dias. Pode excluir este navegador no aviso da loja. Guardamos essa opção para esta loja. Associar os passos ao resultado do pedido exige consentimento separado.",
+};
+
+export const studyPrivacy = privacy[storefrontLocale] || privacy.es;
+
 export function useFunnel(partnerId, storeId = null, mode = null) {
+  const { count, active, optOut } = useStudy(partnerId, storeId);
   const [choice, setChoice] = useState(null);
   const enabled = Boolean(partnerId && (choice?.id === partnerId ? choice.enabled : optedIn(partnerId)));
-  const track = useCallback((step, reason) => {
+  const track = useCallback((step, reason, action = step) => {
+    count(mode || null, action, reason);
     if (enabled) return record(partnerId, storeId, mode || null, step, reason);
-  }, [enabled, partnerId, storeId, mode]);
+  }, [count, enabled, partnerId, storeId, mode]);
   function change(value) {
     setChoice({ id: partnerId, enabled: consent(partnerId, value) });
   }
-  return { track, control: partnerId ? <FunnelConsent enabled={enabled} change={change} /> : null };
+  return { track, control: partnerId ? <FunnelConsent enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
 }
 
 export function useFunnelStep(track, step, visible, reason = null) {
@@ -29,15 +50,19 @@ export function useFunnelStep(track, step, visible, reason = null) {
   }, [track, step, visible, reason]);
 }
 
-function FunnelConsent({ enabled, change }) {
+function FunnelConsent({ enabled, change, active, optOut }) {
+  const [info, exclude] = studyText[storefrontLocale] || studyText.es;
   const [title, detail] = labels[storefrontLocale] || labels.es;
   return (
-    <details className="sf-funnelConsent">
-      <summary>{title}{enabled ? " ✓" : ""}</summary>
-      <label>
-        <input type="checkbox" checked={enabled} onChange={event => change(event.target.checked)} />
-        <span>{detail}</span>
-      </label>
-    </details>
+    <div className="sf-funnelConsent">
+      {active && <div className="sf-studyInfo">{info} <button type="button" onClick={optOut}>{exclude}</button></div>}
+      <details>
+        <summary>{title}{enabled ? " ✓" : ""}</summary>
+        <label>
+          <input type="checkbox" checked={enabled} onChange={event => change(event.target.checked)} />
+          <span>{detail}</span>
+        </label>
+      </details>
+    </div>
   );
 }

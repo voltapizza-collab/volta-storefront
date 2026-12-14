@@ -88,6 +88,8 @@
 .sf-centeredOverlay > .sf-bootsModal { overflow-y: auto; }
 .sf-repeatOverlay .sf-modalCard.sf-repeatModal { box-sizing: border-box; width: min(520px, 100%); max-height: calc(100dvh - 32px); margin: 0; overscroll-behavior: contain; }
 
+/* Keep the empty confirmation region accessible without reserving a grid row. */
+.sf-catalog .sf-menu > [role="status"]:empty { position: absolute; }
 @media (min-width: 761px) {
   .sf-catalog .sf-availabilityNotice__schedule { display: none; }
 }
@@ -101,8 +103,7 @@
   }
   .sf-catalog .sf-availabilityNotice strong { font-size: 13px; }
   .sf-catalog .sf-availabilityNotice__schedule { font-weight: 700; }
-  /* The empty live region for product and coupon confirmations needs no grid row. */
-  .sf-catalog .sf-menu > [role="status"]:empty { position: absolute; }
+  .sf-catalog .sf-menu > .sf-availabilityNotice__schedule { padding: 2px 6px; font-size: 13px; overflow-wrap: anywhere; }
   .sf-shell.sf-catalog .sf-catalogMobilePromotion { display: block; padding: 0; min-width: 0; }
   .sf-shell.sf-catalog .sf-catalogMobilePromotion:empty { display: none; }
   .sf-shell.sf-catalog .sf-catalogMobilePromotion .sf-catalogCoupon { display: none; }

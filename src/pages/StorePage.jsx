@@ -3224,6 +3224,7 @@ function StorefrontSession() {
     setAvailability(null);
     refreshAvailability().catch(() => {});
   }), [availability, refreshAvailability]);
+  const immediateServiceAvailable = !availabilityError && availability?.serviceOpen && availability.acceptingOrders;
   const immediateServiceLabel = useMemo(() =>
     availabilityError ? "" : serviceClosingLabel(availability), [availability, availabilityError]);
   const scheduleDays = availability?.days || [];
@@ -6044,9 +6045,13 @@ function StorefrontSession() {
       )}
 
       <div className="sf-wrap sf-menu">
-        <StoreAvailabilityNotice availability={availability} error={availabilityError}
-          scheduledLabel={scheduledOrderLabel}
-          onRetry={() => refreshAvailability().catch(() => {})} />
+        {immediateServiceAvailable ? (
+          scheduledOrderLabel && <span className="sf-availabilityNotice__schedule" role="status">{scheduledOrderLabel}</span>
+        ) : (
+          <StoreAvailabilityNotice availability={availability} error={availabilityError}
+            scheduledLabel={scheduledOrderLabel}
+            onRetry={() => refreshAvailability().catch(() => {})} />
+        )}
         <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine || visibleCouponNotice ? "sf-cartAdditionNotice" : undefined}>
           {visibleCouponNotice && <>
             <span>

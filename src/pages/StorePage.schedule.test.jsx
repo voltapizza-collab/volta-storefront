@@ -46,18 +46,48 @@ async function openCart() {
   fireEvent.click(buttons[0]);
 }
 
-test("menu and cart show the same current cutoff and drop it when the store pauses", async () => {
+test("the open menu leaves the cutoff in the cart and restores the banner on pause", async () => {
   const scheduled = availability;
   availability = { ...availability, serviceOpen: true, requiresSchedule: false, serviceClosesAt: "2099-01-03T23:17:00.000Z" };
   await openCart();
-  expect(await screen.findAllByText(/Pedidos inmediatos hasta las 00:17.*4 ene/)).toHaveLength(2);
+  const cutoff = await screen.findByText(/Pedidos inmediatos hasta las 00:17.*4 ene/);
+  expect(cutoff.closest(".sf-cartModal")).not.toBeNull();
+  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toBeNull();
+  expect(screen.queryByText("Disponible ahora")).not.toBeInTheDocument();
+  expect(document.querySelector(".sf-catalogMobileToolbar .sf-deliveryChoice")).toHaveTextContent("Recogida");
   availability = { ...scheduled, operationsPaused: true };
   fireEvent(window, new Event("focus"));
   await screen.findByText(/Servicio inmediato en pausa/);
+  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toHaveTextContent("Pedidos para ahora en pausa");
   expect(screen.queryByText(/Pedidos inmediatos hasta/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Programar y continuar" })).toBeEnabled();
   expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
   expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
+});
+
+test("opening removes the menu notice and a failed refresh brings back the retry action", async () => {
+  render(<StorePage />);
+  await screen.findByText("Fuera de horario");
+  availability = { ...availability, serviceOpen: true, requiresSchedule: false };
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toBeNull());
+  const open = availability;
+  availability = null;
+  fireEvent(window, new Event("focus"));
+  const retry = await screen.findByRole("button", { name: "Reintentar disponibilidad" });
+  expect(screen.getByText("Disponibilidad sin confirmar")).toBeInTheDocument();
+  availability = open;
+  fireEvent.click(retry);
+  await waitFor(() => expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toBeNull());
+});
+
+test("an open store keeps the selected time without showing the availability banner", async () => {
+  availability = { ...availability, serviceOpen: true, requiresSchedule: false };
+  const draft = JSON.parse(localStorage.getItem(draftKey));
+  localStorage.setItem(draftKey, JSON.stringify({ ...draft, scheduledFor: slot.scheduledFor }));
+  render(<StorePage />);
+  await waitFor(() => expect(document.querySelector(".sf-menu > .sf-availabilityNotice__schedule")).toHaveTextContent("Pedido programado:"));
+  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toBeNull();
 });
 
 test("off-hours checkout requires a selected slot; closing the modal cannot submit payment", async () => {

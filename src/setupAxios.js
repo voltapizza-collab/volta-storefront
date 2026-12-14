@@ -1,8 +1,8 @@
 import axios from "axios";
 import { isNativePos, nativeAdapter } from './pos/nativeBridge';
-import { getCurrentSession, forgetSession } from './auth/webSession';
+import { accessDestination, getCurrentSession, forgetSession } from './auth/webSession';
 
-import { baseURL } from "./apiBaseUrl";
+import { baseURL, localManagerProduction, productionApi } from "./apiBaseUrl";
 
 const api = axios.create({
   ...(isNativePos ? { adapter: nativeAdapter } : {}),
@@ -15,7 +15,9 @@ const api = axios.create({
 if (!isNativePos) {
   api.interceptors.request.use(config => {
     const session = getCurrentSession();
-    const isOwnApi = new URL(config.url, config.baseURL).origin === new URL(baseURL).origin;
+    const useProduction = localManagerProduction && accessDestination().role === "global_admin";
+    if (useProduction) config.baseURL = productionApi;
+    const isOwnApi = new URL(config.url, config.baseURL).origin === new URL(useProduction ? productionApi : baseURL).origin;
     if (isOwnApi && session && !config.headers.Authorization) config.headers.Authorization = `Bearer ${session.sessionToken}`;
     return config;
   });

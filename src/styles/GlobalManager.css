@@ -1,3 +1,11 @@
+.gm-productionNotice {
+  padding: 8px 12px;
+  color: #512900;
+  background: #ffecbf;
+  border-left: 4px solid #e8a12c;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
 /* CONTAINER */
 .gm-container {
   display: flex;

@@ -25,10 +25,12 @@ export default function PurchaseStudies() {
     setBusy(true);
     api.get(url, { signal: controller.signal }).then(({ data }) => {
       if (!controller.signal.aborted) setList(data);
-    }, () => {
+    }, (error) => {
       if (!controller.signal.aborted) {
         setList(null);
-        setError("No se pudo consultar el estado. Actualiza para comprobarlo.");
+        setError([403, 404].includes(error?.response?.status)
+          ? "Estudios de compra aún no está disponible en este servidor."
+          : "No se pudo consultar el estado. Actualiza para comprobarlo.");
       }
     }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();

@@ -1,3 +1,5 @@
+import { localManagerProduction } from "../apiBaseUrl";
+
 let currentSession = null;
 
 export function accessDestination(pathname = window.location.pathname) {
@@ -16,6 +18,8 @@ export function matchesDestination(session, target = accessDestination()) {
 }
 
 export function sessionKey(target) {
+  // A local server must never receive the session created on the deployed API.
+  if (target.role === 'global_admin' && localManagerProduction) return 'volta_web_session:global_admin:production';
   return `volta_web_session:${target.role}:${target.partnerSlug || ''}:${target.role === 'pos' ? target.storeSlug || '' : ''}`;
 }
 

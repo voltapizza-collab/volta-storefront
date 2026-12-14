@@ -1,4 +1,5 @@
 import api from '../setupAxios';
+import { localManagerProduction } from '../apiBaseUrl';
 import useWebSession from '../auth/useWebSession';
 import React, { useState } from "react";
 import "../styles/GlobalManager.css";
@@ -17,6 +18,13 @@ import PartnersModule from "../components/GlobalManager/PartnersModule";
 
 // footer global
 import AppFooter from "../components/Layout/AppFooter";
+
+function ProductionNotice() {
+  if (!localManagerProduction) return null;
+  return <div className="gm-productionNotice">
+    <strong>Producción</strong> · Los cambios afectan a datos reales.
+  </div>;
+}
 
 export default function GlobalManager() {
   const [categoryTab, setCategoryTab] = useState("categories");
@@ -49,7 +57,16 @@ export default function GlobalManager() {
       setLoginForm({ username: "", password: "" });
       setLoginError("");
     } catch (error) {
-      setLoginError(error.response?.status === 503 ? "El acceso de administración necesita configuración en el servidor." : "Credenciales inválidas.");
+      const status = error.response?.status;
+      if (error.response?.data?.error === "admin_access_not_configured") {
+        setLoginError("El acceso de administración necesita configuración en el servidor.");
+      } else if (status === 401) {
+        setLoginError("Credenciales inválidas.");
+      } else if (status === 429) {
+        setLoginError("Demasiados intentos. Espera unos minutos antes de volver a entrar.");
+      } else {
+        setLoginError("No se pudo conectar con el servicio de acceso. Inténtalo de nuevo.");
+      }
     }
   };
 
@@ -70,6 +87,7 @@ export default function GlobalManager() {
 
 <div className="gm-loginCard">
 
+  <ProductionNotice />
   <h1 className="gm-loginTitle">
     Global Manager
   </h1>
@@ -122,6 +140,7 @@ export default function GlobalManager() {
           Volta — Global Manager
         </div>
 
+        <ProductionNotice />
         <div className="gm-nav">
 
           <button

@@ -60,7 +60,7 @@ export function StoreAvailabilityNotice({ availability, error, storeName, onRetr
     {storeName && <span className="sf-availabilityNotice__store">{storeName}</span>}
     <strong>{copy.title}</strong>
     {copy.detail && <span>{copy.detail}</span>}
-    {scheduledLabel && <span>{scheduledLabel}</span>}
+    {scheduledLabel && <span className="sf-availabilityNotice__schedule">{scheduledLabel}</span>}
     {error && onRetry && <button type="button" onClick={onRetry}>{sfText("Reintentar disponibilidad")}</button>}
   </div>;
 }

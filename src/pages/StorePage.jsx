@@ -5868,7 +5868,7 @@ function StorefrontSession() {
     );
   }
 
-  const renderStoreInfoTicker = () => {
+  const renderStoreInfoTicker = ({ compact = false } = {}) => {
     const serviceMode = getStoreServiceMode(store, orderSelection);
     const destination = serviceMode === "delivery"
       ? [orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || sfText("Dirección pendiente"), orderSelection?.deliveryAddressLine2].filter(Boolean).join(", ")
@@ -5876,6 +5876,7 @@ function StorefrontSession() {
 
     return (
       <DeliveryMethodSelector
+        compact={compact}
         serviceMode={serviceMode}
         destination={destination}
         scheduledLabel={scheduledOrderLabel}
@@ -6044,6 +6045,7 @@ function StorefrontSession() {
 
       <div className="sf-wrap sf-menu">
         <StoreAvailabilityNotice availability={availability} error={availabilityError}
+          scheduledLabel={scheduledOrderLabel}
           onRetry={() => refreshAvailability().catch(() => {})} />
         <div role="status" aria-live="polite" aria-atomic="true" className={lastAddedLine || visibleCouponNotice ? "sf-cartAdditionNotice" : undefined}>
           {visibleCouponNotice && <>
@@ -6099,7 +6101,7 @@ function StorefrontSession() {
         >
           <div className="sf-lsfNavCeiling">
             <div className="sf-catalogMobileToolbar">
-              {renderStoreInfoTicker()}
+              {renderStoreInfoTicker({ compact: true })}
               {renderCartButtonSafe()}
               <button type="button" className="sf-catalogSearchToggle" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
               {renderCatalogTools()}

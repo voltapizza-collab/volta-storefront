@@ -155,6 +155,10 @@ test("restored schedules survive reload and are sent as the same instant", async
   window.localStorage.setItem(draftKey, JSON.stringify({ ...draft, scheduledFor: slot.scheduledFor }));
   await openCart();
   expect((await screen.findAllByText(/Pedido programado:/)).length).toBeGreaterThan(0);
+  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toHaveTextContent("Pedido programado:");
+  const method = document.querySelector(".sf-catalogMobileToolbar .sf-deliveryChoice");
+  expect(method).toHaveAccessibleName(/Pedido programado:/);
+  expect(method).not.toHaveTextContent("Pedido programado:");
   fireEvent.click(await screen.findByRole("button", { name: "Pagar ahora" }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/checkout/session", expect.objectContaining({ scheduledFor: slot.scheduledFor })));
 });

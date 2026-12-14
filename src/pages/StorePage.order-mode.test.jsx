@@ -73,6 +73,23 @@ async function changeTo(mode) {
   return screen.findByRole('region', { name: 'Modalidad del pedido' });
 }
 
+test.each(['delivery', 'pickup'])('%s: the compact menu row keeps the full destination and opens the existing editor', async mode => {
+  mockLocation.state = { ...mockLocation.state, ...selection(mode) };
+  render(<App />);
+  await screen.findAllByRole('button', { name: 'Abrir carrito' });
+  const button = document.querySelector('.sf-catalogMobileToolbar .sf-deliveryChoice');
+  expect(button).toHaveTextContent(mode === 'delivery' ? 'A domicilio' : 'Recogida');
+  expect(button).toHaveTextContent('Cambiar');
+  const destination = button.querySelector('.sf-deliveryChoice__destination');
+  expect(destination).toHaveAttribute('title', destination.textContent);
+  expect(button.getAttribute('aria-label')).toContain(destination.textContent);
+  if (mode === 'delivery') expect(destination).toHaveTextContent('Calle Mayor 12, 2B');
+  fireEvent.click(destination);
+  expect(await screen.findByRole('button', { name: /Recoger En tienda/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Enviar a casa/ })).toBeVisible();
+  expect(sessions()).toHaveLength(0);
+});
+
 test.each(['delivery', 'pickup'])('%s shows its full destination immediately before payment choices', async mode => {
   const block = await openCart(mode);
   expect(block).toHaveTextContent(mode === 'delivery' ? 'ENTREGA A DOMICILIO' : 'RECOGIDA EN TIENDA');

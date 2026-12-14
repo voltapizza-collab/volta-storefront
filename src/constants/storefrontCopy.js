@@ -460,6 +460,8 @@ export const storefrontCopy = {
   "al recibir tu pedido.": ["on delivery.","alla consegna.","à la livraison.","na entrega."],
   "al recoger tu pedido.": ["on pickup.","al ritiro.","au retrait.","na recolha."],
   "No se cobra ahora.": ["No charge now.","Nessun addebito ora.","Aucun débit immédiat.","Sem cobrança agora."],
+  "A domicilio": ["Delivery","A domicilio","Livraison","Ao domicílio"],
+  "Recogida": ["Pickup","Ritiro","Retrait","Recolha"],
   "Entrega a domicilio": ["Home delivery","Consegna a domicilio","Livraison à domicile","Entrega ao domicílio"],
   "Recogida en tienda": ["Store pickup","Ritiro in negozio","Retrait sur place","Recolha em loja"],
   "Dirección confirmada": ["Address confirmed","Indirizzo confermato","Adresse confirmée","Morada confirmada"],

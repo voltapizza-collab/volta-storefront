@@ -1,11 +1,12 @@
+import { availableSizes } from '../../utils/catalogPrices';
 import { formatMoney } from "../../utils/storefrontMoney";
 import { useEffect, useState } from 'react';
 import { STOREFRONT_PRICE_REFRESH_MS } from '../../constants/storefrontTiming';
 
 const sizeOrder = ['S', 'M', 'L', 'XL', 'XXL', 'ST'];
 export function getCardPriceSizes(item) {
-  const available = Array.isArray(item.selectSize) && item.selectSize.length ? item.selectSize : Object.keys(item.priceBySize || {});
-  return [...new Set(available)].filter(size => Number.isFinite(Number(item.priceBySize?.[size])) && Number(item.priceBySize?.[size]) > 0)
+  const product = item.selectSize == null ? { ...item, selectSize: Object.keys(item.priceBySize || {}) } : item;
+  return availableSizes(product)
     .sort((a, b) => {
       const rank = size => sizeOrder.includes(size) ? sizeOrder.indexOf(size) : sizeOrder.length;
       return rank(a) - rank(b);
@@ -30,8 +31,9 @@ function RotatingPrices({ item, sizes, renderPrice, currency }) {
   </span>;
 }
 
-export default function CardSizePrice({ item, fallbackSize, renderPrice, currency }) {
+export default function CardSizePrice({ item, renderPrice, currency }) {
   const sizes = getCardPriceSizes(item);
-  if (sizes.length < 2) return renderPrice(sizes[0] || fallbackSize, false);
+  if (!sizes.length) return null;
+  if (sizes.length === 1) return renderPrice(sizes[0], false);
   return <RotatingPrices key={sizes.join('|')} currency={currency} item={item} sizes={sizes} renderPrice={renderPrice}/>;
 }

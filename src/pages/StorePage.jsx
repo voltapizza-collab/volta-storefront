@@ -1,3 +1,4 @@
+import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
 import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
 import useCheckoutRecovery, { activeCheckoutKey } from "../utils/useCheckoutRecovery";
@@ -454,20 +455,8 @@ const formatRepeatDate = (value) => {
 };
 
 const priceForSize = (priceBySize = {}, size = "M") => {
-  const preferred = num(priceBySize?.[size]);
-  if (preferred > 0) return preferred;
-
-  for (const key of ["M", "S", "L", "XL", "XS"]) {
-    const value = num(priceBySize?.[key]);
-    if (value > 0) return value;
-  }
-
-  for (const value of Object.values(priceBySize || {})) {
-    const parsed = num(value);
-    if (parsed > 0) return parsed;
-  }
-
-  return 0;
+  const price = num(priceBySize?.[size]);
+  return price > 0 ? price : 0;
 };
 
 const getDirectDiscountLabel = (discount, currency) => {
@@ -549,12 +538,7 @@ const getDiscountSavingForSize = (item, size = "M") => {
   return Math.max(0, roundMoney(originalPrice - price));
 };
 
-const getDealSize = (item) => {
-  const sizes = Object.keys(item?.priceBySize || {}).filter(
-    (size) => item.priceBySize?.[size] !== "" && item.priceBySize?.[size] != null
-  );
-  return sizes[0] || "M";
-};
+const getDealSize = item => getAvailableSizes(item)[0];
 
 const getPricedSizeEntries = (priceBySize = {}) =>
   Object.entries(priceBySize || {})
@@ -1365,8 +1349,8 @@ const withFloatingTrendingPrice = (item) => {
     if (basePrice <= 0) return;
 
     const adjustment = roundMoney((Math.random() * band * 2) - band);
-    currentAdjustmentBySize[size] = adjustment;
-    priceBySize[size] = roundMoney(Math.max(0, basePrice + adjustment));
+    priceBySize[size] = roundMoney(Math.max(0.01, basePrice + adjustment));
+    currentAdjustmentBySize[size] = roundMoney(priceBySize[size] - basePrice);
   });
 
   if (!Object.keys(priceBySize).length) return item;
@@ -1532,7 +1516,7 @@ const getTrendingPricingSnapshot = (item, size) => {
     basePrice,
     chargedPrice,
     adjustment: roundMoney(adjustment),
-    floorPrice: roundMoney(Math.max(0, basePrice - band)),
+    floorPrice: roundMoney(Math.max(0.01, basePrice - band)),
     ceilingPrice: roundMoney(basePrice + band),
     label:
       adjustment > 0
@@ -1550,7 +1534,7 @@ const freezeProductSelectionPrice = (item) => {
   return {
     ...item,
     priceBySize: { ...(item.priceBySize || {}) },
-    originalPriceBySize: { ...(item.originalPriceBySize || {}) },
+    originalPriceBySize: item.originalPriceBySize ? { ...item.originalPriceBySize } : null,
     trendingPricing:
       item.trendingPricing && typeof item.trendingPricing === "object"
         ? {
@@ -1872,18 +1856,6 @@ const buildPizzaLine = (item) => {
     line,
     closer: seededPick((Number(item?.pizzaId) || 1) + 13, CRUSH_CLOSERS),
   };
-};
-
-const getAvailableSizes = (item) => {
-  const explicitSizes = Array.isArray(item?.selectSize)
-    ? item.selectSize.filter(Boolean)
-    : [];
-
-  if (explicitSizes.length) return explicitSizes;
-
-  return Object.entries(item?.priceBySize || {})
-    .filter(([, value]) => value !== "" && value != null && num(value) > 0)
-    .map(([size]) => size);
 };
 
 const priceForExtraSize = (extra, size) => {
@@ -2514,7 +2486,9 @@ function StorefrontSession() {
   const [bootsMessage, setBootsMessage] = useState("");
   const [boostSettings, setBoostSettings] = useState(DEFAULT_BOOST_SETTINGS);
   const [incentiveSnapshot, setActiveIncentive] = useState(null);
-  const activeIncentive = isClearanceLine(menu.find(item => Number(item.pizzaId) === Number(incentiveSnapshot?.rewardPizzaId || incentiveSnapshot?.rewardPizza?.id))) ? null : incentiveSnapshot;
+  const incentiveRewardPizza = menu.find(item =>
+    Number(item.pizzaId) === Number(incentiveSnapshot?.rewardPizzaId || incentiveSnapshot?.rewardPizza?.id));
+  const activeIncentive = incentiveRewardPizza && !isClearanceLine(incentiveRewardPizza) ? incentiveSnapshot : null;
   const [nextIncentive, setNextIncentive] = useState(null);
   const [storeAverageTicket, setStoreAverageTicket] = useState(0);
   const [now, setNow] = useState(() => new Date());
@@ -2629,17 +2603,21 @@ function StorefrontSession() {
         ]);
         if (cancelled) return;
 
-        const rawMenu = Array.isArray(menuData?.menu) ? menuData.menu : [];
-        const nextTrending = Array.isArray(menuData?.trending)
-          ? withFloatingTrendingPrices(menuData.trending)
-          : [];
+        const rawMenu = pricedMenu(menuData?.menu);
+        const nextTrending = withFloatingTrendingPrices(pricedMenu(menuData?.trending));
         const nextMenu = mergeTrendingIntoMenu(rawMenu, nextTrending);
-        const nextUpcoming = Array.isArray(menuData?.upcoming)
-          ? menuData.upcoming
-          : [];
+        const nextUpcoming = pricedMenu(menuData?.upcoming);
         const nextPromos = Array.isArray(menuData?.promos) ? menuData.promos : [];
 
         trendingRef.current = nextTrending;
+        // Keep the locked Trending amount, but remove sizes withdrawn while
+        // the customer was choosing ingredients.
+        setSelectedProductSnapshot(snapshot => {
+          if (!snapshot) return snapshot;
+          const current = nextMenu.find(item => item.pizzaId === snapshot.pizzaId);
+          const sizes = getAvailableSizes(snapshot).filter(size => current?.selectSize.includes(size));
+          return sizes.length === snapshot.selectSize.length ? snapshot : { ...snapshot, selectSize: sizes };
+        });
         setMenu(nextMenu);
         setCategories(buildCatalogCategories(nextMenu));
         setTrending(nextTrending);
@@ -3424,7 +3402,7 @@ function StorefrontSession() {
     });
   }, [productModalOpen, productSelection.size, removableIngredients]);
   const selectedLineTotal = selectedUnitTotal * Number(productSelection.qty || 1);
-  const productModalReady = Boolean(selectedProduct && productSelection.size && selectedProductMaxQty > 0);
+  const productModalReady = Boolean(selectedProduct && selectedProductSizes.includes(productSelection.size) && selectedProductMaxQty > 0);
   const selectedProductAllergens = useMemo(
     () => getProductAllergens(selectedProduct),
     [selectedProduct]
@@ -3742,7 +3720,7 @@ function StorefrontSession() {
       if (current.size && sizes.includes(current.size)) return current;
       return {
         ...current,
-        size: sizes.length === 1 ? sizes[0] : "",
+        size: !current.size && sizes.length === 1 ? sizes[0] : "",
       };
     });
   }, [productModalOpen, selectedProduct]);
@@ -3984,6 +3962,7 @@ function StorefrontSession() {
   const openProductModal = (item) => {
     const snapshot = freezeProductSelectionPrice(item);
     const sizes = getAvailableSizes(snapshot);
+    if (!sizes.length) return;
     setSelectedProductId(item.pizzaId);
     setSelectedProductSnapshot(snapshot);
     setProductSelection({
@@ -4003,7 +3982,7 @@ function StorefrontSession() {
   };
 
   const addProductLine = () => {
-    if (!selectedProduct || !productSelection.size) return;
+    if (!productModalReady) return;
     if (selectedProductMaxQty <= 0) return;
     const qty = Math.min(Number(productSelection.qty || 1), selectedProductMaxQty);
 
@@ -5137,24 +5116,6 @@ function StorefrontSession() {
   const incentiveRewardName =
     activeIncentive?.rewardPizza?.name || sfText("tu recompensa");
   const incentiveRewardLabel = sfText("{} GRATIS", incentiveRewardName);
-  const incentiveRewardPizza = useMemo(() => {
-    const rewardId = Number(activeIncentive?.rewardPizzaId || activeIncentive?.rewardPizza?.id);
-    if (!rewardId) return null;
-
-    return (
-      menu.find((item) => Number(item.pizzaId) === rewardId) ||
-      (activeIncentive?.rewardPizza
-        ? {
-            pizzaId: rewardId,
-            name: activeIncentive.rewardPizza.name,
-            category: activeIncentive.rewardPizza.category || sfText("Incentivo"),
-            image: activeIncentive.rewardPizza.image || "",
-            selectSize: activeIncentive.rewardPizza.selectSize || ["M"],
-            priceBySize: activeIncentive.rewardPizza.priceBySize || {},
-          }
-        : null)
-    );
-  }, [activeIncentive, menu]);
   const incentiveRewardSize = useMemo(() => {
     const sizes = getAvailableSizes(incentiveRewardPizza);
     if (sizes.includes("M")) return "M";
@@ -5476,7 +5437,7 @@ function StorefrontSession() {
             name: item?.name || sfText("Producto {}", index + 1),
             categoryId: item?.categoryId ?? null,
             category: item?.category || "",
-            size: item?.size || "",
+            size: item?.size || getDealSize(findPromoMenuItem(item, menu)),
             quantity: getCartLineQty(item),
           };
         })
@@ -5518,12 +5479,16 @@ function StorefrontSession() {
 
   const confirmPromoPicker = () => {
     if (!pendingPromo) return;
+    if (!isPromoAvailable(pendingPromo, menu)) {
+      closePromoPicker();
+      return;
+    }
     const missingChoice = (pendingPromo.items || []).find(
       (item, index) =>
         isPromoCategoryItem(item) &&
-        (Array.isArray(promoPickerSelections[getPromoChoiceKey(item, index)])
-          ? promoPickerSelections[getPromoChoiceKey(item, index)].length
-          : 0) !== getPromoRequiredChoiceCount(item)
+        (promoPickerSelections[getPromoChoiceKey(item, index)] || [])
+          .filter(selected => getPromoCategoryOptions(item, menu).some(option => option.pizzaId === selected.pizzaId))
+          .length !== getPromoRequiredChoiceCount(item)
     );
 
     if (missingChoice) {

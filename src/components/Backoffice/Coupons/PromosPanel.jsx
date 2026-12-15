@@ -1,3 +1,4 @@
+import { pricedSizes as getPizzaSizes, validPrice as hasActivePrice } from "../../../utils/catalogPrices";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import api from "../../../setupAxios";
 import "../../../styles/CouponsModule.css";
@@ -54,22 +55,6 @@ const minutesToTime = (value) => {
   return `${hoursPart}:${minutesPart}`;
 };
 
-const hasActivePrice = (value) =>
-  value !== "" && value != null && Number.isFinite(Number(value));
-
-const getPizzaSizes = (pizza) => {
-  const selectSize = Array.isArray(pizza?.selectSize)
-    ? pizza.selectSize.map((size) => String(size || "").trim()).filter(Boolean)
-    : [];
-  const priceBySize = pizza?.priceBySize || {};
-  const pricedSelectedSizes = selectSize.filter((size) => hasActivePrice(priceBySize[size]));
-  const pricedSizes = Object.entries(priceBySize)
-    .filter(([, value]) => hasActivePrice(value))
-    .map(([size]) => size);
-
-  return [...new Set(pricedSelectedSizes.length ? pricedSelectedSizes : pricedSizes)];
-};
-
 const getItemSizes = (item) => {
   const sizes = Array.isArray(item?.sizeOptions) ? item.sizeOptions : [];
   const priceBySize = item?.priceBySize || {};
@@ -77,7 +62,7 @@ const getItemSizes = (item) => {
   const pricedSizes = Object.entries(priceBySize)
     .filter(([, value]) => hasActivePrice(value))
     .map(([size]) => size);
-  const candidates = activeSizes.length ? activeSizes : pricedSizes;
+  const candidates = sizes.length ? activeSizes : pricedSizes;
 
   return [...new Set((candidates.length ? candidates : [item?.size]).filter(Boolean))];
 };
@@ -201,7 +186,7 @@ export default function PromosPanel({ partnerId }) {
   const pizzasByCategory = useMemo(() => {
     const map = new Map();
 
-    pizzas.filter(isPubliclyLaunched).forEach((pizza) => {
+    pizzas.filter(isPubliclyLaunched).filter(pizza => getPizzaSizes(pizza).length).forEach((pizza) => {
       const category = pizza.categoryName || pizza.category || "Sin categoria";
       const categoryId = Number(pizza.categoryId);
       const key = Number.isInteger(categoryId) && categoryId > 0

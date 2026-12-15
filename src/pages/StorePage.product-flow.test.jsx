@@ -241,3 +241,26 @@ test('MET-01 tracks explicit returns to the menu without overwriting additions o
     events.mockRestore();
   }
 }, 10000);
+
+test('unpriced products and sizes are absent from Trending, product picker and fixed promos', async () => {
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => {
+    const data = await get(path);
+    if (!path.endsWith('/menu')) return data;
+    const [valid, empty] = data.menu;
+    valid.priceBySize = { S:'', M:'10', XL:24 };
+    empty.priceBySize = { S:0, M:'', XL:18 };
+    data.trending = [empty];
+    data.promos = [{ id:5, title:'Bad combo', totalPrice:8, items:[{pizzaId:valid.pizzaId, size:'S', quantity:1}] }];
+    return data;
+  });
+  render(<StorePage />);
+  const buy=await screen.findByRole('button',{name:'Comprar Pizza a 1'});
+  expect(screen.queryByRole('button',{name:'Comprar Pizza a 2'})).toBeNull();
+  expect(screen.queryByRole('option',{name:'Promos'})).toBeNull();
+  fireEvent.click(buy);
+  const detail=screen.getByRole('dialog',{name:'Pizza a 1'});
+  expect([...detail.querySelectorAll('.sf-sizeChip span')].map(e=>e.textContent)).toEqual(['M']);
+  fireEvent.click(within(detail).getByRole('button',{name:/Añadir.*10,00/}));
+  await waitFor(()=>expect(draft()[0]).toMatchObject({size:'M',price:10}));
+});

@@ -1,3 +1,4 @@
+import { completePrices, pricedSizes, validPrice } from "../../utils/catalogPrices";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import api from "../../setupAxios";
@@ -14,6 +15,14 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+
+const priceNotice = {
+  es: "Selecciona al menos un tamaño y escribe un precio mayor que cero para cada tamaño marcado.",
+  en: "Select at least one size and enter a price above zero for every selected size.",
+  it: "Seleziona almeno un formato e inserisci un prezzo maggiore di zero per ogni formato selezionato.",
+  fr: "Sélectionnez au moins une taille et indiquez un prix supérieur à zéro pour chaque taille choisie.",
+  pt: "Selecione pelo menos um tamanho e introduza um preço superior a zero para cada tamanho selecionado.",
+};
 
 const sizeList = ["S", "M", "L", "XL", "XXL", "ST"];
 const RANDOM_SELECTION_OPTION_ID = "__random_selection__";
@@ -332,6 +341,8 @@ export default function PizzaCreator({ partner, language = "es" }) {
   const [categories, setCategories] = useState([]);
   const [pizzaOrderByCat, setPizzaOrderByCat] = useState({});
   const [form, setForm] = useState(createInitialForm);
+  const pricesReady = completePrices(form.sizes, form.priceBySize);
+  const currency = partner?.currency || "EUR";
   const [inventory, setInventory] = useState([]);
   const [pizzas, setPizzas] = useState([]);
   const [stores, setStores] = useState([]);
@@ -812,6 +823,11 @@ export default function PizzaCreator({ partner, language = "es" }) {
       return;
     }
 
+    if (!pricesReady) {
+      alert(priceNotice[activeLocale]);
+      return;
+    }
+
     if (form.launchAt && form.availableUntil) {
       const launchDate = new Date(form.launchAt);
       const endDate = new Date(form.availableUntil);
@@ -1182,6 +1198,9 @@ export default function PizzaCreator({ partner, language = "es" }) {
               <div className="pc-block">
                 <div className="pc-sectionTitle">{t("section.sizesPrices")}</div>
 
+                {!pricesReady && form.sizes.length > 0 && (
+                  <p role="status">{priceNotice[activeLocale]}</p>
+                )}
                 <div className="pc-sizesRow">
                   {sizeList.map((sz) => {
                     const checked = form.sizes.includes(sz);
@@ -1199,7 +1218,11 @@ export default function PizzaCreator({ partner, language = "es" }) {
 
                         <input
                           type="number"
-                          placeholder="EUR"
+                          min="0.01"
+                          step="0.01"
+                          aria-label={sz + " · " + currency}
+                          aria-invalid={checked && !validPrice(form.priceBySize[sz])}
+                          placeholder={currency}
                           value={form.priceBySize[sz]}
                           onChange={(e) => onPriceChange(e, sz)}
                           disabled={!checked}
@@ -1585,14 +1608,14 @@ export default function PizzaCreator({ partner, language = "es" }) {
                                 {st}
                               </span>
 
-                              {p.priceBySize &&
-                                Object.entries(p.priceBySize)
-                                  .filter(([_, v]) => v)
-                                  .map(([sz, price]) => (
-                                    <span key={sz} className="pc-priceBadge">
-                                      {sz}: EUR{price}
-                                    </span>
-                                  ))}
+                              {pricedSizes(p).map(sz => (
+                                <span key={sz} className="pc-priceBadge">
+                                  {sz}: {currency} {p.priceBySize[sz]}
+                                </span>
+                              ))}
+                              {!completePrices(p.selectSize, p.priceBySize) && (
+                                <span className="pc-statusBadge">{priceNotice[activeLocale]}</span>
+                              )}
 
                               {Array.isArray(p.productTags) &&
                                 p.productTags.map((tag) => {

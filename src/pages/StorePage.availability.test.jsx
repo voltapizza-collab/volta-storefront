@@ -130,3 +130,16 @@ test.each([
   await waitFor(() => expect(menuCalls().length).toBeGreaterThan(1));
   expect(JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro')).items).toHaveLength(1);
 });
+
+test('refresh removes a withdrawn price from an open product picker', async () => {
+  jest.useFakeTimers();
+  render(<StorePage />);
+  fireEvent.click((await screen.findAllByRole('button',{name:'Comprar Barbacoa'}))[0]);
+  expect(await screen.findByRole('button',{name:/Añadir.*10,00/})).toBeEnabled();
+  available = false;
+  extraMenu = [{...dish,priceBySize:{M:''}}];
+  await act(async () => jest.advanceTimersByTime(15000));
+  expect(screen.queryByRole('button',{name:/Añadir/})).toBeNull();
+  expect(screen.getByRole('button',{name:'Sin tamaños disponibles'})).toBeDisabled();
+  expect(document.querySelector('.sf-sizeChip')).toBeNull();
+});

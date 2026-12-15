@@ -48,3 +48,22 @@ test('failed link lookup uses the Volta dialog and does not send a delete reques
  expect(screen.getByText(/No pudimos comprobar las vinculaciones/)).toBeInTheDocument();
  expect(api.delete).not.toHaveBeenCalled();expect(alert).not.toHaveBeenCalled();
 });
+
+test('requires a valid price for each selected size before saving in the business currency', async()=>{
+  const alert=jest.spyOn(window,'alert').mockImplementation(()=>{});
+  render(<PizzaCreator partner={{partnerId:1,storeId:1,currency:'USD'}}/>);
+  const category=await screen.findByRole('option',{name:'Pizza'});
+  fireEvent.change(category.closest('select'),{target:{value:'2'}});
+  const form=document.querySelector('.pizza-form');
+  fireEvent.change(form.querySelector('[name=name]'),{target:{value:'Test'}});
+  fireEvent.submit(form);
+  expect(alert).toHaveBeenCalledWith(expect.stringContaining('Selecciona al menos un tamaño'));
+  alert.mockClear();
+  fireEvent.click(form.querySelector('.pc-sizeCheck input[value=M]'));
+  const input=screen.getByLabelText('M · USD');
+  expect(input).toHaveAttribute('aria-invalid','true');
+  fireEvent.submit(form);
+  expect(alert).toHaveBeenCalledWith(expect.stringContaining('precio mayor que cero'));
+  fireEvent.change(input,{target:{value:'7.50'}});
+  expect(input).toHaveAttribute('aria-invalid','false');
+});

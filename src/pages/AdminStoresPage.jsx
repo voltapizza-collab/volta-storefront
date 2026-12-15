@@ -197,6 +197,7 @@ const STORE_COPY = {
     "form.reservationCapacity": "Reservation capacity (people)",
     "menu.title": "Store catalog - {name}",
     "menu.loadError": "We could not load this store's menu availability.",
+    "menu.priceRequired": "Set a price above zero for at least one size before enabling this product.",
     "menu.updateError": "We could not update this pizza availability.",
     "menu.state": "Status",
     "menu.saving": "Saving...",
@@ -366,6 +367,7 @@ const STORE_COPY = {
     "form.reservationCapacity": "Capacidad de reservas (personas)",
     "menu.title": "Catalogo de tienda - {name}",
     "menu.loadError": "No pudimos cargar la disponibilidad del menu de esta tienda.",
+    "menu.priceRequired": "Configura un precio mayor que cero para al menos un tamaño antes de activar este producto.",
     "menu.updateError": "No pudimos actualizar la disponibilidad de esta pizza.",
     "menu.state": "Estado",
     "menu.saving": "Guardando...",
@@ -599,7 +601,7 @@ function MenuAvailabilityModal({ store, onClose, t }) {
       setError("");
     } catch (requestError) {
       console.error("PIZZA AVAILABILITY ERROR:", requestError);
-      setError(t("menu.updateError"));
+      setError(t(requestError.response?.data?.error === "product_prices_required" ? "menu.priceRequired" : "menu.updateError"));
     } finally {
       setSavingPizzaId(null);
     }
@@ -672,6 +674,8 @@ function MenuAvailabilityModal({ store, onClose, t }) {
                                 )}
                               </span>
                               <strong>{row.pizza?.name}</strong>
+                              {row.blockers?.some(blocker => blocker.type === "product_prices_required") &&
+                                <small>{t("menu.priceRequired")}</small>}
                             </div>
                           </td>
                           <td className="right">
@@ -685,7 +689,8 @@ function MenuAvailabilityModal({ store, onClose, t }) {
                               }`}
                               onClick={() => togglePizzaAvailability(row)}
                               type="button"
-                              disabled={savingPizzaId === row.pizzaId}
+                              disabled={savingPizzaId === row.pizzaId ||
+                                (!row.active && row.blockers?.some(blocker => blocker.type === "product_prices_required"))}
                               title={
                                 row.active && !row.available && row.blockers?.length
                                   ? row.blockers.map((blocker) => blocker.label).join(" | ")

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import api from "../../setupAxios";
 import { funnelCopy } from "./funnelCopy";
+import StudyComparison from "./StudyComparison";
 import "./PurchaseStudies.css";
 
 const url = "/api/storefront-studies";
 const returns = {return_product:"Desde producto", return_cart:"Desde carrito", return_contact:"Desde contacto"};
 const labels = {...funnelCopy("es"), ...returns};
+const actionLabels = {...labels, cart:"Carrito sin aviso", submit:"Intentos de envío"};
 const date = (value, zone) => new Date(value).toLocaleString("es-ES", {
   timeZone: zone, dateStyle: "short", timeStyle: "short",
 });
@@ -132,15 +134,17 @@ function Report({study, partners, revision}) {
   const c = data.consented;
   const totals = {}, patterns = new Map(), back = {};
   for (const row of data.daily) {
-    const step = returns[row.step] ? "menu" : row.step;
-    if (returns[row.step]) back[row.step] = (back[row.step] || 0) + row.total;
-    totals[step] = (totals[step] || 0) + row.total;
+    const {step} = row;
     if (row.reason) {
       const key = step + "/" + row.reason;
       const pattern = patterns.get(key) || {key, step, reason:row.reason, days:new Set(), total:0};
       pattern.days.add(row.localDay);
       pattern.total += row.total;
       patterns.set(key, pattern);
+    } else if (returns[step]) {
+      back[step] = (back[step] || 0) + row.total;
+    } else {
+      totals[step] = (totals[step] || 0) + row.total;
     }
   }
   const blocks = [...patterns.values()].sort((a,b) => b.days.size - a.days.size || b.total - a.total);
@@ -165,25 +169,26 @@ function Report({study, partners, revision}) {
     <div className="studies-head"><small>{date(data.start,data.zone)} — {date(data.cutoff,data.zone)} · {data.zone}</small>
       <button onClick={()=>download(data,partner,study,filters)}>Descargar CSV</button></div>
     <div className="study-stats">
-      <div>Vistas de la carta<b>{number(totals.menu || 0)}</b></div>
+      <div>Aperturas de carta<b>{number(totals.menu || 0)}</b></div>
       <div>Añadidos<b>{number(totals.added || 0)}</b></div>
-      <div>Vistas de carrito<b>{number(totals.cart || 0)}</b></div>
+      <div>Carrito sin aviso<b>{number(totals.cart || 0)}</b></div>
       <div>Pedidos web confirmados<b>{number(data.orders)}</b></div>
     </div>
     <small>Los pedidos se cuentan aparte, según su fecha de creación. Las acciones no se vinculan a esos pedidos.</small>
     <PaymentRecovery stats={data.recovery} />
+    <StudyComparison data={data} mode={filters.mode} />
     <div className="study-columns">
       <div><h3>Acciones por pantalla</h3>
-        <p>Una visita puede repetir acciones. La diferencia entre barras no indica abandono.</p>
-        {!rows.length && <p>Sin acciones para este periodo.</p>}
-        {rows.map(k=><div key={k} className="study-bar"><span>{labels[k]}</span>
+        <p>Las barras excluyen los avisos y las vueltas a la carta. Una persona puede repetir acciones. La diferencia entre barras no indica abandono.</p>
+        {!rows.length && <p>No hay acciones para mostrar en las barras.</p>}
+        {rows.map(k=><div key={k} className="study-bar"><span>{actionLabels[k]}</span>
           <div><i style={{width:100*totals[k]/max+"%"}} /></div><b>{number(totals[k])}</b></div>)}
         <h4>Vueltas a la carta</h4>
         {Object.keys(returns).map(k=><div className="studies-head" key={k}>{returns[k]}<b>{number(back[k] || 0)}</b></div>)}
         <h4>Bloqueos por pantalla</h4>
         <p>Primero se muestran los que aparecen en más días del periodo. Un aviso puede resolverse durante la compra.</p>
         {!blocks.length ? <p>Sin bloqueos registrados.</p> :
-          <table className="study-blocks">
+          <table className="study-blocks" aria-label="Bloqueos por pantalla">
             <thead><tr><th>Paso y motivo</th><th>Días</th><th>Veces</th></tr></thead>
             <tbody>{blocks.map(({key,step,reason,days,total}) =>
               <tr key={key}><th scope="row">{labels[step]}<small>{reason === "minimum" ? "Pedido mínimo" : labels[reason]}</small></th>
@@ -252,7 +257,11 @@ function PaymentRecovery({stats}) {
 function download(data,partner,study,filters) {
   const scope = [partner?.name || "Volta · Todas",study.id,storeName(partner,Number(filters.storeId)),data.start,data.cutoff,data.zone];
   const rows = [["Negocio","Estudio","Sucursal","Inicio UTC","Fin UTC","Zona","Día local","Modalidad","Grupo","Indicador","Bloqueo","Total"]];
-  for (const r of data.daily) rows.push([...scope,r.localDay,labels[r.mode] || "Sin definir","Acciones",labels[r.step],labels[r.reason] || "",r.total]);
+  for (const r of data.daily) {
+    const group = r.reason ? "Bloqueos" : returns[r.step] ? "Vueltas a la carta" : "Acciones";
+    rows.push([...scope,r.localDay,labels[r.mode] || "Sin definir",group,
+      r.reason ? labels[r.step] : actionLabels[r.step],labels[r.reason] || "",r.total]);
+  }
   const mode = labels[filters.mode] || "Todas";
   rows.push([...scope,"",mode,"Pedidos web","Confirmados","",data.orders]);
   if (data.recovery) {

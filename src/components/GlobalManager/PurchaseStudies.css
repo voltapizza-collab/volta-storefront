@@ -61,3 +61,19 @@
   .gm-studies .study-recovery { padding:14px }
   .study-recovery dl,.recovery-summary { grid-template-columns:1fr }
 }
+
+.study-comparison { padding-bottom:18px; border-bottom:1px solid #e6e1ef; container-type:inline-size }
+.gm-studies .study-comparison label { display:flex; align-items:center; gap:7px; cursor:pointer }
+.gm-studies .study-comparison input { width:16px; height:16px; accent-color:#5413a4 }
+.study-compare-grid { display:grid; grid-template-columns:1.15fr 1fr; gap:22px; align-items:start }
+.study-days { padding:14px; background:#f7f5fc; border-radius:12px; max-height:380px; overflow:auto }
+.study-days h4 { margin:0 0 8px; font-size:15px }
+.study-days span { display:inline-block; margin-left:6px; color:#755114; font-weight:500; font-size:12px }
+.study-days thead { position:sticky; top:-14px; background:#f7f5fc }
+.gm-studies .study-comparison button { padding:3px; text-align:left; font:inherit; border:0; color:#5319a2; background:transparent }
+.gm-studies .study-comparison button:hover { text-decoration:underline }
+.study-comparison .study-selected { background:#eee8fc; color:#451189; font-weight:700 }
+.study-comparison .study-blocks tbody th { font-weight:500 }
+.study-comparison .study-selected th button { font-weight:700 }
+.study-comparison .study-blocks { overflow-wrap:anywhere }
+@container (max-width:740px) { .study-compare-grid { grid-template-columns:1fr; gap:6px } }

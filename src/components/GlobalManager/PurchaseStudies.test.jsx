@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import api from "../../setupAxios";
 import PurchaseStudies from "./PurchaseStudies";
@@ -24,7 +24,7 @@ test("recurring blocks rank by distinct days per step, then frequency, even acro
     {localDay:"2026-12-15",step:"cart",reason:"minimum",total:2},
   ]}:{...list,studies:[{...study,stoppedAt:now}]}}));
   render(<PurchaseStudies/>);
-  const rows = await screen.findAllByRole("row");
+  const rows = within(await screen.findByRole("table",{name:"Bloqueos por pantalla"})).getAllByRole("row");
   expect(rows.map(row=>row.textContent)).toEqual([
     "Paso y motivoDíasVeces","CarritoPedido mínimo26","Envío del pedidoError técnico18",
     "Envío del pedidoCambio de precio13","ContinuarError técnico11"
@@ -62,13 +62,17 @@ test("a single switch starts Volta without a tenant, filters only reports and re
 const recovery = {windowHours:24,interrupted:6,resumed:4,sameSession:2,newSession:1,cash:1,
   mature:4,matureStripe:2,unresolved:1,incomplete:2,stripe:3,rate:50};
 
-function withReport(stats) {
-  api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,recovery:stats}:{...list,studies:[study]}}));
+function withReport(stats, daily = data.daily) {
+  api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,daily,recovery:stats}:{...list,studies:[study]}}));
   render(<PurchaseStudies/>);
 }
 
 test("Stripe report separates same session, new attempt, cash and incomplete windows, including CSV",async()=>{
-  withReport(recovery);
+  withReport(recovery, [
+    {localDay:data.from,mode:"pickup",step:"submit",total:9},
+    {localDay:data.from,mode:"pickup",step:"submit",reason:"technical",total:7},
+    {localDay:data.from,mode:"pickup",step:"return_cart",total:2},
+  ]);
   const panel=await screen.findByRole("region",{name:"Recuperación en Stripe"});
   expect(panel).toHaveTextContent("3 de 6");
   expect(panel).toHaveTextContent("2 en la misma sesión · 1 en una nueva");
@@ -89,6 +93,9 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     jest.useRealTimers();click.mockRestore();URL.createObjectURL=create;URL.revokeObjectURL=revoke;
   }
   const csv=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsText(blob);});
+  expect(csv).toContain('"Acciones";"Intentos de envío";"";"9"');
+  expect(csv).toContain('"Bloqueos";"Envío del pedido";"Error técnico";"7"');
+  expect(csv).toContain('"Vueltas a la carta";"Desde carrito";"";"2"');
   expect(csv).toContain('"Recuperadas en Stripe";"";"3"');
   expect(csv).toContain('"Tasa de recuperación en Stripe (%)";"";"50"');
   expect(csv).toContain('"Confirmadas en efectivo";"";"1"');
@@ -107,4 +114,59 @@ test("zero interruptions and unavailable measurement remain distinct",async()=>{
   withReport({...recovery,interrupted:0});
   expect(await screen.findByText(/Sin interrupciones registradas/)).toBeInTheDocument();
   expect(screen.queryByText(/aún no está disponible en este servidor/)).not.toBeInTheDocument();
+});
+
+function renderCounts(overrides) {
+  api.get.mockImplementation(async url=>({data:url.endsWith("report")
+    ? {...data,...overrides} : {...list,studies:[study]}}));
+  render(<PurchaseStudies/>);
+}
+
+test("submission warnings, cart blocks and explicit returns are separate from regular actions",async()=>{
+  const counts=[
+    ["delivery","submit","",9],["delivery","submit","technical",7],
+    ["delivery","cart","",16],["pickup","cart","",14],
+    ["delivery","cart","minimum",6],["pickup","cart","minimum",7],
+    ["delivery","cart","coupon",2],["pickup","cart","coupon",3],
+    ["delivery","menu","",5],["pickup","menu","",31],
+    ["pickup","return_cart","",20],["delivery","checkout","",9],
+    ["delivery","checkout","technical",1],
+  ];
+  renderCounts({daily:counts.map(([mode,step,reason,total])=>({localDay:data.from,mode,step,reason,total})),
+    steps:["menu","cart","checkout","submit"]});
+  const summary=await screen.findByRole("table",{name:"Acciones por modalidad"});
+  expect(screen.getByText("Aperturas de carta")).toHaveTextContent("Aperturas de carta36");
+  expect(screen.getByText("Desde carrito")).toHaveTextContent("Desde carrito20");
+  const bars=screen.getByText("Acciones por pantalla").parentElement;
+  expect(within(bars).getByText("Intentos de envío").parentElement).toHaveTextContent("Intentos de envío9");
+  expect(within(bars).getByText("Carrito sin aviso").parentElement).toHaveTextContent("Carrito sin aviso30");
+  expect(within(bars).getAllByText("Continuar")[0].parentElement).toHaveTextContent("Continuar9");
+  expect(summary).toHaveTextContent("Avisos de mínimo en carrito76");
+  expect(summary).toHaveTextContent("Avisos de cupón en carrito32");
+  expect(summary).toHaveTextContent("Intentos de envío09");
+  expect(summary).toHaveTextContent("Avisos al enviar07");
+  expect(screen.getByLabelText(/Solo días completos/)).toBeDisabled();
+  fireEvent.click(within(summary).getByText("Avisos al enviar"));
+  expect(screen.getByRole("table",{name:"Detalle por día"})).toHaveTextContent(/Parcial07/);
+});
+
+test("complete days respect the study timezone across DST and do not request new data",async()=>{
+  const daily=["2026-03-28","2026-03-29","2026-03-30"].map((localDay,i)=>
+    ({localDay,mode:"pickup",step:"cart",reason:"minimum",total:i+1}));
+  renderCounts({daily,from:daily[0].localDay,to:daily[2].localDay,start:"2026-03-28T15:00:00Z",cutoff:"2026-03-30T12:00:00Z"});
+  const table=await screen.findByRole("table",{name:"Acciones por modalidad"});
+  expect(table).toHaveTextContent("Avisos de mínimo en carrito6—");
+  const requests=api.get.mock.calls.length;
+  fireEvent.click(screen.getByLabelText("Solo días completos (1)"));
+  expect(table).toHaveTextContent("Avisos de mínimo en carrito2—");
+  expect(screen.getByRole("table",{name:"Detalle por día"})).toHaveTextContent("29 mar");
+  expect(screen.queryByText("Parcial")).not.toBeInTheDocument();
+  expect(api.get.mock.calls).toHaveLength(requests);
+});
+
+test("full dates from the period filter exclude the midnight after the last day",async()=>{
+  renderCounts({daily:[],start:"2026-12-13T23:00:00Z",cutoff:"2026-12-14T23:00:00Z"});
+  expect(await screen.findByLabelText("Solo días completos (1)")).toBeEnabled();
+  expect(screen.getByRole("table",{name:"Detalle por día"})).toHaveTextContent("14 dic");
+  expect(screen.queryByText("Parcial")).not.toBeInTheDocument();
 });

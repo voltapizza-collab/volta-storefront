@@ -30,6 +30,60 @@ beforeEach(()=>{
   });
 });
 
+test('the card and cart icon open one product detail without adding or turning over', async () => {
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => {
+    const data = await get(path);
+    if (path.endsWith('/menu')) Object.assign(data.menu[0], { image: '/one.jpg', description: 'Tomate y albahaca' });
+    return data;
+  });
+  render(<StorePage />);
+  const buy = await screen.findByRole('button', {name:'Comprar Pizza a 1'});
+  const card = buy.closest('.lsf-card');
+  expect(card.querySelector('.lsf-flip__back')).toBeNull();
+  for (const target of [card, card.querySelector('img'), card.querySelector('.lsf-card__name'),
+    card.querySelector('.lsf-card__price'), buy]) {
+    fireEvent.click(target);
+    const detail = screen.getByRole('dialog', {name:'Pizza a 1'});
+    expect(detail).toHaveTextContent('Tomate y albahaca');
+    expect(card).not.toHaveClass('is-flipped');
+    fireEvent.click(within(detail).getByRole('button', {name:'Volver al menú'}));
+    expect(draft()).toHaveLength(0);
+  }
+  fireEvent.change(screen.getByRole('combobox', {name:'Ofertas'}), {target:{value:'__TRENDING__'}});
+  fireEvent.click(document.querySelector('.lsf-grid--trending .lsf-card__image'));
+  expect(screen.getByRole('dialog', {name:'Pizza a 1'})).toHaveTextContent('Tomate y albahaca');
+  expect(draft()).toHaveLength(0);
+});
+
+test('Top Deal details require confirmation and the fixed promo still flips and adds via its icon', async () => {
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => {
+    const data = await get(path);
+    if (!path.endsWith('/menu')) return data;
+    data.menu[0].directDiscount = {id: 5, kind:'FIXED_PRICE', value:5, remainingQuantity:2};
+    data.promos = [{id:9, title:'Combo fijo', totalPrice:12,
+      items:[{pizzaId:2, name:'Pizza a 2', size:'M', quantity:2}]}];
+    return data;
+  });
+  render(<StorePage />);
+  const buy = await screen.findByRole('button', {name:'Comprar Pizza a 1'});
+  fireEvent.click(buy.closest('.lsf-card--topDeal').querySelector('.lsf-card__image'));
+  const detail = screen.getByRole('dialog', {name:'Pizza a 1'});
+  expect(detail.querySelector('.sf-directDiscountNotice')).toBeInTheDocument();
+  fireEvent.click(within(detail).getByRole('button', {name:'Volver al menú'}));
+  fireEvent.change(screen.getByRole('combobox', {name:'Ofertas'}), {target:{value:'__PROMOS__'}});
+  const icon = await screen.findByRole('button', {name:'Elegir promo Combo fijo'});
+  const promo = icon.closest('.lsf-card');
+  fireEvent.click(promo.querySelector('.lsf-card__image'));
+  expect(promo).toHaveClass('is-flipped');
+  expect(draft()).toHaveLength(0);
+  fireEvent.click(promo.querySelector('.lsf-flip__back'));
+  fireEvent.click(icon);
+  await waitFor(() => expect(draft()).toHaveLength(1));
+  expect(draft()[0]).toMatchObject({type:'PROMO',promoId:9,subtotal:12});
+});
+
 test.each([['a','€'],['b','US$']])('return does not add; a completed product adds the selected quantity and currency for %s',async(slug,symbol)=>{
   mockSlug=slug;mockLocation={pathname:`/${slug}/centro`,search:'',state:null};
   render(<StorePage/>);

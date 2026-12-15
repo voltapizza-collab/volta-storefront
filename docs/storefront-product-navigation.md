@@ -48,5 +48,14 @@ La nota `storefrontProductNavigationAnnouncementDraft`, traducida a ES/EN/IT/FR/
 | P0 | Recuperación de pago | Publicada. El cliente puede retomar una sesión abierta o cerrarla para revisar su carrito. Se evita un segundo intento mientras se comprueba el resultado. |
 | P1 | Recuperación en Stripe | Publicada. El informe y el CSV distinguen los pagos confirmados en la sesión original o en una nueva. La tasa se calcula sobre compras con 24 horas completas. |
 | P1 | [CAR-02 · Anticipar el mínimo en la carta](storefront-order-minimum.md) | Nueva prioridad de seguimiento. Implementada y verificada en local, pendiente de publicación. |
+| P1 | PRO-02 · Abrir la ficha al tocar el producto | Verificada en local el 15 de diciembre. Pendiente de publicación. |
 
 SAS-03, PAG-03, INI-01, MEN-01, MEN-02 y SAS-04 están publicados. Los JSON del workspace contienen las evidencias de cada entrega; el PDF inicial conserva el estado de la auditoría original.
+
+## PRO-02 · Acceso directo al producto
+
+La foto, el nombre, el precio y el carrito de la tarjeta usan la misma ficha de producto en categorías, Top Deal, Trending y resultados de búsqueda. «Volver al menú» conserva el carrito. Solo «Añadir» incorpora el producto. Las promociones y los próximos lanzamientos conservan su interacción anterior.
+
+Se reutilizan el catálogo, los precios y la medición de aperturas de ficha. Al comparar periodos, tener presente que antes del cambio el giro para leer la descripción quedaba fuera del recuento de fichas abiertas.
+
+Verificación local en MyCrushPizza y Magic Pizza con teclado, ratón y pantalla táctil emulada. Se probó el deslizamiento entre categorías y la apertura inmediata posterior. Pasaron 88 pruebas de storefront y 13 del catálogo de avisos. El aviso permanece en borrador.

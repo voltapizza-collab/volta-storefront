@@ -616,6 +616,33 @@ const CartPlusIcon = () => (
   </svg>
 );
 
+// One click handler for the whole product, including keyboard activation of the
+// native cart button. Promo and launch cards keep their separate interactions.
+function ProductCard({ item, onOpen, context, children }) {
+  const deal = context === "deal" || (context === "feed" && hasTopDealPolicy(item));
+  const placeholder = context === "deal" ? "Deal" : context === "category" ? "🍕" : "Pizza";
+  const trending = hasTrendingPolicy(item) ? "lsf-card--trending has-trending-metrics" : "";
+  return (
+    <div className={`lsf-card ${deal ? "lsf-card--topDeal" : ""} ${trending}`}
+      role={context === "deal" ? undefined : "listitem"} onClick={() => onOpen(item)}>
+      <div className="lsf-flip__inner">
+        <div className="lsf-flip__front">
+          <div className={`lsf-card__image ${deal ? "lsf-topDealImage" : ""}`}>
+            {item.image ? <img src={item.image} alt={item.name} /> : (
+              <div className="lsf-card__img is-placeholder"><span>{placeholder}</span></div>
+            )}
+          </div>
+          {children}
+          <button type="button" className="lsf-card__addbtn" aria-haspopup="dialog"
+            aria-label={sfText("Comprar {}", item.name)}>
+            <CartPlusIcon />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const LikeIcon = () => (
   <svg className="lsf-card__metaIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path
@@ -5631,143 +5658,52 @@ function StorefrontSession() {
     return <ProductNoticeBadge tags={item?.productTags} />;
   };
 
-  const renderProductCard = (item) => {
-    const flipped = flippedId === item.pizzaId;
-    const image = item.image || "";
-    const baseSize = getFeedDisplaySize(item);
-    const { line, closer } = buildPizzaLine(item);
-
-    return (
-      <div
-        key={item.pizzaId}
-        className={`lsf-card ${hasTopDealPolicy(item) ? "lsf-card--topDeal" : ""} ${hasTrendingPolicy(item) ? "lsf-card--trending has-trending-metrics" : ""} lsf-flip ${flipped ? "is-flipped" : ""}`}
-        onClick={() =>
-          setFlippedId((current) =>
-            current === item.pizzaId ? null : item.pizzaId
+  const renderProductCard = (item, context = "feed") => (
+    <ProductCard key={item.pizzaId} item={item} onOpen={openProductModal} context={context}>
+      {renderDirectDiscountBadge(item, currency)}
+      {renderTrendingBadge(item)}
+      {context === "category"
+        ? renderClearanceRibbon(item) || renderTrendingKpis(item) || renderOfferRibbon(
+            hasTopDealPolicy(item) ? formatOfferCountdown(item.directDiscount, incentiveNowMs) : "",
+            sfText("Termina en:"),
+            "deal"
           )
-        }
-        role="listitem"
-      >
-        <div className="lsf-flip__inner">
-          <div className="lsf-flip__front">
-            <div className={`lsf-card__image ${hasTopDealPolicy(item) ? "lsf-topDealImage" : ""}`}>
-              {image ? (
-                <img src={image} alt={item.name} />
-              ) : (
-                <div className="lsf-card__img is-placeholder">
-                  <span>Pizza</span>
-                </div>
-              )}
-            </div>
-            {renderDirectDiscountBadge(item, currency)}
-            {renderTrendingBadge(item)}
-            {renderTrendingKpis(item) || renderCategoryDealCountdown(item)}
-            {renderProductTags(item)}
-
-            <button
-              type="button"
-              className="lsf-card__addbtn"
-              onClick={(event) => {
-                event.stopPropagation();
-                openProductModal(item);
-              }}
-              aria-label={sfText("Comprar {}", item.name)}
-            >
-              <CartPlusIcon />
-            </button>
-
-            {renderProductOfferOverlay(item, baseSize, {
-              showTrustMeta: shouldShowProductTrustMeta(item),
-            })}
-          </div>
-
-          <div className="lsf-flip__back">
-            <div className="lsf-flip-desc">
-              <div className="lsf-flip-title">{sfText("Tu crush sin filtro")}</div>
-              <div className="lsf-flip-line">{line}</div>
-              <div className="lsf-flip-closer">{closer}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
+        : renderTrendingKpis(item) || renderCategoryDealCountdown(item)}
+      {renderProductTags(item)}
+      {renderProductOfferOverlay(item, getFeedDisplaySize(item), {
+        showTrustMeta: shouldShowProductTrustMeta(item),
+      })}
+    </ProductCard>
+  );
 
   const renderTopDealCard = (item) => {
-    const flipped = flippedId === `top-deal-${item.pizzaId}`;
-    const image = item.image || "";
     const baseSize = getDealSize(item);
     const discountSticker = getTopDealStickerLabel(item, baseSize);
     const countdownLabel = formatOfferCountdown(item.directDiscount, incentiveNowMs);
-    const { line, closer } = buildPizzaLine(item);
-
     return (
       <div key={item.pizzaId} className="lsf-topDealItem" role="listitem">
-        <div
-          className={`lsf-card lsf-card--topDeal ${hasTrendingPolicy(item) ? "lsf-card--trending has-trending-metrics" : ""} lsf-flip ${flipped ? "is-flipped" : ""}`}
-          onClick={() =>
-            setFlippedId((current) =>
-              current === `top-deal-${item.pizzaId}` ? null : `top-deal-${item.pizzaId}`
-            )
-          }
-        >
-          <div className="lsf-flip__inner">
-            <div className="lsf-flip__front">
-              <div className="lsf-card__image lsf-topDealImage">
-                {image ? (
-                  <img src={image} alt={item.name} />
-                ) : (
-                  <div className="lsf-card__img is-placeholder">
-                    <span>Deal</span>
-                  </div>
-                )}
-              </div>
-
-              <span className="lsf-topDealBadge">Top Deal</span>
-              {renderTrendingBadge(item)}
-              {renderClearanceRibbon(item) || renderTrendingKpis(item) || renderOfferRibbon(countdownLabel, sfText("Termina en:"), "deal")}
-              {discountSticker && (
-                <span className="lsf-topDealDiscountSticker">
-                  <strong>{discountSticker}</strong>
-                  <small>{sfText("Dto.")}</small>
-                </span>
-              )}
-
-              <button
-                type="button"
-                className="lsf-card__addbtn"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  openProductModal(item);
-                }}
-                aria-label={sfText("Comprar {}", item.name)}
-              >
-                <CartPlusIcon />
-              </button>
-
-              <div className="lsf-card__overlay lsf-card__overlay--deal">
-                <div className="lsf-card__ticker">
-                  <div className="lsf-card__name">
-                    {item.name}
-                  </div>
-                </div>
-                <div className="lsf-card__dealMeta">
-                  <CardSizePrice currency={currency} item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize, currency)}/>
-                  {renderTopDealAvailabilityPill(item)}
-                </div>
+        <ProductCard item={item} onOpen={openProductModal} context="deal">
+          <span className="lsf-topDealBadge">Top Deal</span>
+          {renderTrendingBadge(item)}
+          {renderClearanceRibbon(item) || renderTrendingKpis(item) || renderOfferRibbon(countdownLabel, sfText("Termina en:"), "deal")}
+          {discountSticker && (
+            <span className="lsf-topDealDiscountSticker">
+              <strong>{discountSticker}</strong>
+              <small>{sfText("Dto.")}</small>
+            </span>
+          )}
+          <div className="lsf-card__overlay lsf-card__overlay--deal">
+            <div className="lsf-card__ticker">
+              <div className="lsf-card__name">
+                {item.name}
               </div>
             </div>
-
-            <div className="lsf-flip__back">
-              <div className="lsf-flip-desc">
-                <div className="lsf-flip-title">{isClearanceLine(item) ? sfText("Liquidación") : "Top Deal"}</div>
-                <div className="lsf-flip-line">{line}</div>
-                <div className="lsf-flip-closer">{closer}</div>
-              </div>
+            <div className="lsf-card__dealMeta">
+              <CardSizePrice currency={currency} item={item} fallbackSize={baseSize} renderPrice={(size, showSize) => renderTopDealPrice(item, size, false, showSize, currency)}/>
+              {renderTopDealAvailabilityPill(item)}
             </div>
           </div>
-        </div>
-
+        </ProductCard>
       </div>
     );
   };
@@ -6412,72 +6348,7 @@ function StorefrontSession() {
             ) : (
               <div className="lsf-grid-wrap">
                 <div className="lsf-grid" role="list">
-                  {visibleMenu.map((item) => {
-                    const flipped = flippedId === item.pizzaId;
-                    const image = item.image || "";
-                    const baseSize = getFeedDisplaySize(item);
-                    const { line, closer } = buildPizzaLine(item);
-
-                    return (
-                      <div
-                        key={item.pizzaId}
-                        className={`lsf-card ${hasTrendingPolicy(item) ? "lsf-card--trending has-trending-metrics" : ""} lsf-flip ${flipped ? "is-flipped" : ""}`}
-                        onClick={() =>
-                          setFlippedId((current) =>
-                            current === item.pizzaId ? null : item.pizzaId
-                          )
-                        }
-                        role="listitem"
-                      >
-                        <div className="lsf-flip__inner">
-                          <div className="lsf-flip__front">
-                            <div className="lsf-card__image">
-                              {image ? (
-                                <img src={image} alt={item.name} />
-                              ) : (
-                                <div className="lsf-card__img is-placeholder">
-                                  <span>🍕</span>
-                                </div>
-                              )}
-                            </div>
-                            {renderDirectDiscountBadge(item, currency)}
-                            {renderTrendingBadge(item)}
-                            {renderClearanceRibbon(item) || renderTrendingKpis(item) ||
-                              renderOfferRibbon(
-                                hasTopDealPolicy(item) ? formatOfferCountdown(item.directDiscount, incentiveNowMs) : "",
-                                sfText("Termina en:"),
-                                "deal"
-                              )}
-                            {renderProductTags(item)}
-
-                            <button
-                              type="button"
-                              className="lsf-card__addbtn"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openProductModal(item);
-                              }}
-                              aria-label={sfText("Comprar {}", item.name)}
-                            >
-                              <CartPlusIcon />
-                            </button>
-
-                            {renderProductOfferOverlay(item, baseSize, {
-                              showTrustMeta: shouldShowProductTrustMeta(item),
-                            })}
-                          </div>
-
-                          <div className="lsf-flip__back">
-                            <div className="lsf-flip-desc">
-                              <div className="lsf-flip-title">{sfText("Tu crush sin filtro")}</div>
-                              <div className="lsf-flip-line">{line}</div>
-                              <div className="lsf-flip-closer">{closer}</div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {visibleMenu.map((item) => renderProductCard(item, "category"))}
                 </div>
               </div>
             )}
@@ -6715,6 +6586,7 @@ function StorefrontSession() {
         <div className="sf-modalOverlay" onClick={cancelProduct}>
           <div
             className="sf-modalCard sf-productModal sf-standardProductModal"
+            role="dialog" aria-modal="true" aria-label={selectedProduct?.name || sfText("Producto")}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="sf-cartModalHead">

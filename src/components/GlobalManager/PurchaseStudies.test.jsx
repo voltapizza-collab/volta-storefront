@@ -17,6 +17,7 @@ const data = {zone:list.zone, start:study.startsAt, cutoff:now, from:"2026-12-14
 test("recurring blocks rank by distinct days per step, then frequency, even across modes",async()=>{
   api.get.mockImplementation(async url=>({data:url.endsWith("report")?{...data,daily:[
     {localDay:"2026-12-14",step:"submit",reason:"technical",total:8},
+    {localDay:"2026-12-14",step:"submit",reason:"price_changed",total:3},
     {localDay:"2026-12-14",step:"checkout",reason:"technical",total:1},
     {localDay:"2026-12-14",step:"cart",mode:"pickup",reason:"minimum",total:1},
     {localDay:"2026-12-14",step:"cart",mode:"delivery",reason:"minimum",total:3},
@@ -25,7 +26,8 @@ test("recurring blocks rank by distinct days per step, then frequency, even acro
   render(<PurchaseStudies/>);
   const rows = await screen.findAllByRole("row");
   expect(rows.map(row=>row.textContent)).toEqual([
-    "Paso y motivoDíasVeces","CarritoPedido mínimo26","Envío del pedidoError técnico18","ContinuarError técnico11"
+    "Paso y motivoDíasVeces","CarritoPedido mínimo26","Envío del pedidoError técnico18",
+    "Envío del pedidoCambio de precio13","ContinuarError técnico11"
   ]);
 });
 

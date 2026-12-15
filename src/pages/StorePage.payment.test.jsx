@@ -142,6 +142,29 @@ test("Klarna survives scheduling and the contact form", async () => {
   expect(JSON.stringify(events)).not.toMatch(/Cliente|612345678/);
 });
 
+test.each([
+  ["cart_price_changed", "price_changed"],
+  ["minimum_payment_not_met", "minimum"],
+  ["unknown_error", "technical"],
+])("reports %s as a distinct submit blocker without sending the line or price", async (error, reason) => {
+  window.localStorage.setItem("volta_storefront_terms_2026-12-platform-identity-v4", "accepted");
+  global.fetch = jest.fn().mockResolvedValue({});
+  Object.defineProperty(window, "crypto", { configurable: true, value: require("crypto").webcrypto });
+  api.post.mockImplementation(async path => {
+    if (path === "/api/checkout/session") {
+      throw { response: { status: 409, data: { error, cartLineId: "private-line", price: 12.34 } } };
+    }
+    return {};
+  });
+  await openCart();
+  fireEvent.click(screen.getByLabelText(/Opcional\. En esta pestaña/));
+  fireEvent.click(screen.getByRole("button", { name: "Pagar ahora" }));
+  const events = () => fetch.mock.calls.filter(([url]) => url.includes("storefront-funnel"))
+    .map(([,options]) => JSON.parse(options.body)).filter(e => e.step === "submit" && e.reason);
+  await waitFor(() => expect(events()).toEqual([expect.objectContaining({ reason })]));
+  expect(JSON.stringify(events())).not.toMatch(/private-line|12\.34|612345678/);
+});
+
 test("cash still requires confirmation and submits no online payment method", async () => {
   await openCart();
   fireEvent.click(screen.getByRole("radio", { name: /Efectivo/ }));

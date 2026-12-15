@@ -4870,8 +4870,13 @@ function StorefrontSession() {
         return;
       }
       if (!resume && attempt) finishPayment(attempt, "validation");
-      track("submit", errorCode?.startsWith?.("delivery_") ? "coverage" :
-        errorCode?.startsWith?.("coupon_") ? "coupon" : errorCode?.includes?.("schedule") ? "schedule" : "technical");
+      let reason = "technical";
+      if (errorCode === "cart_price_changed") reason = "price_changed";
+      else if (errorCode === "minimum_payment_not_met") reason = "minimum";
+      else if (errorCode?.startsWith?.("delivery_")) reason = "coverage";
+      else if (errorCode?.startsWith?.("coupon_")) reason = "coupon";
+      else if (errorCode?.includes?.("schedule")) reason = "schedule";
+      track("submit", reason);
       setDeliveryNeedsReview(["delivery_address_required", "delivery_outside_area", "delivery_unavailable"].includes(errorCode));
       const messages = {
         checkout_quote_changed: sfText("El pedido ha cambiado. Revisa la modalidad y el total antes de continuar."),

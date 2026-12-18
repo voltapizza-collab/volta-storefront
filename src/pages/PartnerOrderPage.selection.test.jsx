@@ -330,3 +330,26 @@ test('delivery from an existing cart is scoped to its store and rejects a differ
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar dirección' })));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/vigo');
 });
+
+test('delivery from the entry screen attaches fast Places to the first visible input after the welcome transition', async () => {
+  const previous = window.google;
+  const previousKey = process.env.REACT_APP_GOOGLE_KEY;
+  const Autocomplete = jest.fn(() => ({ addListener: () => ({ remove: jest.fn() }) }));
+  process.env.REACT_APP_GOOGLE_KEY = 'test';
+  window.google = { maps: { places: { Autocomplete } } };
+  try {
+    mockLocation.state = { startServiceMode: 'delivery', currentStoreSlug: 'ary' };
+    api.get.mockResolvedValue({ slug: 'test', name: 'Test', stores: [ourense] });
+    await act(async () => { render(<PartnerOrderPage />); });
+    expect(screen.queryByPlaceholderText('Busca tu dirección')).toBeNull();
+    await act(async () => { jest.advanceTimersByTime(950); });
+    const address = screen.getByPlaceholderText('Busca tu dirección');
+    expect(Autocomplete).toHaveBeenCalledTimes(1);
+    expect(Autocomplete).toHaveBeenCalledWith(address, expect.any(Object));
+    expect(screen.getByText('Elige una sugerencia o escribe la dirección completa')).toBeInTheDocument();
+  } finally {
+    window.google = previous;
+    if (previousKey === undefined) delete process.env.REACT_APP_GOOGLE_KEY;
+    else process.env.REACT_APP_GOOGLE_KEY = previousKey;
+  }
+});

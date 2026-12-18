@@ -392,7 +392,8 @@ function PartnerOrderSession() {
   };
 
   useEffect(() => {
-    if (!deliveryModalOpen || serviceMode !== "delivery") return undefined;
+    // The entry screen can request delivery while the welcome transition still hides the input.
+    if (!portalReady || !deliveryModalOpen || serviceMode !== "delivery") return undefined;
 
     let cancelled = false;
     let listener = null;
@@ -446,7 +447,7 @@ function PartnerOrderSession() {
       cancelled = true;
       if (listener?.remove) listener.remove();
     };
-  }, [deliveryModalOpen, partner?.country, resetDelivery, serviceMode]);
+  }, [portalReady, deliveryModalOpen, partner?.country, resetDelivery, serviceMode]);
 
   // Capture before the Places widget removes its highlighted option. Let it
   // handle Enter, but don't submit the form while place details are loading.

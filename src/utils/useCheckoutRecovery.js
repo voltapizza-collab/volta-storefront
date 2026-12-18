@@ -6,6 +6,7 @@ import { finishJourney } from "../utils/storefrontFunnel";
 import { rememberRepeatReceipt } from "../auth/repeatReceipts";
 
 const pending = () => sfText("Pago pendiente de confirmación. Conservamos tu carrito. Comprueba el cobro antes de volver a pagar.");
+const failedPayment = () => sfText("El último intento de pago falló. Conservamos tu carrito.");
 const unknown = () => sfText("No pudimos confirmar el pago con Stripe. Comprueba el cobro antes de volver a pagar.");
 const validKey = key => typeof key === "string" && /^[a-f0-9]{64}$/.test(key);
 const newKey = () => Array.from(window.crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
@@ -76,6 +77,8 @@ export default function useCheckoutRecovery({
   const check = useCallback(async (close = false) => {
     if (!partnerId || !storeId) return;
     const record = read(storageKey);
+    // Never close another tab's newer attempt or repeat a change already in flight.
+    if (close && (!record?.active || current.current?.status !== "open" || current.current.key !== record.attemptKey)) return;
     const params = new URLSearchParams(window.location.search);
     const payment = params.get("payment");
     let sessionId = params.get("session_id");
@@ -111,18 +114,21 @@ export default function useCheckoutRecovery({
         if (result.status === "OPEN" && !close) {
           const method = result.paymentMethod === "klarna" ? "klarna" : "card";
           setCheckoutPaymentMode(method);
-          setCheckoutMessage(sfText("Tu pago sigue abierto. Puedes retomarlo o volver al carrito para hacer cambios."));
-          return update({ status: "open", method, key: record.attemptKey, same: record.basket === currentBasket.current });
+          const failed = result.paymentFailed === true;
+          if (failed) setCheckoutResult("rejected");
+          setCheckoutMessage(failed ? failedPayment() :
+            sfText("Tu pago sigue abierto. Puedes retomarlo o volver al carrito para hacer cambios."));
+          return update({ status: "open", method, failed, key: record.attemptKey, same: record.basket === currentBasket.current });
         }
         if ((result.status === "EXPIRED" && validKey(result.nextKey)) ||
-            (result.status === "UNSTARTED" && !record.redirected)) {
+            (!close && result.status === "UNSTARTED" && !record.redirected)) {
           const attemptKey = result.status === "EXPIRED" ? result.nextKey : record.attemptKey;
           localStorage.setItem(storageKey, JSON.stringify({ attemptKey, active: false }));
           cleanReturn();
           update(null);
           setCheckoutMessage(close ? sfText("El pago anterior se ha cerrado. Revisa tu carrito antes de continuar.")
-            : sfText("El pago no se completó. Revisa tu carrito antes de continuar."));
-          return;
+            : result.paymentFailed === true ? failedPayment() : sfText("El pago no se completó. Revisa tu carrito antes de continuar."));
+          return close && result.status === "EXPIRED";
         }
         if (result.status !== "PAID" || !result.sessionId) return wait(pending());
         sessionId = result.sessionId;

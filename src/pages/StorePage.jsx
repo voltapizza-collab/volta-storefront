@@ -4357,6 +4357,19 @@ function StorefrontSession() {
 
     return methods;
   }, [cashPaymentEnabled, onlinePaymentMethods, paymentPolicySettings, store?.id, currency]);
+  const recoveryAlternatives = recovery?.status === "open" && recovery.same && cart.length &&
+    availability?.acceptingOrders && !availabilityError
+    ? availablePaymentMethods.filter(method => method.ready && method.id !== recovery.method &&
+        (method.id === "cash" || onlinePaymentMethods.includes(method.id)))
+    : [];
+  const switchRecoveryMethod = async method => {
+    if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
+    // Selection only. The cart still requires review and an explicit checkout.
+    const closed = await checkPayment(true);
+    if (!closed || !sessionActiveRef.current) return;
+    setCheckoutPaymentMode(method.id);
+    track("method_selected");
+  };
   const visiblePaymentMethods = availablePaymentMethods.filter(method =>
     paymentMethodModalPurpose === "cart" ? method.id !== "cash" : method.id !== "klarna"
   );
@@ -4639,6 +4652,13 @@ function StorefrontSession() {
         setCheckoutMessage(latestAvailability?.status === "hours_missing"
           ? sfText("Esta tienda aún no tiene horarios disponibles. Conservamos tu carrito; no se puede pedir hasta que la tienda confirme sus horarios.")
           : sfText("La tienda ha cerrado los pedidos online temporalmente."));
+        setCartOpen(true);
+        return;
+      }
+      if (normalizedPaymentMode === "card" && Array.isArray(latestAvailability.paymentMethods) &&
+          !latestAvailability.paymentMethods.includes(selectedPaymentMethod)) {
+        track("checkout", "payment");
+        setCheckoutMessage(sfText("Este método ya no está disponible. Elige otra opción de pago."));
         setCartOpen(true);
         return;
       }
@@ -5018,7 +5038,8 @@ function StorefrontSession() {
   }, []);
 
   const selectedCheckoutPaymentMode =
-    cashPaymentEnabled && checkoutPaymentMode === "cash" ? "cash" : checkoutPaymentMode === "klarna" ? "klarna" : "card";
+    cashPaymentEnabled && checkoutPaymentMode === "cash" ? "cash" :
+    checkoutPaymentMode === "klarna" && onlinePaymentMethods.includes("klarna") ? "klarna" : "card";
   const cartCheckoutLabel =
     selectedCheckoutPaymentMode === "cash" ? sfText("Confirmar pedido") : selectedCheckoutPaymentMode === "klarna" ? sfText("Pagar con Klarna") : sfText("Pagar ahora");
 
@@ -6922,13 +6943,25 @@ function StorefrontSession() {
               <div className="sf-cartActions sf-cartActions--confirmation sf-cartActions--recovery" aria-live="polite">
                 {recovery.status === "open" ? (
                   <>
-                    {cart.length > 0 && recovery.same && (
+                    {cart.length > 0 && recovery.same && onlinePaymentMethods.includes(recovery.method) && (
                       <button type="button" className="sf-primaryBtn" disabled={checkoutLoading}
                         onClick={() => startCheckout(recovery.method, null, { resume: true })}>
-                        {checkoutLoading ? sfText("Preparando tu pago...") : sfText("Retomar pago")}
+                        {checkoutLoading ? sfText("Preparando tu pago...") :
+                          recovery.failed && recovery.method === "card" ? sfText("Probar otra tarjeta") : sfText("Retomar pago")}
                       </button>
                     )}
-                    <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                    {recoveryAlternatives.length > 0 && (
+                      <div className="sf-recoveryAlternatives" role="group" aria-label={sfText("Cambiar método de pago")}>
+                        <span>{sfText("Si cambias de método, cerraremos el pago anterior y podrás revisar el pedido.")}</span>
+                        {recoveryAlternatives.map(method => (
+                          <button key={method.id} type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                            onClick={() => switchRecoveryMethod(method)}>
+                            {sfText("Cambiar a {}", method.title)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button type="button" className="sf-secondaryBtn sf-recoveryReview" disabled={checkoutLoading}
                       onClick={() => checkPayment(true)}>{sfText("Cerrar pago y revisar carrito")}</button>
                   </>
                 ) : (

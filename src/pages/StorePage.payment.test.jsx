@@ -15,6 +15,7 @@ jest.mock("react-router-dom", () => {
 let availability;
 let holdAvailability;
 let cashEnabled;
+let cashStoreIds;
 const checkoutCalls = () => api.post.mock.calls.filter(([path]) => path === "/api/checkout/session");
 const availabilityCalls = () => api.get.mock.calls.filter(([path]) => path.includes("/availability/"));
 
@@ -27,6 +28,7 @@ beforeEach(() => {
   window.scrollTo = jest.fn();
   Element.prototype.scrollTo = jest.fn();
   cashEnabled = true;
+  cashStoreIds = [];
   holdAvailability = null;
   availability = { acceptingOrders: true, serviceOpen: true, requiresSchedule: false, days: [], paymentMethods: ["card", "klarna"] };
   window.localStorage.setItem("volta-repeat-cart-draft:test:centro", JSON.stringify({ items: [
@@ -35,7 +37,7 @@ beforeEach(() => {
   window.localStorage.setItem("volta-checkout-customer:test", JSON.stringify({ name: "Test", phone: "612345678" }));
   api.get.mockImplementation(async (path) => {
     if (path.includes("/availability/")) return holdAvailability ? holdAvailability : availability;
-    if (path === "/partners/test") return { country: "ES", id: 1, slug: "test", name: "Test", currency: "EUR", paymentPolicySettings: { cash: cashEnabled } };
+    if (path === "/partners/test") return { country: "ES", id: 1, slug: "test", name: "Test", currency: "EUR", paymentPolicySettings: { cash: cashEnabled, cashStoreIds } };
     if (path.endsWith("/menu")) return { store: { id: 1, partnerId: 1, storeName: "Centro", tlf: "988 123 456", pickupEnabled: true }, menu: [] };
     return {};
   });
@@ -393,4 +395,68 @@ test.each([true,false])("enrollment follows the existing study and exclusion, al
   await waitFor(()=>expect(checkoutCalls()).toHaveLength(1));
   expect(checkoutCalls()[0][1].measureRecovery).toBe(allowed);
   expect(checkoutCalls()[0][1].funnel).toBeUndefined();
+});
+
+test("failed card offers a different card in the same Stripe session without another order", async () => {
+  await returnFromStripe(status("OPEN", { paymentMethod:"card", paymentFailed:true }));
+  expect(screen.getByText(/último intento de pago falló/)).toBeInTheDocument();
+  const key=getAttempt().attemptKey;
+  fireEvent.click(await button("Probar otra tarjeta"));
+  await waitFor(() => expect(window.location.hash).toBe("#same"));
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/resume",expect.objectContaining({attemptKey:key,paymentMethod:"card"}));
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test.each([["Klarna","Pagar con Klarna"],["Efectivo","Confirmar pedido"]])("choosing %s after failure closes only once, then waits for review", async (name, action) => {
+  await returnFromStripe(status("OPEN", { paymentMethod:"card", paymentFailed:true }));
+  const key=getAttempt().attemptKey;
+  const swap=await button("Cambiar a "+name);
+  let finish;
+  api.post.mockImplementation(path => path.endsWith("/close") ? new Promise(resolve=>{finish=resolve;}) : Promise.resolve({}));
+  fireEvent.click(swap);
+  fireEvent.click(swap);
+  expect(api.post.mock.calls.filter(([p])=>p.endsWith("/close"))).toHaveLength(1);
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/close",expect.objectContaining({attemptKey:key}));
+  expect(await button("Comprobar estado")).toBeDisabled();
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  await act(async()=>finish(status("EXPIRED",{nextKey:"d".repeat(64)})));
+  expect(await button(action)).toBeEnabled();
+  expect(getAttempt()).toMatchObject({attemptKey:"d".repeat(64),active:false});
+  expect(checkoutCalls()).toHaveLength(1);
+  expect(screen.getByText("Margherita")).toBeInTheDocument();
+  if(name==="Efectivo"){
+    fireEvent.click(await button(action));
+    expect(await button("Confirmar pedido en efectivo")).toBeEnabled();
+    expect(checkoutCalls()).toHaveLength(1);
+  }
+});
+
+test("card-only branch never advertises another method when cash belongs to a different store",async()=>{
+  cashStoreIds=[2]; availability.paymentMethods=["card"];
+  await returnFromStripe(status("OPEN",{paymentMethod:"card",paymentFailed:true}));
+  expect(await button("Probar otra tarjeta")).toBeEnabled();
+  expect(screen.queryByRole("group",{name:"Cambiar método de pago"})).not.toBeInTheDocument();
+  expect(screen.queryByText(/Cambiar a /)).not.toBeInTheDocument();
+});
+
+test("Klarna to card does not open a new checkout if the old payment wins the race",async()=>{
+  await returnFromStripe(status("OPEN",{paymentMethod:"klarna",paymentFailed:true}));
+  api.post.mockImplementation(async path=>path.endsWith("/close")
+    ? status("PAID",{sessionId:"cs_complete"}) : status("PAID",{orderCode:"ABC"}));
+  fireEvent.click(await button("Cambiar a Tarjeta"));
+  await screen.findByText(/Pago recibido. Tu pedido/);
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(getAttempt()).toBeNull();
+  expect(checkoutCalls()).toHaveLength(1);
+});
+
+test.each(["PENDING","OPEN","UNSTARTED"])("an unconfirmed close (%s) keeps the original attempt blocked",async state=>{
+  await returnFromStripe(status("OPEN",{paymentMethod:"card",paymentFailed:true}));
+  const key=getAttempt().attemptKey;
+  api.post.mockResolvedValue(status(state));
+  fireEvent.click(await button("Cambiar a Efectivo"));
+  await waitFor(async()=>expect(await button("Comprobar estado")).toBeEnabled());
+  expect(getAttempt()).toMatchObject({attemptKey:key,active:true});
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(checkoutCalls()).toHaveLength(1);
 });

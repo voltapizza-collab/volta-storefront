@@ -5878,6 +5878,21 @@
   gap: 10px;
 }
 
+.sf-recoveryAlternatives {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.sf-cartActions--recovery .sf-recoveryAlternatives + button.sf-recoveryReview {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
 .sf-cartActions--recovery button {
   white-space: normal;
   overflow-wrap: anywhere;

@@ -1,3 +1,4 @@
+import { storeAllowsPickup, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
 import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { readRecentStores, rememberStore } from "../utils/recentStores";
@@ -65,9 +66,6 @@ const rememberDeliverySelection = (selection) => {
     // The navigation state still carries the same payload during normal SPA flow.
   }
 };
-
-const storeAllowsPickup = (store) => store?.pickupEnabled !== false;
-const storeAllowsDelivery = (store) => store?.deliveryEnabled !== false;
 
 // Only a confirmed selection carries a change to the destination store. The
 // existing checkout resume is consumed once and removed from browser history.
@@ -163,11 +161,11 @@ function PartnerOrderSession() {
   }, [partnerSlug]);
 
   const currentStoreUnavailable = Boolean(partner && currentStoreSlug &&
-    !partner.stores?.some(store => store.slug === currentStoreSlug && store.active !== false && store.acceptingOrders !== false));
+    !partner.stores?.some(store => store.slug === currentStoreSlug && takesOnlineOrders(store)));
   const activeStores = useMemo(() => {
     if (currentStoreUnavailable) return [];
     return Array.isArray(partner?.stores)
-      ? partner.stores.filter((store) => store?.active !== false && store?.acceptingOrders !== false)
+      ? partner.stores.filter(takesOnlineOrders)
       : [];
   }, [partner, currentStoreUnavailable]);
 

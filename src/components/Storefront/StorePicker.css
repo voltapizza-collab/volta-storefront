@@ -41,3 +41,37 @@
 .sf-storePicker__results small { display: block; font-size: 13px; margin-top: 3px; }
 .sf-storePicker__results [aria-hidden] { font-size: 22px; }
 .mcp-landing .sf-gateActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin-block: -10px; }
+
+.mcp-landing .sf-entrySingleMode { margin-bottom: -8px; font-size: 15px; }
+.mcp-landing .sf-entryModes {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  gap: 10px;
+  text-align: center;
+}
+.sf-entryModes__options {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.sf-entryModes__options .mcp-orderButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 6px;
+  font-size: clamp(14px, 3.8vw, 16px);
+  overflow-wrap: anywhere;
+}
+.sf-entryModes__options svg { flex: none; width: 21px; height: 21px; }
+.sf-entryModes .sf-gateLink { min-height: 40px; padding-inline: 14px; }
+@media (max-width: 355px) {
+  .sf-entryModes__options .mcp-orderButton { flex-direction: column; gap: 5px; }
+}
+@media (max-height: 740px) {
+  .mcp-landing:has(.sf-entryModes) { padding-block: 14px; }
+  .mcp-landing__stage:has(.sf-entryModes) { gap: 12px; }
+  .mcp-landing__stage:has(.sf-entryModes) .mcp-logoStage .mcp-logo { max-height: 33svh; }
+}

@@ -19,7 +19,7 @@ test.each([
   [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true, operationsPaused: true }, 'Pedidos para ahora en pausa', 'Ver carta y programar'],
   [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true }, 'Fuera de horario', 'Ver carta y programar'],
 ])('entrance uses server availability and offers the appropriate action: %s', async (availability, title, action) => {
-  const store = { id: 8, slug: 'centro', storeName: 'Centro' };
+  const store = { id: 8, slug: 'centro', storeName: 'Centro', deliveryEnabled: false };
   api.get.mockImplementation(async path => path.startsWith('/partners/') ? { ...partner, stores: [store] } : {
     ...availability, timeZone: 'Europe/Madrid', days: [{ slots: [{ scheduledFor: '2099-01-02T17:00:00Z' }] }],
   });
@@ -183,7 +183,7 @@ test.each([
     });
     api.get.mockResolvedValue({ acceptingOrders: true, serviceOpen: false, requiresSchedule: true,
       days: [{ slots: [{ scheduledFor: new Date(Date.now() + 3600000).toISOString() }] }] });
-    render(<Gate partner={{ ...partner, stores: [{ id: 8, slug: "centro", storeName: "Centro" }] }} />);
+    render(<Gate partner={{ ...partner, stores: [{ id: 8, slug: "centro", storeName: "Centro", deliveryEnabled: false }] }} />);
     const button = await screen.findByRole("button", { name: action + " - " + partner.name });
     expect(button.closest("main")).toHaveAttribute("lang", language);
     fireEvent.click(button);
@@ -208,13 +208,17 @@ const entrance = (stores, serviceOpen = true) => {
 test("one schedulable store goes directly to its catalog without listing closed or disabled stores", async () => {
   entrance([branch(1, {orderStatus:"outside_hours"}), branch(2,{acceptingOrders:false}), branch(3,{active:false}),
     branch(4,{orderStatus:"hours_missing"}), branch(5,{pickupEnabled:false,deliveryEnabled:false})], false);
-  const cta = await screen.findByRole("button", {name:/Ver carta y programar/});
+  await screen.findByText("Fuera de horario");
+  expect(screen.getByRole("button", { name: "A domicilio" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Recogida" })).toBeVisible();
+  const cta = screen.getByRole("button", {name:"Ver carta"});
   expect(document.querySelector(".mcp-logoRipples")).toBeNull();
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(screen.queryByText("Local 2")).toBeNull();
   expect(api.get.mock.calls.filter(([url]) => url.includes("/availability/"))).toEqual([["/api/checkout/availability/1"]]);
   fireEvent.click(cta);
   expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-1");
+  expect(navigate.mock.calls[0][1].state.pickupOrigin).toBe("automatic");
 });
 
 test.each([2, 3])("%i eligible stores show directly without search or location", async count => {
@@ -253,10 +257,10 @@ test("four branches use pages of three and remember only the explicit choice for
   await screen.findByText("Disponible ahora");
   expect(screen.getByText("Local 4")).toBeVisible();
   expect(screen.queryByRole("searchbox")).toBeNull();
-  expect(screen.getByText("Enviar a casa")).toBeVisible();
+  expect(screen.getByText("A domicilio")).toBeVisible();
   fireEvent.click(screen.getByText("Otras tiendas"));
   fireEvent.click(screen.getByText("Local 2"));
-  fireEvent.click(await screen.findByRole("button", { name: /Pedir en línea/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Recogida" }));
   expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-2");
   expect(localStorage.getItem(historyKey)).toBe('["store-2","store-4"]');
   expect(localStorage.getItem("volta-pickup-stores:other")).toBe('["store-2"]');
@@ -326,7 +330,7 @@ test("location ranks open stores by distance without auto-selection and denial l
     expect(localStorage.getItem(historyKey)).toBeNull();
     fireEvent.click(ranked[0]);
     expect(localStorage.getItem(historyKey)).toBe('["store-2"]');
-    fireEvent.click(await screen.findByRole("button",{name:/Pedir en línea/}));
+    fireEvent.click(await screen.findByRole("button",{name:"Recogida"}));
     expect(navigate.mock.calls[0][0]).toBe("/pizzeria-nueva/store-2");
     expect(api.get.mock.calls.map(([url])=>url)).toEqual(["/partners/pizzeria-nueva","/api/checkout/availability/2"]);
   } finally {
@@ -341,4 +345,57 @@ test("closed branches are not listed or offered for online orders", async () => 
   expect(screen.queryByRole("searchbox")).toBeNull();
   expect(screen.queryByText(/Local [12]/)).toBeNull();
   expect(screen.queryByRole("button", {name:/Pedir en línea|Elegir tienda/})).toBeNull();
+});
+
+test("ENT-06 explicit pickup clears the earlier address and records a customer choice", async () => {
+  sessionStorage.setItem("volta_storefront_delivery_selection", "old");
+  entrance([branch(1)]);
+  fireEvent.click(await screen.findByRole("button", {name:"Recogida"}));
+  expect(sessionStorage.getItem("volta_storefront_delivery_selection")).toBeNull();
+  expect(navigate).toHaveBeenCalledWith("/pizzeria-nueva/store-1", {
+    state: expect.objectContaining({serviceMode:"pickup", pickupOrigin:"chosen", deliveryResolution:null})
+  });
+});
+
+test("ENT-06 only the selected branch can offer delivery and start its address check", async () => {
+  entrance([branch(1, {deliveryEnabled:false}), branch(2)]);
+  fireEvent.click(await screen.findByText("Local 1"));
+  await screen.findByText("Disponible ahora");
+  expect(screen.getByText("Solo recogida")).toBeVisible();
+  expect(screen.queryByText(/Enviar a casa|A domicilio/)).toBeNull();
+  fireEvent.click(screen.getByText("Otras tiendas"));
+  fireEvent.click(screen.getByText("Local 2"));
+  fireEvent.click(await screen.findByRole("button", {name:"A domicilio"}));
+  expect(navigate).toHaveBeenCalledWith("/pizzeria-nueva/order", {
+    state: expect.objectContaining({startServiceMode:"delivery", currentStoreSlug:"store-2"})
+  });
+});
+
+test("ENT-06 delivery only goes straight to the address editor", async () => {
+  entrance([branch(1, {pickupEnabled:false})]);
+  fireEvent.click(await screen.findByRole("button", {name:/Pedir en línea/}));
+  expect(screen.getByText("Solo reparto")).toBeVisible();
+  expect(screen.queryByText("Recogida")).toBeNull();
+  expect(navigate.mock.calls[0][1].state).toMatchObject({startServiceMode:"delivery", currentStoreSlug:"store-1"});
+});
+
+test("ENT-06 no service choice when all scheduled slots have passed", async () => {
+  api.get.mockImplementation(async path => path.startsWith("/partners/") ? { ...partner, stores:[branch(1)] } : {
+    acceptingOrders:true, serviceOpen:false, requiresSchedule:true, days:[{slots:[{scheduledFor:"2000-01-02T17:00:00Z"}]}],
+  });
+  render(<PartnerPage />);
+  await screen.findByText("Fuera de horario");
+  expect(screen.queryByText(/Recogida|A domicilio/)).toBeNull();
+  expect(screen.getByText("Ver carta")).toBeEnabled();
+});
+
+test("ENT-06 a delivery-only store without hours allows browsing without an address or a pickup event", async () => {
+  entrance([branch(1, {pickupEnabled:false, orderStatus:"hours_missing"})]);
+  await screen.findByText("Horario pendiente de confirmar");
+  fireEvent.click(screen.getByText("Ver carta"));
+  const [path, {state}] = navigate.mock.calls[0];
+  expect(path).toBe("/pizzeria-nueva/store-1");
+  expect(state.serviceMode).toBe("delivery");
+  expect(state.pickupOrigin).toBeUndefined();
+  expect(api.get).toHaveBeenCalledTimes(1);
 });

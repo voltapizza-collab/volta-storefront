@@ -183,9 +183,10 @@ test.each(['paused', 'outside_hours'])('single-store gate keeps %s available and
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/ary');
   expect(mockNavigate.mock.calls[0][1].state.pickupOrigin).toBe('automatic');
 });
-test('single delivery-only store still asks for coverage and never forces pickup', () => {
+test('single delivery-only store still asks for coverage and never forces pickup', async () => {
+  api.get.mockResolvedValueOnce({ serviceOpen:true, acceptingOrders:true });
   render(<StoreGate partner={{ slug: 'test', name: 'Test', stores: [{ ...ourense, pickupEnabled: false }] }} />);
-  fireEvent.click(screen.getByRole('button', { name: /Ver carta|Elegir tienda/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Pedir en línea/ }));
   expect(mockNavigate).toHaveBeenCalledWith('/test/order', expect.objectContaining({ state: expect.objectContaining({ startServiceMode: 'delivery' }) }));
 });
 test('no eligible stores and errors do not navigate; loading gate is disabled', async () => {

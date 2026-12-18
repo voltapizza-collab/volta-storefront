@@ -366,6 +366,25 @@ describe("MET-04 anonymous study", () => {
   });
   afterEach(() => { global.fetch = original; });
 
+  test("ENT-06 menu shortcuts confirm each switch once and keep the basket", async () => {
+    mockLocation.state = null;
+    render(<App />);
+    const shortcut = () => document.querySelector(".sf-catalogMobileToolbar .sf-modeRow__switch");
+    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a domicilio"));
+    fireEvent.click(shortcut());
+    fireEvent.change(await screen.findByPlaceholderText("Busca tu dirección"), {target:{value:"Calle Nueva 8"}});
+    expect(switches()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", {name:"Confirmar dirección"}));
+    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a recogida"));
+    fireEvent.click(shortcut());
+    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a domicilio"));
+    expect(switches().map(row => row.step)).toEqual(["from_auto_pickup","from_delivery"]);
+    fireEvent.click(screen.getAllByRole("button", {name:"Abrir carrito"})[0]);
+    await screen.findByRole("region", {name:"Modalidad del pedido"});
+    expect(total()).toBe("20,00 €");
+    expect(sessions()).toHaveLength(0);
+  }, 15000);
+
   test("direct menu, explicit re-selection and both confirmed changes count once per destination", async () => {
     mockLocation.state = null;
     render(<App />);

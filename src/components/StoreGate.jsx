@@ -1,3 +1,5 @@
+import { serviceOptions, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
+import { MethodIcon } from "./Storefront/DeliveryMethodSelector";
 import { useFunnel, useFunnelStep } from "./Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { readRecentStores, rememberStore } from "../utils/recentStores";
@@ -25,9 +27,7 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
   }, []);
   const activeStores = (store ? [store] : partner?.stores || []).filter(candidate => candidate.active !== false);
   // orderStatus comes from the partner response. Only the chosen store needs live slot refreshes.
-  const configuredStores = activeStores.filter(candidate =>
-    candidate.acceptingOrders !== false && (candidate.pickupEnabled !== false || candidate.deliveryEnabled !== false) &&
-    !["store_disabled", "reception_closed", "hours_missing"].includes(candidate.orderStatus));
+  const configuredStores = activeStores.filter(takesOnlineOrders);
   const availableStores = configuredStores.filter(candidate =>
     availabilityByStore[candidate.id]?.acceptingOrders !== false);
   const openStores = availableStores.filter(candidate =>
@@ -38,34 +38,36 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
   const targetStore = singleStore || choices.find(candidate => candidate.slug === pickedSlug) || catalogOnly;
   const choosing = choices.length > 1 && !targetStore;
   const closed = Array.isArray(partner?.stores) && !store && choices.length === 0;
-  const allowDeliverySearch = choices.some(candidate => candidate.deliveryEnabled !== false);
+  const allowDeliverySearch = choices.some(storeAllowsDelivery);
   const availability = availabilityByStore[targetStore?.id];
-  const canSchedule = !catalogOnly && availability?.acceptingOrders && availability?.requiresSchedule &&
-    availability?.days?.some(day => day.slots?.some(slot => Date.parse(slot.scheduledFor) > Date.now()));
+  const { available, deliveryOnly, showModes } = serviceOptions(targetStore, availability);
+  const singleModeLabel = available && !showModes && sfText(deliveryOnly ? "Solo reparto" : "Solo recogida");
   // A branch change is still the same visit to the partner entrance.
   const { track, control } = useFunnel(canOrder ? partner.id : null,
     configuredStores.length === 1 ? configuredStores[0].id : null, null, { compact: true });
   useFunnelStep(track, "entry", canOrder);
-  const actionLabel = targetStore
-    ? !catalogOnly && availability?.acceptingOrders && availability?.serviceOpen ? sfText("Pedir en línea") : canSchedule ? sfText("Ver carta y programar") : sfText("Ver carta")
-    : sfText("Elegir tienda");
+  const actionLabel = !targetStore ? sfText("Elegir tienda")
+    : !available ? sfText("Ver carta")
+    : availability.serviceOpen ? sfText("Pedir en línea") : sfText("Ver carta y programar");
 
-  const handleOrder = () => {
+  const handleOrder = (mode = null) => {
     if (!canOrder || choosing || (closed && !catalogOnly)) return;
-    const deliveryOnly = !catalogOnly && targetStore?.pickupEnabled === false && targetStore?.deliveryEnabled !== false;
-    const directPickup = targetStore?.slug && !deliveryOnly;
-    if (directPickup) {
+    const askAddress = mode === "delivery" || (deliveryOnly && available);
+    const directMenu = targetStore?.slug && !askAddress;
+    if (directMenu) {
       try { window.sessionStorage.removeItem("volta_storefront_delivery_selection"); } catch {}
     }
-    navigate(directPickup ? `/${partner.slug}/${targetStore.slug}` : `/${partner.slug}/order`, {
+    navigate(directMenu ? `/${partner.slug}/${targetStore.slug}` : `/${partner.slug}/order`, {
       state: {
-        orderTrail: directPickup ? "store" : "landing",
+        orderTrail: directMenu ? "store" : "landing",
         partnerName: name,
-        ...(directPickup ? {
-          storeName: targetStore.storeName, serviceMode: "pickup", pickupOrigin: "automatic",
+        ...(directMenu ? {
+          storeName: targetStore.storeName,
+          serviceMode: deliveryOnly ? "delivery" : "pickup",
+          ...(!deliveryOnly ? { pickupOrigin: mode === "pickup" ? "chosen" : "automatic" } : {}),
           deliveryAddress: "", deliveryAddressLine2: "", deliveryResolution: null,
         } : {}),
-        ...(deliveryOnly ? { startServiceMode: "delivery", currentStoreSlug: targetStore.slug } : {}),
+        ...(askAddress ? { startServiceMode: "delivery", currentStoreSlug: targetStore.slug } : {}),
       },
     });
   };
@@ -101,8 +103,22 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
         {canOrder && closed && <p className="sf-storeGateStatus" role="status">
           {catalogOnly?.orderStatus === "hours_missing" ? sfText("Horario pendiente de confirmar") : sfText("Pedidos online cerrados")}
         </p>}
-        {!choosing && (!closed || catalogOnly || !canOrder) && (
-          <button type="button" className="mcp-orderButton" onClick={handleOrder}
+        {canOrder && singleModeLabel && <strong className="sf-entrySingleMode">{singleModeLabel}</strong>}
+        {canOrder && showModes ? (
+          <div className="sf-entryModes" role="group" aria-labelledby="sf-entryModes-title">
+            <strong id="sf-entryModes-title">{sfText("Elige cómo recibirlo")}</strong>
+            <div className="sf-entryModes__options">
+              <button type="button" className="mcp-orderButton" onClick={() => handleOrder("pickup")}>
+                <MethodIcon />{sfText("Recogida")}
+              </button>
+              <button type="button" className="mcp-orderButton" onClick={() => handleOrder("delivery")}>
+                <MethodIcon delivery />{sfText("A domicilio")}
+              </button>
+            </div>
+            <button type="button" className="sf-gateLink" onClick={() => handleOrder()}>{sfText("Ver carta")}</button>
+          </div>
+        ) : !choosing && (!closed || catalogOnly || !canOrder) && (
+          <button type="button" className="mcp-orderButton" onClick={() => handleOrder()}
             disabled={!canOrder} aria-label={`${actionLabel} - ${name}`}>
             {actionLabel}
           </button>
@@ -112,7 +128,7 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
             {targetStore && <button className="sf-gateLink" type="button" onClick={() => setPickedSlug("")}>
               {sfText("Otras tiendas")}
             </button>}
-            {allowDeliverySearch && <button className="sf-gateLink" type="button" onClick={() =>
+            {choosing && allowDeliverySearch && <button className="sf-gateLink" type="button" onClick={() =>
               navigate(`/${partner.slug}/order`, { state: { orderTrail: "landing", partnerName: name, startServiceMode: "delivery" } })}>
               {sfText("Enviar a casa")}
             </button>}

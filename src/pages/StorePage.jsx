@@ -1,3 +1,4 @@
+import { storeAllowsPickup, storeAllowsDelivery, serviceOptions } from "../utils/storefrontServiceModes";
 import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
 import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
@@ -109,9 +110,6 @@ const readDeliverySelection = ({ partnerSlug, storeSlug }) => {
     return null;
   }
 };
-
-const storeAllowsPickup = (store) => store?.pickupEnabled !== false;
-const storeAllowsDelivery = (store) => store?.deliveryEnabled !== false;
 
 const getStoreServiceMode = (store, selection) => {
   const requestedMode =
@@ -5759,6 +5757,9 @@ function StorefrontSession() {
     );
   }
 
+  const switchMode = !availabilityError && serviceOptions(store, availability).showModes
+    ? startServiceMode => changeOrderMode({ startServiceMode })
+    : undefined;
   const renderStoreInfoTicker = ({ compact = false } = {}) => {
     const serviceMode = getStoreServiceMode(store, orderSelection);
     const destination = serviceMode === "delivery"
@@ -5772,6 +5773,7 @@ function StorefrontSession() {
         destination={destination}
         scheduledLabel={scheduledOrderLabel}
         onChange={changeOrderMode}
+        onSwitch={switchMode}
       />
     );
   };

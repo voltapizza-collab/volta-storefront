@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import StorePage from './StorePage';
 import api from '../services/api';
@@ -51,10 +51,10 @@ test('mixed pickup below minimum reaches checkout with the clearance price intac
 });
 test('delivery below minimum offers both actions and cannot submit payment',async()=>{
  setupCart('delivery');await openCart();
- await screen.findByText(/Faltan.*1,99/);
+ const notice = within(await screen.findByText(/Faltan.*1,99/));
  expect(screen.getByRole('button',{name:'Pagar ahora'})).toBeDisabled();
- expect(screen.getAllByRole('button',{name:'Seguir comprando'})[0]).toBeEnabled();
- fireEvent.click(screen.getByRole('button',{name:'Cambiar a recogida'}));
+ expect(notice.getByRole('button',{name:'Seguir comprando'})).toBeEnabled();
+ fireEvent.click(notice.getByRole('button',{name:'Cambiar a recogida'}));
  expect(mockNavigate).toHaveBeenCalledWith('/test/order',expect.objectContaining({state:expect.objectContaining({startServiceMode:'pickup'})}));
  expect(calls()).toHaveLength(0);
 });

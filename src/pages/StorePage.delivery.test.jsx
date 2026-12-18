@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import StorePage from './StorePage';
 import api from '../services/api';
 jest.mock('../services/api',()=>({__esModule:true,default:{get:jest.fn(),post:jest.fn()}}));
 jest.mock('../utils/seo',()=>({buildStorefrontSeo:()=>({}),usePublicSeo:()=>{}}));
+const mockNavigate=jest.fn();
 jest.mock('react-router-dom',()=>{
  const location={pathname:'/test/centro/menu',search:'',state:null};
- return {useParams:()=>({partnerSlug:'test',storeSlug:'centro'}),useLocation:()=>location,useNavigate:()=>jest.fn(),Link:({children,to})=><a href={to}>{children}</a>};
+ return {useParams:()=>({partnerSlug:'test',storeSlug:'centro'}),useLocation:()=>location,useNavigate:()=>mockNavigate,Link:({children,to})=><a href={to}>{children}</a>};
 },{virtual:true});
 const calls=()=>api.post.mock.calls.filter(([path])=>path==='/api/checkout/session');
 beforeEach(()=>{
@@ -55,13 +56,38 @@ test.each([false,true])('delivery correction preserves the cart and requires ano
  expect(calls()[1][1].delivery.manualReviewAccepted).toBe(manual);
  expect(calls()[1][1].total).toBe(manual?13:16.75);
 });
+test('an empty address offers correction before sending a checkout request',async()=>{
+ api.post.mockResolvedValue({});
+ const selection=JSON.parse(sessionStorage.getItem('volta_storefront_delivery_selection'));
+ sessionStorage.setItem('volta_storefront_delivery_selection',JSON.stringify({...selection,deliveryAddress:'',deliveryResolution:null}));
+ render(<StorePage/>);
+ fireEvent.click((await screen.findAllByRole('button',{name:'Abrir carrito'}))[0]);
+ expect(await screen.findByRole('button',{name:'Pagar ahora'})).toBeDisabled();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar dirección de entrega'}));
+ expect(mockNavigate).toHaveBeenCalledWith('/test/order',{state:expect.objectContaining({
+   currentStoreSlug:'centro',startServiceMode:'delivery',reviewDelivery:true
+ })});
+ expect(calls()).toHaveLength(0);
+});
+
 test('outside coverage keeps the cart and offers the address selection screen',async()=>{
  api.post.mockImplementation(async path=>{if(path==='/api/checkout/session')throw {response:{data:{error:'delivery_outside_area'}}};return {}});
  render(<StorePage/>);
  fireEvent.click((await screen.findAllByRole('button',{name:'Abrir carrito'}))[0]);
  fireEvent.click(await screen.findByRole('button',{name:'Pagar ahora'}));
- await screen.findByText(/La dirección está fuera del área de reparto/);
- expect(screen.getByRole('link',{name:'Revisar dirección de entrega'})).toHaveAttribute('href','/test/order');
+ const alert=await screen.findByText(/Esta dirección está fuera del área de reparto/);
+ expect(alert).toHaveFocus();
+ fireEvent.click(screen.getByRole('button',{name:'Revisar dirección de entrega'}));
+ expect(mockNavigate).toHaveBeenCalledWith('/test/order',{state:expect.objectContaining({
+   currentStoreSlug:'centro',startServiceMode:'delivery',currentServiceMode:'delivery',reviewDelivery:true,
+   currentSelection:expect.objectContaining({deliveryAddress:'Calle de prueba 1'}),
+   checkoutResume:expect.objectContaining({sourcePartnerSlug:'test',sourceStoreSlug:'centro',open:true,
+     items:[expect.objectContaining({cartLineId:'saved'})]})
+ })});
+ fireEvent.click(within(alert).getByRole('button',{name:'Cambiar a recogida'}));
+ expect(mockNavigate).toHaveBeenLastCalledWith('/test/order',{state:expect.objectContaining({
+   startServiceMode:'pickup',reviewDelivery:true,currentStoreSlug:'centro'
+ })});
  expect(calls()).toHaveLength(1);
  expect(JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro')).items).toHaveLength(1);
 });

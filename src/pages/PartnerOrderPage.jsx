@@ -96,15 +96,24 @@ function PartnerOrderSession() {
   const navigate = useNavigate();
   const location = useLocation();
   const { partnerSlug } = useParams();
-  const checkoutResume = location.state?.orderTrail === "change-service" &&
-    (!location.state?.checkoutResume?.sourcePartnerSlug || location.state.checkoutResume.sourcePartnerSlug === partnerSlug)
-    ? location.state?.checkoutResume : null;
   const currentStoreSlug = location.state?.currentStoreSlug || "";
+  const previous = location.state?.currentSelection;
+  const resume = location.state?.checkoutResume;
+  const reviewingDelivery = location.state?.reviewDelivery === true;
+  const sameCart = currentStoreSlug && resume?.sourcePartnerSlug === partnerSlug &&
+    resume?.sourceStoreSlug === currentStoreSlug && location.state?.currentServiceMode === "delivery";
+  const checkoutResume = location.state?.orderTrail === "change-service" &&
+    (!resume?.sourcePartnerSlug || resume.sourcePartnerSlug === partnerSlug) &&
+    (!reviewingDelivery || sameCart) ? resume : null;
+  // Only restore text for this cart. A fresh lookup must confirm the new destination and fee.
+  const addressDraft = reviewingDelivery && checkoutResume && previous?.serviceMode === "delivery" &&
+    (!previous.partnerSlug || previous.partnerSlug === partnerSlug) &&
+    (!previous.storeSlug || previous.storeSlug === currentStoreSlug) ? previous : null;
   const returnToOrder = () => {
     if (checkoutResume && location.state?.returnToStorePath) {
-      navigate(location.state.returnToStorePath, {
+      navigate(reviewingDelivery ? `/${partnerSlug}/${currentStoreSlug}` : location.state.returnToStorePath, {
         replace: true,
-        state: { ...location.state.currentSelection, checkoutResume },
+        state: { ...(reviewingDelivery ? addressDraft : previous), checkoutResume },
       });
     } else navigate(`/${partnerSlug}`);
   };
@@ -118,8 +127,10 @@ function PartnerOrderSession() {
   const [pickupCityFilter, setPickupCityFilter] = useState(null);
   const [recentStoreSlugs, setRecentStoreSlugs] = useState([]);
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  const [deliveryAddressLine2, setDeliveryAddressLine2] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState(
+    addressDraft?.deliveryAddress || addressDraft?.deliveryResolution?.formattedAddress || ""
+  );
+  const [deliveryAddressLine2, setDeliveryAddressLine2] = useState(addressDraft?.deliveryAddressLine2 || "");
   const [deliveryCoords, setDeliveryCoords] = useState(null);
   const [deliveryFormattedAddress, setDeliveryFormattedAddress] = useState("");
   const [selectedStoreSlug, setSelectedStoreSlug] = useState("");
@@ -177,8 +188,8 @@ function PartnerOrderSession() {
   }, [activeStores]);
 
   const pickupStores = useMemo(
-    () => stores.filter(storeAllowsPickup),
-    [stores]
+    () => stores.filter(store => storeAllowsPickup(store) && (!reviewingDelivery || store.slug === currentStoreSlug)),
+    [stores, reviewingDelivery, currentStoreSlug]
   );
   const deliveryStores = useMemo(
     () => stores.filter(store => storeAllowsDelivery(store) && (!currentStoreSlug || store.slug === currentStoreSlug)),
@@ -556,10 +567,14 @@ function PartnerOrderSession() {
               return;
             }
           }
-          track("address", !coords && placesReady ? "address" : "technical");
-          setDeliveryError(!coords && placesReady
-            ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
-            : sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."));
+          const addressIssue = !coords && (["ADDRESS_NOT_FOUND", "ADDRESS_NOT_PRECISE"].includes(resolution.geocodingReason)
+            || (!resolution.geocodingReason && placesReady));
+          track("address", addressIssue ? "address" : "technical");
+          setDeliveryError(!addressIssue
+            ? sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde.")
+            : placesReady
+              ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
+              : sfText("Revisa la calle, el número y la ciudad para localizar tu dirección."));
         } else {
           track("address", "coverage");
           setDeliveryError(sfText("Esta dirección está fuera del área de reparto."));
@@ -576,6 +591,12 @@ function PartnerOrderSession() {
     } finally {
       setIsResolvingDelivery(false);
     }
+  };
+
+  const closeDelivery = () => {
+    if (isResolvingDelivery) return;
+    if (reviewingDelivery) returnToOrder();
+    else setDeliveryModalOpen(false);
   };
 
   const continueToMenu = () => {
@@ -895,7 +916,7 @@ function PartnerOrderSession() {
       {deliveryModalOpen && (
         <div
           className="sf-modalOverlay"
-          onClick={() => !isResolvingDelivery && setDeliveryModalOpen(false)}
+          onClick={closeDelivery}
         >
           <div
             className="sf-modalCard sf-deliveryModal"
@@ -909,7 +930,7 @@ function PartnerOrderSession() {
               <button
                 type="button"
                 className="sf-modalCloseBtn"
-                onClick={() => setDeliveryModalOpen(false)}
+                onClick={closeDelivery}
                 disabled={isResolvingDelivery}
                 aria-label={sfText("Cerrar")}
               >

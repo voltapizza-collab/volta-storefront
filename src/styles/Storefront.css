@@ -6442,6 +6442,22 @@
   color: #7f1d1d;
 }
 
+.sf-deliveryReviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sf-deliveryReviewActions .sf-secondaryBtn {
+  flex: 1 1 145px;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sf-trackingInlineLink {
   display: inline-flex;
   margin-left: 10px;

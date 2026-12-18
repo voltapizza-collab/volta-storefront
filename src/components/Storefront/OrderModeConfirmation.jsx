@@ -1,7 +1,7 @@
 import { sfText } from "../../utils/storefrontLocale";
 import "../../styles/OrderModeConfirmation.css";
 
-export default function OrderModeConfirmation({ partnerName, serviceMode, address, addressLine2, storeName, onChange, busy, issue }) {
+export default function OrderModeConfirmation({ partnerName, serviceMode, address, addressLine2, storeName, onChange, onReviewAddress, busy, issue }) {
   const delivery = serviceMode === "delivery";
   return (
     <section className={`sf-orderMode sf-orderMode--${delivery ? "delivery" : "pickup"}`} aria-label={sfText("Modalidad del pedido")}>
@@ -24,7 +24,9 @@ export default function OrderModeConfirmation({ partnerName, serviceMode, addres
           {issue && <p className="sf-orderMode__issue" role="alert">{issue}</p>}
         </div>
       </div>
-      <button type="button" className="sf-orderMode__change" onClick={onChange} disabled={busy}>{sfText("Cambiar modalidad")}</button>
+      <button type="button" className="sf-orderMode__change" onClick={onReviewAddress || onChange} disabled={busy}>
+        {onReviewAddress ? sfText("Revisar dirección de entrega") : sfText("Cambiar modalidad")}
+      </button>
     </section>
   );
 }

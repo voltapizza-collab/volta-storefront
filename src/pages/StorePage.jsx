@@ -2359,6 +2359,7 @@ function StorefrontSession() {
   const deliverySelectionKey = JSON.stringify([partnerSlug, storeSlug, orderSelection?.serviceMode, orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress]);
   const [deliveryQuoteUpdate, setDeliveryQuoteUpdate] = useState(null);
   const [deliveryNeedsReview, setDeliveryNeedsReview] = useState(false);
+  const deliveryAlertRef = useRef(null);
   const confirmedDeliveryQuote = deliveryQuoteUpdate?.key === deliverySelectionKey ? deliveryQuoteUpdate.quote : null;
 
   const [menu, setMenu] = useState([]);
@@ -2433,6 +2434,12 @@ function StorefrontSession() {
   const [checkoutResult, setCheckoutResult] = useState(null);
   const checkoutConfirmed = checkoutResult === "cash" || checkoutResult === "paid";
   const [checkoutLoading, setCheckoutLoading] = useState(false);
+  useEffect(() => {
+    if (cartOpen && deliveryNeedsReview && checkoutMessage && !checkoutLoading) {
+      deliveryAlertRef.current?.focus({ preventScroll: true });
+      deliveryAlertRef.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [cartOpen, deliveryNeedsReview, checkoutMessage, checkoutLoading]);
   const [checkoutProfileOpen, setCheckoutProfileOpen] = useState(false);
   const [paymentMethodModalOpen, setPaymentMethodModalOpen] = useState(false);
   const [paymentMethodModalPurpose, setPaymentMethodModalPurpose] = useState("checkout");
@@ -4427,15 +4434,17 @@ function StorefrontSession() {
     ? getCouponFeedback(couponInfoData, currency, roundMoney(deliveryCheckoutFee - shippingCouponDiscount)) : null;
   const visibleCouponNotice = couponNotice === couponInfoData ? couponFeedback : null;
   const cartTotal = roundMoney(cartSubtotal + deliveryCheckoutFee - shippingCouponDiscount);
+  const missingDeliveryAddress = selectedServiceMode === "delivery" &&
+    !String(orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "").trim();
   const serviceModeIssue = (selectedServiceMode === "delivery" ? !storeAllowsDelivery(store) : !storeAllowsPickup(store))
     ? sfText("Esta modalidad no está disponible en esta tienda. Pulsa Cambiar modalidad para elegir otra opción.")
-    : selectedServiceMode === "delivery" && !String(orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || "").trim()
+    : missingDeliveryAddress
       ? sfText("Confirma la dirección de entrega antes de pagar.")
       : "";
   const checkoutContextKey = JSON.stringify([deliverySelectionKey, orderSelection?.deliveryAddressLine2, cart, cartTotal, scheduledAt, serviceModeIssue, currentCouponKey, couponBlocksPayment]);
   checkoutContextRef.current = checkoutContextKey;
 
-  const changeOrderMode = ({ startServiceMode } = {}) => {
+  const changeOrderMode = ({ startServiceMode, reviewDelivery = false } = {}) => {
     if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
     navigate(`/${partnerSlug}/order`, {
       state: {
@@ -4445,6 +4454,7 @@ function StorefrontSession() {
         currentStoreSlug: storeSlug,
         currentServiceMode: selectedServiceMode,
         startServiceMode,
+        ...(reviewDelivery && { reviewDelivery: true }),
         returnToStorePath: `/${partnerSlug}/${storeSlug}`,
         currentSelection: orderSelection,
         checkoutResume: {
@@ -4466,6 +4476,8 @@ function StorefrontSession() {
         ? orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress
         : [store?.address, store?.zipCode, store?.city].filter(Boolean).join(", ")}
       addressLine2={orderSelection?.deliveryAddressLine2}
+      onReviewAddress={missingDeliveryAddress && storeAllowsDelivery(store)
+        ? () => changeOrderMode({ startServiceMode: "delivery", reviewDelivery: true }) : undefined}
       onChange={changeOrderMode} busy={checkoutLoading} issue={serviceModeIssue}
     />
   );
@@ -4614,6 +4626,7 @@ function StorefrontSession() {
       return;
     }
     checkoutInFlightRef.current = true;
+    setDeliveryNeedsReview(false);
     setCheckoutResult(null);
     setCheckoutLoading(true);
     try {
@@ -4744,7 +4757,6 @@ function StorefrontSession() {
 
       setCheckoutMessage("");
       const deliveryResolution = orderSelection?.deliveryResolution || {};
-      setDeliveryNeedsReview(false);
       const deliveryMethod = serviceMode === "delivery" ? "COURIER" : "PICKUP";
       const deliveryCoords = deliveryResolution?.coords || {};
       const deliveryAddress =
@@ -4875,7 +4887,9 @@ function StorefrontSession() {
       let reason = "technical";
       if (errorCode === "cart_price_changed") reason = "price_changed";
       else if (errorCode === "minimum_payment_not_met") reason = "minimum";
-      else if (errorCode?.startsWith?.("delivery_")) reason = "coverage";
+      else if (errorCode === "delivery_address_required") reason = "address";
+      else if (errorCode === "delivery_outside_area") reason = "coverage";
+      else if (errorCode === "delivery_method_not_allowed") reason = "service";
       else if (errorCode?.startsWith?.("coupon_")) reason = "coupon";
       else if (errorCode?.includes?.("schedule")) reason = "schedule";
       track("submit", reason);
@@ -4891,8 +4905,8 @@ function StorefrontSession() {
         cash_payment_not_allowed: sfText("Esta tienda no tiene efectivo activo para pedidos online."),
         delivery_method_not_allowed: sfText("Esta tienda no tiene activo ese método de entrega."),
         delivery_address_required: sfText("Confirma la dirección de entrega antes de pagar."),
-        delivery_outside_area: sfText("La dirección está fuera del área de reparto de esta tienda. Revisa la dirección o elige recogida."),
-        delivery_unavailable: sfText("No podemos confirmar el reparto ahora. Revisa la dirección o elige recogida."),
+        delivery_outside_area: sfText("Esta dirección está fuera del área de reparto."),
+        delivery_unavailable: sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."),
         delivery_policy_changed: sfText("Las condiciones de reparto han cambiado. Vuelve a confirmar para revisar la tarifa actualizada."),
         delivery_price_changed: err.response?.data?.deliveryQuote?.manualReviewRequired
           ? sfText("No pudimos validar la ruta. Se aplicará la tarifa base y la tienda deberá confirmar el reparto contigo. Revisa el total antes de volver a confirmar.")
@@ -6921,7 +6935,7 @@ function StorefrontSession() {
             </div>
 
             {checkoutMessage && (
-              <div role="status" className={`sf-reservationMessage ${
+              <div role="status" ref={deliveryAlertRef} tabIndex={deliveryNeedsReview ? -1 : undefined} className={`sf-reservationMessage ${
                 checkoutConfirmed
                   ? "is-success"
                   : checkoutResult === "rejected"
@@ -6929,7 +6943,18 @@ function StorefrontSession() {
                   : ""
               }`}>
                 {checkoutMessage}
-                {deliveryNeedsReview && <Link to={`/${partnerSlug}/order`} className="sf-trackingInlineLink">{sfText("Revisar dirección de entrega")}</Link>}
+                {deliveryNeedsReview && (
+                  <div className="sf-deliveryReviewActions">
+                    <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                      onClick={() => changeOrderMode({ startServiceMode: "delivery", reviewDelivery: true })}>
+                      {sfText("Revisar dirección de entrega")}
+                    </button>
+                    {switchMode && (
+                      <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                        onClick={() => changeOrderMode({ startServiceMode: "pickup", reviewDelivery: true })}>{sfText("Cambiar a recogida")}</button>
+                    )}
+                  </div>
+                )}
                 {checkoutTrackingCode && (
                   <Link to={`/seguimiento/${checkoutTrackingCode}`} className="sf-trackingInlineLink">
                     {sfText("Ver seguimiento")}

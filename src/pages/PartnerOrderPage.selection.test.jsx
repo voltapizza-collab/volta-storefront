@@ -353,3 +353,74 @@ test('delivery from the entry screen attaches fast Places to the first visible i
     else process.env.REACT_APP_GOOGLE_KEY = previousKey;
   }
 });
+
+const reviewState = () => ({
+  orderTrail: 'change-service', currentStoreSlug: 'vigo', currentServiceMode: 'delivery',
+  startServiceMode: 'delivery', reviewDelivery: true, returnToStorePath: '/test/vigo',
+  currentSelection: {partnerSlug:'test', storeSlug:'vigo', serviceMode:'delivery',
+    deliveryAddress:'Rúa Vella 1', deliveryAddressLine2:'3B',
+    deliveryResolution:{coords:{lat:42,lng:-8}, deliveryFee:2.5}},
+  checkoutResume: {sourcePartnerSlug:'test',sourceStoreSlug:'vigo',items:[{pizzaId:25}],
+    open:true,couponCode:'TEST',paymentMode:'cash',scheduledFor:'2027-01-03T17:15:00Z'},
+});
+
+test('ENT-07 corrects the saved text without stale coordinates and returns the cart with the new quote', async()=>{
+  const state=reviewState();
+  await show([ourense,vigo],state);
+  const input=screen.getByPlaceholderText('Busca tu dirección');
+  expect(input).toHaveValue('Rúa Vella 1');
+  expect(screen.getByPlaceholderText('1B, bajo, casa azul...')).toHaveValue('3B');
+  expect(api.post).not.toHaveBeenCalled();
+  api.post.mockResolvedValueOnce({withinRange:false,coverageDistanceAvailable:false,geocodingReason:'ADDRESS_NOT_PRECISE'});
+  const confirm=()=>act(async()=>fireEvent.click(screen.getByRole('button',{name:'Confirmar dirección'})));
+  await confirm();
+  expect(screen.getByRole('alert')).toHaveTextContent(/Revisa la calle/);
+  expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve',expect.objectContaining({coords:null,storeSlug:'vigo'}));
+  expect(mockNavigate).not.toHaveBeenCalled();
+  fireEvent.change(input,{target:{value:'Rúa Nova 8'}});
+  const fresh={withinRange:true,nearestStore:vigo,deliveryFee:4.75,coords:{lat:42.25,lng:-8.70}};
+  api.post.mockResolvedValueOnce(fresh);
+  await confirm();
+  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo',{replace:true,state:expect.objectContaining({
+    deliveryAddress:'Rúa Nova 8',deliveryAddressLine2:'3B',deliveryResolution:fresh,checkoutResume:state.checkoutResume,
+  })});
+  expect(mockNavigate.mock.calls[0][1].state.checkoutResume.modeChange).toBeUndefined();
+  expect(api.post).toHaveBeenCalledTimes(2);
+});
+
+test('ENT-07 cancellation returns to the original cart and does not offer a different store for pickup',async()=>{
+  const state=reviewState();
+  await show([ourense,{...vigo,pickupEnabled:false}],state);
+  expect(screen.queryByRole('button',{name:'Recoger'})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText('Busca tu dirección'),{target:{value:'sin confirmar'}});
+  fireEvent.click(screen.getByRole('button',{name:'Cerrar'}));
+  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo',{replace:true,state:{...state.currentSelection,checkoutResume:state.checkoutResume}});
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+test.each(['partnerSlug','storeSlug'])('ENT-07 does not expose a foreign address for another %s',async field=>{
+  const state=reviewState();
+  state.currentSelection[field]='other';
+  await show([ourense,vigo],state);
+  expect(screen.getByPlaceholderText('Busca tu dirección')).toHaveValue('');
+  expect(screen.getByPlaceholderText('1B, bajo, casa azul...')).toHaveValue('');
+});
+
+test('ENT-07 ignores a cart from another branch on return',async()=>{
+  const state=reviewState();
+  state.checkoutResume.sourceStoreSlug='other';
+  await show([ourense,vigo],state);
+  expect(screen.getByPlaceholderText('Busca tu dirección')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button',{name:'Cerrar'}));
+  expect(mockNavigate).toHaveBeenCalledWith('/test');
+});
+
+test('ENT-07 explicit pickup keeps the same store and registers the confirmed switch',async()=>{
+  const state={...reviewState(),startServiceMode:'pickup'};
+  await show([ourense,vigo],state);
+  expect(mockNavigate).toHaveBeenCalledWith('/test/vigo',{replace:true,state:expect.objectContaining({
+    serviceMode:'pickup',pickupOrigin:'chosen',deliveryAddress:'',deliveryAddressLine2:'',
+    checkoutResume:{...state.checkoutResume,modeChange:'from_delivery'},
+  })});
+  expect(api.post).not.toHaveBeenCalled();
+});

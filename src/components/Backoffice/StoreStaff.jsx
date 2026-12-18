@@ -52,6 +52,9 @@ function WorkerEditor({ worker, hours = [], onSave, onPin, onEmail, busy }) {
         activa en esta tienda
       </label>
       <h3>Turnos semanales</h3>
+      <p>La entrada requiere un turno dentro del horario de esta tienda. Se admite hasta dos horas antes del inicio. Si se adelanta más de 15 minutos, tendrás que revisarla.</p>
+      {active && !segments.length && !exceptions.some(x => x.segments.length) &&
+        <p className="staff-error">Sin turno semanal ni turno para una fecha, esta persona no podrá marcar la entrada.</p>}
       <WeeklyScheduleEditor rows={segments} onChange={setSegments} createRow={createSegment} disabled={busy} />
       <details className="staff-dateChanges">
         <summary>Cambios para una fecha{exceptions.length ? ' (' + exceptions.length + ')' : ''}</summary>

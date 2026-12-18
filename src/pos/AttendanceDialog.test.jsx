@@ -47,3 +47,20 @@ test('lost confirmation survives reopening; recovery never stores the PIN or cre
     '/api/attendance/operations/check',
   ]);
 });
+
+test('missing shift leaves no new pending punch and the worker can still select exit', async () => {
+  const error = 'No tienes un turno asignado para esta hora en esta tienda. Consulta al responsable.';
+  api.post.mockRejectedValueOnce({ response: { status: 422, data: { error } } });
+  render(<AttendanceDialog session={session} onClose={() => {}} />);
+  expect(screen.getByText(/La entrada requiere un turno asignado/)).toBeInTheDocument();
+  const pin = screen.getByLabelText('PIN personal');
+  fireEvent.change(pin, { target: { value: '125983' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Entrada' }));
+  expect(await screen.findByRole('status')).toHaveTextContent(error);
+  expect(pin).toHaveValue('');
+  expect(sessionStorage.getItem('attendance_pending_4_6')).toBeNull();
+  expect(screen.queryByText(/Operación pendiente/)).not.toBeInTheDocument();
+  fireEvent.change(pin, { target: { value: '125983' } });
+  expect(screen.getByRole('button', { name: 'Salida' })).toBeEnabled();
+  expect(api.post).toHaveBeenCalledTimes(1);
+});

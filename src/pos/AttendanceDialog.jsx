@@ -101,7 +101,7 @@ export default function AttendanceDialog({ session, onClose }) {
       <h2>Marcar jornada</h2>
       {!confirmed && (
         <>
-          <p>Introduce tu PIN personal y elige Entrada o Salida.</p>
+          <p>La entrada requiere un turno asignado en esta tienda. Puedes fichar hasta dos horas antes de empezar.</p>
           <label>
             PIN personal{' '}
             <input

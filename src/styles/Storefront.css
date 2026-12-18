@@ -741,7 +741,9 @@
   font-weight: 850;
 }
 
-.sf-deliveryModal {
+.sf-modalCard.sf-deliveryModal {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
   width: min(600px, 100%);
   border-radius: 28px;
 }
@@ -962,11 +964,13 @@
 
 .sf-deliveryForm {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 .sf-deliveryForm label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   color: rgba(17, 17, 17, 0.72);
   font-weight: 900;
@@ -1071,6 +1075,22 @@
   color: rgba(17, 17, 17, 0.64);
 }
 
+.sf-deliveryCoverage.sf-addressSuggestion {
+  background: var(--sf-theme-surface, white);
+  border: 1px solid var(--sf-theme-primary, currentColor);
+  overflow-wrap: anywhere;
+}
+
+.sf-addressSuggestion strong,
+.sf-addressSuggestion span {
+  color: var(--sf-theme-on-surface, #171717);
+}
+
+.sf-addressSuggestion span {
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .sf-deliveryCoverage.is-ready {
   border: 1px solid rgba(22, 163, 74, 0.28);
   background: color-mix(in srgb, #16a34a 9%, #ffffff);
@@ -1090,6 +1110,8 @@
 
 .sf-deliveryModalActions .sf-primaryBtn,
 .sf-deliveryModalActions .sf-secondaryBtn {
+  min-width: 0;
+  overflow-wrap: anywhere;
   min-height: 46px;
   width: 100%;
 }

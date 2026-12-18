@@ -36,3 +36,17 @@ Railway completó primero el backend `cc840eb` y después el storefront `510ec04
 - Pasaron 19 consultas de cobertura en ocho sucursales activas con reparto habilitado, incluidas las cuatro con recepción cerrada. La prueba de tarifa variable devolvió 3,90 € para una distancia estimada de 3,76 km. Se compararon 24 campos públicos en 11 negocios sin diferencias.
 
 Se mantiene la limitación del texto manual cuando el servidor necesita distancia. No se modificaron credenciales, reglas ni horarios. Sin pedidos ni pagos. El registro y las evidencias están en `outputs/storefront-ent05-publicacion.json`, `outputs/ent05-coverage.json` y `outputs/ent05-production-config-check.json`.
+
+## ENT-05B · Dirección manual con distancia · 18 de diciembre de 2026
+
+Implementación local para todas las sucursales. Se conserva la selección de Google Places con Enter. Si el cliente envía texto libre, el formulario consulta primero el servicio de cobertura existente. La respuesta `canSuggestAddress` permite intentar una búsqueda en el navegador cuando hace falta distancia o elegir una tienda y el servidor no tiene credencial para geocodificar. Una sucursal única sin radio con tarifa fija puede seguir aceptando el texto directamente. Una tienda que no reparte o está cerrada no recibe esta propuesta.
+
+Se usa el geocodificador de Google Maps que ya carga el storefront, con el país del negocio cuando se conoce. Se hace como máximo una consulta adicional por envío manual que cumpla esas condiciones. La consulta puede generar consumo en la cuenta de Google Maps de Volta. No se envía el complemento de dirección al geocodificador ni se añade información de domicilio al estudio.
+
+La propuesta requiere un resultado único con dirección, coordenadas válidas y tipo de inmueble o dirección de calle. Ante una coincidencia parcial, varias alternativas o una calle sin dirección precisa, se pide revisar la entrada. Si el proveedor no responde en ocho segundos, el cliente puede volver a editar. Editar la calle descarta la propuesta. El botón «Usar esta dirección» solicita una nueva validación al servidor con las coordenadas y la sucursal de origen, igual que una selección de la lista. Solo el éxito de esa validación permite continuar. Se mantienen los campos del formulario, el carrito y la modalidad previa hasta confirmar el cambio.
+
+La capa de servidor evita utilizar la primera ciudad de una lista con municipios diferentes. Rechaza resultados ambiguos o imprecisos como base para decidir distancias. El cálculo de cobertura, el precio y la revisión de tarifas variables en el pago siguen las políticas existentes.
+
+### Alcance pendiente
+
+La credencial central de servidor para Geocoding y Routes sigue pendiente. Esta mejora permite resolver texto desde el navegador cuando el servicio está disponible. No habilita rutas por carretera en el servidor. Antes de activar la credencial hay que validar rutas reales, límites de radio, tarifa variable y coste del servicio. No usar la clave del navegador como credencial del servidor.

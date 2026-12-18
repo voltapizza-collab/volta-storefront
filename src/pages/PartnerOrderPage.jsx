@@ -1,3 +1,5 @@
+import { buildBrandThemeStyle } from "../constants/branding";
+import { suggestDeliveryAddress } from "../utils/suggestDeliveryAddress";
 import { storeAllowsPickup, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
 import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
@@ -122,6 +124,7 @@ function PartnerOrderSession() {
   const [deliveryFormattedAddress, setDeliveryFormattedAddress] = useState("");
   const [selectedStoreSlug, setSelectedStoreSlug] = useState("");
   const [deliveryResolution, setDeliveryResolution] = useState(null);
+  const [addressSuggestion, setAddressSuggestion] = useState(null);
   const [deliveryError, setDeliveryError] = useState("");
   const [isResolvingDelivery, setIsResolvingDelivery] = useState(false);
   const [placesReady, setPlacesReady] = useState(false);
@@ -296,6 +299,7 @@ function PartnerOrderSession() {
   const canContinue = pickupReady || deliveryReady;
 
   const resetDelivery = useCallback(() => {
+    setAddressSuggestion(null);
     setDeliveryResolution(null);
     setDeliveryError("");
     setDeliveryCoords(null);
@@ -411,7 +415,7 @@ function PartnerOrderSession() {
           options
         );
         listener = autocomplete.addListener("place_changed", () => {
-          if (cancelled) return;
+          if (cancelled || addressInputRef.current?.disabled) return;
           setLoadingPlace(false);
           const place = autocomplete.getPlace();
           const nextAddress =
@@ -474,7 +478,8 @@ function PartnerOrderSession() {
     event?.preventDefault();
     if (loadingPlace || isResolvingDelivery) return;
 
-    const trimmedAddress = deliveryAddress.trim();
+    const trimmedAddress = addressSuggestion?.address || deliveryAddress.trim();
+    const coords = addressSuggestion?.coords || deliveryCoords;
     if (!trimmedAddress) {
       track("address", "address");
       setDeliveryError(sfText("Escribe una dirección para comprobar la cobertura."));
@@ -485,12 +490,18 @@ function PartnerOrderSession() {
       setIsResolvingDelivery(true);
       setDeliveryError("");
 
+      if (addressSuggestion) {
+        setDeliveryAddress(trimmedAddress);
+        setDeliveryFormattedAddress(trimmedAddress);
+        setDeliveryCoords(coords);
+        setAddressSuggestion(null);
+      }
       const resolution = await api.post(
         `/partners/${partnerSlug}/delivery/resolve`,
         {
           address: trimmedAddress,
-          coords: deliveryCoords,
-          formattedAddress: deliveryFormattedAddress || trimmedAddress,
+          coords,
+          formattedAddress: addressSuggestion?.address || deliveryFormattedAddress || trimmedAddress,
           ...(currentStoreSlug ? { storeSlug: currentStoreSlug } : {}),
         }
       );
@@ -531,8 +542,21 @@ function PartnerOrderSession() {
           track("address", "service");
           setDeliveryError(sfText("No pudimos confirmar el reparto. Tu pedido sigue en esta tienda."));
         } else if (resolution?.coverageDistanceAvailable === false) {
-          track("address", !deliveryCoords && placesReady ? "address" : "technical");
-          setDeliveryError(!deliveryCoords && placesReady
+          if (!coords && resolution.canSuggestAddress) {
+            const { suggestion, unavailable } = await suggestDeliveryAddress(trimmedAddress, partner?.country);
+            if (!sessionActiveRef.current) return;
+            if (suggestion) {
+              setAddressSuggestion(suggestion);
+              return;
+            }
+            if (!placesReady && !unavailable) {
+              track("address", "address");
+              setDeliveryError(sfText("Revisa la calle, el número y la ciudad para localizar tu dirección."));
+              return;
+            }
+          }
+          track("address", !coords && placesReady ? "address" : "technical");
+          setDeliveryError(!coords && placesReady
             ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
             : sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."));
         } else {
@@ -540,8 +564,8 @@ function PartnerOrderSession() {
           setDeliveryError(sfText("Esta dirección está fuera del área de reparto."));
         }
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      if (!sessionActiveRef.current) return;
       setDeliveryResolution(null);
       setSelectedStoreSlug("");
       track("address", "technical");
@@ -609,7 +633,7 @@ function PartnerOrderSession() {
   }
 
   return (
-    <div className="sf-shell" lang={storefrontLocale}>
+    <div className="sf-shell" lang={storefrontLocale} style={buildBrandThemeStyle(partner)}>
       <div className="sf-wrap sf-entry">
         <section className={`sf-entryCard sf-entryCard--lean ${isStorefrontClosed ? "is-closedOnly" : ""}`}>
           <div className="sf-entryTopbar">
@@ -892,13 +916,14 @@ function PartnerOrderSession() {
               </button>
             </div>
 
-            <form className="sf-deliveryForm" onSubmit={resolveDeliveryAddress} noValidate>
+            <form className="sf-deliveryForm" noValidate
+              onSubmit={addressSuggestion ? event => event.preventDefault() : resolveDeliveryAddress}>
               <label>
                 <span>{sfText("Calle y número")}</span>
-                <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
+                {!addressSuggestion && <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
                   {loadingPlace ? sfText("Cargando dirección…") : deliveryCoords ? sfText("Dirección seleccionada")
                     : placesReady ? sfText("Elige una sugerencia o escribe la dirección completa") : sfText("Incluye también la ciudad")}
-                </em>
+                </em>}
                 <input
                   ref={addressInputRef}
                   type="text"
@@ -927,6 +952,13 @@ function PartnerOrderSession() {
                   disabled={isResolvingDelivery}
                 />
               </label>
+
+              {addressSuggestion && (
+                <div className="sf-deliveryCoverage sf-addressSuggestion" role="status" id="sf-addressSuggestion">
+                  <strong>{sfText("¿Es esta tu dirección?")}</strong>
+                  <span>{addressSuggestion.address}</span>
+                </div>
+              )}
 
               {deliveryError && (
                 <div className="sf-deliveryCoverage is-error" role="alert">
@@ -958,11 +990,14 @@ function PartnerOrderSession() {
                   </button>
                 )}
                 <button
-                  type="submit"
+                  type={addressSuggestion ? "button" : "submit"}
+                  onClick={addressSuggestion ? resolveDeliveryAddress : undefined}
                   className="sf-primaryBtn"
+                  aria-describedby={addressSuggestion ? "sf-addressSuggestion" : undefined}
                   disabled={loadingPlace || isResolvingDelivery}
                 >
-                  {isResolvingDelivery ? sfText("Revisando...") : sfText("Confirmar dirección")}
+                  {isResolvingDelivery ? sfText("Revisando...") : addressSuggestion
+                    ? sfText("Usar esta dirección") : sfText("Confirmar dirección")}
                 </button>
               </div>
             </form>

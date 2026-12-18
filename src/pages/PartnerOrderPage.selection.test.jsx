@@ -90,6 +90,82 @@ describe('delivery address autocomplete', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  const manual = { withinRange: false, coverageDistanceAvailable: false, canSuggestAddress: true };
+  const proposal = { formatted_address: 'Calle Mayor 1, Vigo', types:['street_address'],
+    geometry: { location: { lat: () => 42.24, lng: () => -8.72 } } };
+  function mockLookup(results = [proposal]) {
+    const geocode = jest.fn((request, done) => done(results, 'OK'));
+    window.google.maps.Geocoder = class { geocode = geocode; };
+    return geocode;
+  }
+
+  test('ENT-05B a typed match requires confirmation and keeps the optional unit and cart branch', async () => {
+    const geocode = mockLookup();
+    fireEvent.change(street, {target:{value:'Calle Mayor 1 Vigo'}});
+    fireEvent.change(screen.getByPlaceholderText('1B, bajo, casa azul...'), {target:{value:'2B'}});
+    api.post.mockResolvedValueOnce(manual);
+    await act(async () => fireEvent.click(submit()));
+    expect(geocode).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('¿Es esta tu dirección?')).toBeVisible();
+    const accept = screen.getByRole('button', {name:'Usar esta dirección'});
+    expect(accept).toHaveAccessibleDescription(/Calle Mayor 1, Vigo/);
+    fireEvent.submit(street.form);
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    api.post.mockResolvedValueOnce({withinRange:true, nearestStore:vigo, deliveryFee:2.5});
+    await act(async () => fireEvent.click(accept));
+    expect(api.post).toHaveBeenLastCalledWith('/partners/test/delivery/resolve', {
+      address: proposal.formatted_address, formattedAddress: proposal.formatted_address,
+      coords:{lat:42.24,lng:-8.72}, storeSlug:'vigo',
+    });
+    expect(mockNavigate).toHaveBeenCalledWith('/test/vigo',expect.objectContaining({state:expect.objectContaining({
+      deliveryAddress:proposal.formatted_address,deliveryAddressLine2:'2B', serviceMode:'delivery',
+    })}));
+  });
+
+  test('ENT-05B editing the street removes the suggestion and never reuses coordinates', async () => {
+    mockLookup();
+    api.post.mockResolvedValueOnce(manual);
+    await act(async () => fireEvent.click(submit()));
+    expect(screen.getByText('Usar esta dirección')).toBeVisible();
+    fireEvent.change(street, {target:{value:'Otra calle 3'}});
+    expect(screen.queryByText('Usar esta dirección')).toBeNull();
+    api.post.mockResolvedValueOnce({withinRange:false,status:'store_unavailable'});
+    await act(async () => fireEvent.click(submit()));
+    expect(api.post).toHaveBeenLastCalledWith('/partners/test/delivery/resolve',
+      expect.objectContaining({address:'Otra calle 3',coords:null}));
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('ENT-05B a confirmed address still needs server approval and never retries a rejection', async () => {
+    const geocode=mockLookup();
+    api.post.mockResolvedValueOnce(manual).mockResolvedValueOnce({withinRange:false,nearestStore:vigo,coverageDistanceAvailable:true});
+    await act(async () => fireEvent.click(submit()));
+    await act(async () => fireEvent.click(screen.getByText('Usar esta dirección')));
+    expect(screen.getByRole('alert')).toHaveTextContent(/fuera del área/);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(geocode).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('volta_storefront_delivery_selection')).toBeNull();
+  });
+
+  test('ENT-05B an accepted manual entry never starts a browser lookup', async () => {
+    const geocode=mockLookup();
+    api.post.mockResolvedValueOnce({withinRange:true,nearestStore:vigo,deliveryFee:0});
+    await act(async () => fireEvent.click(submit()));
+    expect(geocode).not.toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  test('ENT-05B multiple matches keep the entered text and prompt to choose instead', async () => {
+    mockLookup([proposal,proposal]);
+    api.post.mockResolvedValueOnce(manual);
+    await act(async () => fireEvent.click(submit()));
+    expect(screen.queryByText('Usar esta dirección')).toBeNull();
+    expect(street).toHaveValue('Calle Mayor');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Elige una dirección/);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   test('a stalled selection releases the field without submitting an incomplete address', () => {
     street.setAttribute('aria-activedescendant', 'suggestion');
     fireEvent.keyDown(street, { key: 'Enter' });

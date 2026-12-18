@@ -30,14 +30,23 @@ const privacy = {
 
 export const studyPrivacy = privacy[storefrontLocale] || privacy.es;
 
-export function useFunnel(partnerId, storeId = null, mode = null, { compact = false } = {}) {
+export function useFunnel(partnerId, storeId = null, mode = null, { compact = false, pickupOrigin, modeChange } = {}) {
   const { count, active, optOut } = useStudy(partnerId, storeId);
+  // Only the aggregate study splits pickup. Consented journeys retain the service mode.
+  const aggregateMode = mode !== "pickup" ? mode || null :
+    pickupOrigin === "automatic" ? "pickup_auto" : pickupOrigin === "chosen" ? "pickup_user" : "pickup";
+  useEffect(() => {
+    const confirmed = mode === "delivery"
+      ? ["from_auto_pickup", "from_chosen_pickup", "from_pickup"].includes(modeChange)
+      : mode === "pickup" && modeChange === "from_delivery";
+    if (confirmed && partnerId && storeId) count(aggregateMode, modeChange);
+  }, [count, modeChange, partnerId, storeId, aggregateMode, mode]);
   const [choice, setChoice] = useState(null);
   const enabled = Boolean(partnerId && (choice?.id === partnerId ? choice.enabled : optedIn(partnerId)));
   const track = useCallback((step, reason, action = step) => {
-    count(mode || null, action, reason);
+    count(aggregateMode, action, reason);
     if (enabled) return record(partnerId, storeId, mode || null, step, reason);
-  }, [count, enabled, partnerId, storeId, mode]);
+  }, [count, enabled, partnerId, storeId, mode, aggregateMode]);
   function change(value) {
     setChoice({ id: partnerId, enabled: consent(partnerId, value) });
   }

@@ -62,7 +62,7 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
         orderTrail: directPickup ? "store" : "landing",
         partnerName: name,
         ...(directPickup ? {
-          storeName: targetStore.storeName, serviceMode: "pickup",
+          storeName: targetStore.storeName, serviceMode: "pickup", pickupOrigin: "automatic",
           deliveryAddress: "", deliveryAddressLine2: "", deliveryResolution: null,
         } : {}),
         ...(deliveryOnly ? { startServiceMode: "delivery", currentStoreSlug: targetStore.slug } : {}),

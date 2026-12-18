@@ -69,6 +69,19 @@ const rememberDeliverySelection = (selection) => {
 const storeAllowsPickup = (store) => store?.pickupEnabled !== false;
 const storeAllowsDelivery = (store) => store?.deliveryEnabled !== false;
 
+// Only a confirmed selection carries a change to the destination store. The
+// existing checkout resume is consumed once and removed from browser history.
+function confirmedResume(resume, state, nextMode) {
+  if (!state?.currentServiceMode || state.currentServiceMode === nextMode) return resume;
+  if (state.currentServiceMode === "delivery") return { ...resume, modeChange:"from_delivery" };
+  if (state.currentServiceMode !== "pickup") return resume;
+  const previous = state.currentSelection;
+  const origin = previous?.serviceMode ? previous.pickupOrigin : "automatic";
+  const modeChange = origin === "automatic" ? "from_auto_pickup" :
+    origin === "chosen" ? "from_chosen_pickup" : "from_pickup";
+  return { ...resume, modeChange };
+}
+
 export default function PartnerOrderPage() {
   const { partnerSlug } = useParams();
   return <PartnerOrderSession key={partnerSlug} />;
@@ -100,6 +113,7 @@ function PartnerOrderSession() {
   const [error, setError] = useState("");
   const [portalReady, setPortalReady] = useState(false);
   const [serviceMode, setServiceMode] = useState("");
+  const [pickupOrigin, setPickupOrigin] = useState("automatic");
   const [pickupModalOpen, setPickupModalOpen] = useState(false);
   const [pickupCityFilter, setPickupCityFilter] = useState(null);
   const [recentStoreSlugs, setRecentStoreSlugs] = useState([]);
@@ -184,7 +198,7 @@ function PartnerOrderSession() {
   }, [stores, selectedStoreSlug]);
 
   const destinationStore = stores.find(store => store.slug === currentStoreSlug) || selectedStore;
-  const { track, control } = useFunnel(partner?.slug === partnerSlug ? partner.id : null, destinationStore?.id, serviceMode);
+  const { track, control } = useFunnel(partner?.slug === partnerSlug ? partner.id : null, destinationStore?.id, serviceMode, { pickupOrigin });
   useFunnelStep(track, "destination", portalReady && !deliveryModalOpen, isStorefrontClosed ? "service" : null);
   useFunnelStep(track, "address", portalReady && deliveryModalOpen);
 
@@ -292,7 +306,7 @@ function PartnerOrderSession() {
   }, []);
 
   const goToPickupStore = useCallback(
-    (store, { replace = false } = {}) => {
+    (store, { replace = false, origin = pickupOrigin } = {}) => {
       if (!store?.slug || !partner) return;
 
       setRecentStoreSlugs(rememberStore(partnerSlug, store.slug));
@@ -310,15 +324,15 @@ function PartnerOrderSession() {
           orderTrail: "store",
           partnerName: partner.name,
           storeName: store.storeName || store.slug,
-          serviceMode: "pickup",
+          serviceMode: "pickup", pickupOrigin: origin,
           deliveryAddress: "",
           deliveryAddressLine2: "",
           deliveryResolution: null,
-          ...(checkoutResume ? { checkoutResume } : {}),
+          ...(checkoutResume ? { checkoutResume: confirmedResume(checkoutResume, location.state, "pickup") } : {}),
         },
       });
     },
-    [navigate, partner, partnerSlug, checkoutResume]
+    [navigate, partner, partnerSlug, checkoutResume, pickupOrigin, location.state]
   );
 
   const continueSingleService = useCallback(() => {
@@ -330,9 +344,10 @@ function PartnerOrderSession() {
 
     if (singleServiceMode === "pickup") {
       setServiceMode("pickup");
+      setPickupOrigin("automatic");
       resetDelivery();
       if (singlePickupStore) {
-        goToPickupStore(singlePickupStore);
+        goToPickupStore(singlePickupStore, { origin: "automatic" });
         return;
       }
       setPickupCityFilter(null);
@@ -342,10 +357,11 @@ function PartnerOrderSession() {
 
   const startPickup = useCallback(({ replaceSingle = false } = {}) => {
     setServiceMode("pickup");
+    setPickupOrigin("chosen");
     setDeliveryModalOpen(false);
     resetDelivery();
     if (singlePickupStore) {
-      goToPickupStore(singlePickupStore, { replace: replaceSingle });
+      goToPickupStore(singlePickupStore, { replace: replaceSingle, origin: "chosen" });
       return;
     }
     setPickupCityFilter(null);
@@ -508,7 +524,7 @@ function PartnerOrderSession() {
             partnerName: partner?.name,
             storeName: resolution.nearestStore.storeName || resolution.nearestStore.slug,
             ...selection,
-            ...(checkoutResume ? { checkoutResume } : {}),
+            ...(checkoutResume ? { checkoutResume: confirmedResume(checkoutResume, location.state, "delivery") } : {}),
           },
         });
       } else {
@@ -546,6 +562,7 @@ function PartnerOrderSession() {
       partnerSlug,
       storeSlug: selectedStoreSlug,
       serviceMode,
+      ...(serviceMode === "pickup" ? { pickupOrigin } : {}),
       deliveryAddress: serviceMode === "delivery" ? deliveryAddress.trim() : "",
       deliveryAddressLine2: serviceMode === "delivery" ? deliveryAddressLine2.trim() : "",
       deliveryResolution: serviceMode === "delivery" ? deliveryResolution : null,
@@ -568,7 +585,7 @@ function PartnerOrderSession() {
         partnerName: partner.name,
         storeName: selectedStore?.storeName || selectedStoreSlug,
         ...selection,
-        ...(checkoutResume ? { checkoutResume } : {}),
+        ...(checkoutResume ? { checkoutResume: confirmedResume(checkoutResume, location.state, serviceMode) } : {}),
       },
     });
   };

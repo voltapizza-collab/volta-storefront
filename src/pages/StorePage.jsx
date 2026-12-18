@@ -2379,7 +2379,13 @@ function StorefrontSession() {
   const currency = storefrontCurrency(partner?.currency);
   const [error, setError] = useState("");
   const [portalReady, setPortalReady] = useState(false);
-  const { track, studyActive, control: funnelControl } = useFunnel(partner?.id || store?.partnerId, store?.id, getStoreServiceMode(store, orderSelection));
+  const selectedServiceMode = getStoreServiceMode(store, orderSelection);
+  // A direct menu URL has no selection. Older explicit route states lack provenance.
+  const pickupOrigin = orderSelection.serviceMode ? orderSelection.pickupOrigin : "automatic";
+  const { track, studyActive, control: funnelControl } = useFunnel(
+    partner?.id || store?.partnerId, store?.id, selectedServiceMode,
+    { pickupOrigin, modeChange: checkoutResume?.modeChange }
+  );
   const [search, setSearch] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [selectedCouponCode, setSelectedCouponCode] = useState(checkoutResume?.couponCode || "");
@@ -4399,7 +4405,6 @@ function StorefrontSession() {
     : null;
   const shippingCouponSaved = !couponNeedsValidation && isSavedShippingCoupon(couponInfoData, shippingBenefitFee);
   const couponBlocksPayment = Boolean(activeCouponCode && (couponNeedsValidation || (!couponInfoData?.valid && !shippingCouponSaved)));
-  const selectedServiceMode = getStoreServiceMode(store, orderSelection);
   const shippingCouponDiscount = selectedServiceMode === "delivery" && !couponNeedsValidation && couponInfoData?.valid
     ? roundMoney(Math.max(0, Math.min(shippingBenefitFee,
       cart.filter(isShippingCouponCartLine).reduce((sum, line) => sum + Math.abs(num(line.subtotal)), 0))))

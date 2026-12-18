@@ -11,6 +11,14 @@ const metrics = {
 };
 const modes = {pickup:"Recogida", delivery:"Reparto", unknown:"Sin definir"};
 
+export const originLabels = {automatic:"Automática", chosen:"Elegida", unknown:"Sin identificar"};
+export const changeLabels = {
+  from_auto_pickup:"Recogida automática → reparto",
+  from_chosen_pickup:"Recogida elegida → reparto",
+  from_pickup:"Recogida sin identificar → reparto",
+  from_delivery:"Reparto → recogida",
+};
+
 function metricFor({step, reason}) {
   if (!reason) return step;
   if (step === "cart" && (reason === "minimum" || reason === "coupon")) return reason;
@@ -39,6 +47,45 @@ function count(rows, mode, metric) {
   return events.reduce((n,r) => n + (metricFor(r) === metric ? r.total : 0), 0).toLocaleString("es-ES");
 }
 
+function ModeDetails({rows, mode}) {
+  const pickup = rows.filter(r => r.mode === "pickup" && !changeLabels[r.step]);
+  const changes = rows.filter(r => changeLabels[r.step]);
+  const origins = Object.keys(originLabels).filter(key =>
+    key !== "unknown" || pickup.some(r => !r.pickupOrigin));
+  const split = {menu:"Aperturas de carta", product:"Fichas de producto", ...metrics};
+  const total = events => events.reduce((n,r) => n + r.total, 0).toLocaleString("es-ES");
+  return <div className="study-compare-grid study-mode-details">
+    {mode !== "delivery" && <div>
+      <h4>Origen de la recogida</h4>
+      <p>La recogida automática incluye entrar en la carta o elegir solo una tienda. La elegida requiere pulsar la opción de recogida.</p>
+      {pickup.length ? <table className="study-blocks" aria-label="Origen de la recogida">
+        <thead><tr><th scope="col">Acción</th>
+          {origins.map(k => <th key={k} scope="col">{originLabels[k]}</th>)}
+        </tr></thead>
+        <tbody>{Object.entries(split).map(([key,title]) =>
+          <tr key={key}><th scope="row">{title}</th>
+            {origins.map(k => {
+              const events = pickup.filter(r => (r.pickupOrigin || "unknown") === k);
+              return <td key={k}>{events.length ? total(events.filter(r => metricFor(r) === key)) : "—"}</td>;
+            })}
+          </tr>)}</tbody>
+      </table> : <small>Sin acciones de recogida en este periodo.</small>}
+      {origins.includes("unknown") && <small>Sin identificar incluye datos anteriores al desglose. No podemos saber si hubo una elección.</small>}
+    </div>}
+    <div>
+      <h4>Cambios de modalidad</h4>
+      <p>Solo cambios confirmados. Se cuentan en la sucursal y modalidad de llegada. Cancelar o editar la dirección no suma cambios.</p>
+      {changes.length ? <dl>{Object.entries(changeLabels).map(([step,title]) => {
+        const events = changes.filter(r => r.step === step);
+        return events.length ? <div className="studies-head" key={step}>
+          <dt>{title}</dt><dd>{total(events)}</dd>
+        </div> : null;
+      })}</dl> : <small>Sin cambios registrados en este periodo.</small>}
+      <small>Una persona puede cambiar varias veces. Los datos anteriores al desglose no permiten reconstruir los cambios.</small>
+    </div>
+  </div>;
+}
+
 export default function StudyComparison({data, mode}) {
   const [selected, select] = useState("minimum");
   const [fullOnly, toggle] = useState(false);
@@ -46,6 +93,7 @@ export default function StudyComparison({data, mode}) {
   const complete = days.filter(d => !d.partial);
   const visible = fullOnly ? complete : days;
   const rows = data.daily.filter(r => visible.some(d => d.key === r.localDay));
+  const actions = rows.filter(r => !changeLabels[r.step]);
   const columns = mode ? [mode] : ["pickup","delivery"];
   if (!mode && data.daily.some(r => !r.mode && metrics[metricFor(r)])) columns.push("unknown");
   const header = title => <thead><tr><th scope="col">{title}</th>
@@ -68,7 +116,7 @@ export default function StudyComparison({data, mode}) {
             <tr key={key} className={selected === key ? "study-selected" : undefined}>
               <th scope="row"><button type="button" aria-pressed={selected === key}
                 onClick={() => select(key)}>{title}</button></th>
-              {columns.map(k => <td key={k}>{count(rows,k,key)}</td>)}
+              {columns.map(k => <td key={k}>{count(actions,k,key)}</td>)}
             </tr>)}</tbody>
         </table>
         <small>Elige una fila para ver su evolución diaria. El guion indica que no hubo actividad registrada en esa modalidad.</small>
@@ -79,10 +127,11 @@ export default function StudyComparison({data, mode}) {
           {header("Día")}
           <tbody>{visible.map(day => <tr key={day.key}>
             <th scope="row">{day.label}{day.partial && <span>Parcial</span>}</th>
-            {columns.map(k => <td key={k}>{count(rows.filter(r => r.localDay === day.key),k,selected)}</td>)}
+            {columns.map(k => <td key={k}>{count(actions.filter(r => r.localDay === day.key),k,selected)}</td>)}
           </tr>)}</tbody>
         </table>
       </div>
     </div>
+    <ModeDetails rows={rows} mode={mode} />
   </section>;
 }

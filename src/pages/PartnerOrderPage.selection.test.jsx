@@ -134,7 +134,7 @@ test.each([ourense, vigo])('city $city with one store enters immediately without
   expect(within(screen.getByRole('dialog')).queryByText('Vigo demo')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: new RegExp(store.city) }));
   expect(mockNavigate).toHaveBeenCalledTimes(1);
-  expect(mockNavigate).toHaveBeenCalledWith(`/test/${store.slug}`, expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'pickup', storeName: store.storeName }) }));
+  expect(mockNavigate).toHaveBeenCalledWith(`/test/${store.slug}`, expect.objectContaining({ state: expect.objectContaining({ serviceMode: 'pickup', pickupOrigin: 'chosen', storeName: store.storeName }) }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 test('multiple stores show names and addresses only after selecting their city; closing does not reopen', async () => {
@@ -168,13 +168,20 @@ test('return from delivery with one pickup store skips the modal and clears deli
   await show([ourense], { startServiceMode: 'pickup' });
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/ary');
   expect(mockNavigate.mock.calls[0][1].replace).toBe(true);
+  expect(mockNavigate.mock.calls[0][1].state.pickupOrigin).toBe('chosen');
   expect(sessionStorage.getItem('volta_storefront_delivery_selection')).toBeNull();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+test('continuing when pickup is the only service is not an explicit service choice', async () => {
+  await show([{ ...ourense, deliveryEnabled:false }]);
+  fireEvent.click(screen.getByRole('button', { name:'Continuar' }));
+  expect(mockNavigate.mock.calls[0][1].state.pickupOrigin).toBe('automatic');
 });
 test.each(['paused', 'outside_hours'])('single-store gate keeps %s available and ignores disabled stores', orderStatus => {
   render(<StoreGate partner={{ slug: 'test', name: 'Test', stores: [{ ...ourense, orderStatus }, { ...vigo, active: false }] }} />);
   fireEvent.click(screen.getByRole('button', { name: /Ver carta|Elegir tienda/ }));
   expect(mockNavigate.mock.calls[0][0]).toBe('/test/ary');
+  expect(mockNavigate.mock.calls[0][1].state.pickupOrigin).toBe('automatic');
 });
 test('single delivery-only store still asks for coverage and never forces pickup', () => {
   render(<StoreGate partner={{ slug: 'test', name: 'Test', stores: [{ ...ourense, pickupEnabled: false }] }} />);

@@ -72,6 +72,9 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     {localDay:data.from,mode:"pickup",step:"submit",total:9},
     {localDay:data.from,mode:"pickup",step:"submit",reason:"technical",total:7},
     {localDay:data.from,mode:"pickup",step:"return_cart",total:2},
+    {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"automatic",total:23},
+    {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"chosen",total:5},
+    {localDay:data.from,mode:"delivery",step:"from_auto_pickup",total:4},
   ]);
   const panel=await screen.findByRole("region",{name:"Recuperación en Stripe"});
   expect(panel).toHaveTextContent("3 de 6");
@@ -93,6 +96,11 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     jest.useRealTimers();click.mockRestore();URL.createObjectURL=create;URL.revokeObjectURL=revoke;
   }
   const csv=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsText(blob);});
+  expect(csv).toContain('"Origen de la recogida"');
+  expect(csv).toContain('"Cambios de modalidad";"Recogida automática → reparto";"";"4";""');
+  expect(csv).toContain('"Acciones";"Carta";"";"23";"Automática"');
+  expect(csv).toContain('"Acciones";"Carta";"";"5";"Elegida"');
+  expect(csv).toContain('"Vueltas a la carta";"Desde carrito";"";"2";"Sin identificar"');
   expect(csv).toContain('"Acciones";"Intentos de envío";"";"9"');
   expect(csv).toContain('"Bloqueos";"Envío del pedido";"Error técnico";"7"');
   expect(csv).toContain('"Vueltas a la carta";"Desde carrito";"";"2"');
@@ -135,7 +143,7 @@ test("submission warnings, cart blocks and explicit returns are separate from re
   renderCounts({daily:counts.map(([mode,step,reason,total])=>({localDay:data.from,mode,step,reason,total})),
     steps:["menu","cart","checkout","submit"]});
   const summary=await screen.findByRole("table",{name:"Acciones por modalidad"});
-  expect(screen.getByText("Aperturas de carta")).toHaveTextContent("Aperturas de carta36");
+  expect(screen.getByText("Aperturas de carta",{selector:"div"})).toHaveTextContent("Aperturas de carta36");
   expect(screen.getByText("Desde carrito")).toHaveTextContent("Desde carrito20");
   const bars=screen.getByText("Acciones por pantalla").parentElement;
   expect(within(bars).getByText("Intentos de envío").parentElement).toHaveTextContent("Intentos de envío9");
@@ -169,4 +177,25 @@ test("full dates from the period filter exclude the midnight after the last day"
   expect(await screen.findByLabelText("Solo días completos (1)")).toBeEnabled();
   expect(screen.getByRole("table",{name:"Detalle por día"})).toHaveTextContent("14 dic");
   expect(screen.queryByText("Parcial")).not.toBeInTheDocument();
+});
+
+test("pickup origins reconcile, switches respect complete days and never inflate the action totals",async()=>{
+  const counts=[
+    ["pickup","menu","automatic",8],["pickup","menu","chosen",3],["pickup","menu",undefined,9],
+    ["pickup","cart","chosen",2],["pickup","from_delivery","chosen",5],
+    ["delivery","from_auto_pickup",undefined,6],["delivery","from_chosen_pickup",undefined,4],
+  ];
+  const daily=counts.map(([mode,step,pickupOrigin,total])=>({localDay:data.from,mode,step,pickupOrigin,total}));
+  daily.push({localDay:"2026-12-15",mode:"delivery",step:"from_auto_pickup",total:1});
+  renderCounts({daily,to:"2026-12-15",cutoff:"2026-12-15T23:00:00Z"});
+  const table=await screen.findByRole("table",{name:"Origen de la recogida"});
+  expect(table).toHaveTextContent("Aperturas de carta839");
+  expect(table).toHaveTextContent("Carrito sin aviso020");
+  expect(screen.getByText("Aperturas de carta",{selector:"div"})).toHaveTextContent("Aperturas de carta20");
+  expect(screen.getByText("Recogida automática → reparto").parentElement).toHaveTextContent("reparto7");
+  expect(screen.getByText("Reparto → recogida").parentElement).toHaveTextContent("recogida5");
+  fireEvent.click(screen.getByLabelText("Solo días completos (1)"));
+  expect(screen.getByText("Recogida automática → reparto").parentElement).toHaveTextContent("reparto1");
+  expect(screen.queryByText("Reparto → recogida")).not.toBeInTheDocument();
+  expect(screen.getByRole("table",{name:"Acciones por modalidad"})).toHaveTextContent("Añadidos——");
 });

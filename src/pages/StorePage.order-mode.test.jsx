@@ -32,6 +32,7 @@ function App() {
 }
 beforeEach(() => {
   jest.clearAllMocks(); localStorage.clear(); sessionStorage.clear();
+  jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
   window.scrollTo = jest.fn(); Element.prototype.scrollTo = jest.fn();
   mockLocation = { pathname: '/test/centro', search: '', state: selection('delivery') };
   store = { id: 1, partnerId: 1, slug: 'centro', storeName: 'Centro', address: 'Plaza del Sol 5', city: 'Madrid', pickupEnabled: true, deliveryEnabled: true };
@@ -352,4 +353,46 @@ test('a cart change while availability is pending cannot submit an outdated chec
   await act(async () => finish({ acceptingOrders: true, serviceOpen: true, days: [] }));
   expect(sessions()).toHaveLength(0);
   expect(await screen.findByText(/El pedido ha cambiado/)).toBeInTheDocument();
+});
+
+describe("MET-04 anonymous study", () => {
+  const original = global.fetch;
+  const counts = () => fetch.mock.calls.filter(([url]) => url.endsWith("/storefront-studies/count"))
+    .map(([,options]) => JSON.parse(options.body));
+  const switches = () => counts().filter(row => row.step.startsWith("from_"));
+  beforeEach(() => {
+    localStorage.setItem('volta_storefront_terms_2026-12-platform-identity-v4', 'accepted');
+    global.fetch = jest.fn().mockResolvedValue({ok:true,json:async()=>({studyId:23,remainingMs:60000})});
+  });
+  afterEach(() => { global.fetch = original; });
+
+  test("direct menu, explicit re-selection and both confirmed changes count once per destination", async () => {
+    mockLocation.state = null;
+    render(<App />);
+    fireEvent.click((await screen.findAllByRole('button', { name:'Abrir carrito' }))[0]);
+    await waitFor(() => expect(counts()).toContainEqual(expect.objectContaining({step:'menu',mode:'pickup_auto'})));
+    await changeTo("pickup");
+    expect(switches()).toEqual([]);
+    expect(counts()).toContainEqual(expect.objectContaining({step:"cart",mode:"pickup_user"}));
+    await changeTo("delivery");
+    await changeTo("pickup");
+    expect(switches()).toEqual([
+      {studyId:23,partnerId:1,storeId:1,mode:"delivery",step:"from_chosen_pickup",reason:null},
+      {studyId:23,partnerId:1,storeId:1,mode:"pickup_user",step:"from_delivery",reason:null},
+    ]);
+    expect(sessions()).toHaveLength(0);
+  }, 15000);
+
+  test("cancel restores automatic pickup, an address edit is not a second switch", async () => {
+    mockLocation.state = { pickupOrigin:"automatic" };
+    await openCart("pickup");
+    fireEvent.click(screen.getByRole("button", {name:"Cambiar modalidad"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Cancelar"}));
+    await screen.findByRole("region", {name:"Modalidad del pedido"});
+    expect(switches()).toEqual([]);
+    await changeTo("delivery");
+    await changeTo("delivery");
+    expect(switches().map(r => r.step)).toEqual(["from_auto_pickup"]);
+    expect(sessions()).toHaveLength(0);
+  }, 15000);
 });

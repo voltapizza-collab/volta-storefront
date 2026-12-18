@@ -77,3 +77,13 @@
 .study-comparison .study-selected th button { font-weight:700 }
 .study-comparison .study-blocks { overflow-wrap:anywhere }
 @container (max-width:740px) { .study-compare-grid { grid-template-columns:1fr; gap:6px } }
+
+.study-mode-details { margin-top:12px; border-top:1px solid #e6e1ef; font-size:14px }
+.study-mode-details h4 { font-size:16px }
+.study-mode-details dl { margin:12px 0; padding:6px 14px; border-radius:12px; background:#f7f5fc }
+.study-mode-details dl div { padding:9px 0 }
+.study-mode-details dd { font-weight:700; color:#451189 }
+.study-mode-details .study-blocks thead th { overflow-wrap:normal }
+@container (max-width:440px) {
+  .gm-studies .study-mode-details .study-blocks :is(th,td) { font-size:12px; padding:7px 2px }
+}

@@ -19,7 +19,8 @@ export default function Shift({ row, save, review, busy }) {
       <p>
         Entrada: {show(row.enteredAt, row.zone)}{row.exitedAt && <> · Salida: {show(row.exitedAt, row.zone)}</>}
       </p>
-      {row.flaggedAt && <p>Cierre provisional: {show(row.flaggedAt, row.zone)}. Fin previsto: {show(row.provisionalEnd || row.plannedEnd, row.zone)}.</p>}
+      {row.flaggedAt && <p>Cierre provisional del {show(row.flaggedAt, row.zone)}. {row.plannedEnd ? 'Fin previsto el ' + show(row.plannedEnd, row.zone) + '.' : 'Entrada sin turno asociado.'}
+        {!row.exitedAt && !row.effectiveEnd && ' Puedes volver a fichar. Regulariza la salida con la hora real en Historial y correcciones.'}</p>}
       {entryPending && <div className="staff-review-actions"><span>{row.plannedStart ? 'Entrada anticipada. Inicio previsto: ' + show(row.plannedStart, row.zone) : 'Entrada sin turno previsto.'}</span>
         <button type="button" disabled={busy} onClick={() => decide('ENTRY', 'ACCEPTED')}>Aceptar registro</button></div>}
       {exitPending && <div className="staff-review-actions"><span>Salida posterior al cierre provisional.</span>

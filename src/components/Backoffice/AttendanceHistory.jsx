@@ -100,7 +100,12 @@ function PersonHistory({ base, worker, zone, onBack }) {
       <thead><tr><th>Entrada</th><th>Salida</th><th>Horas</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.id}>
         <td><Stamp at={row.enteredAt} zone={row.zone} /></td>
-        <td><Stamp at={row.exitedAt} zone={row.zone} />{!row.exitedAt && row.flaggedAt && <small className="staff-time-note">Cierre provisional</small>}</td>
+        <td>
+          {row.exitedAt ? <Stamp at={row.exitedAt} zone={row.zone} />
+            : row.effectiveEnd ? <><Stamp at={row.effectiveEnd} zone={row.zone} /><small className="staff-time-note">Salida regularizada</small></>
+            : row.flaggedAt ? <>Cierre provisional<small className="staff-time-note">Desde el <Stamp at={row.flaggedAt} zone={row.zone} /> · Falta confirmar la salida en incidencias</small></>
+            : <>Pendiente{row.dueAt && <small className="staff-time-note">Cierre provisional previsto el <Stamp at={row.dueAt} zone={row.zone} /></small>}</>}
+        </td>
         <td>{row.recordedMinutes == null ? '—' : duration(row.recordedMinutes)}{row.exitedAt && !row.effectiveEnd && <small className="staff-time-note">{row.exitReview?.status === 'REJECTED' ? 'Salida rechazada' : 'Pendiente de revisión'}</small>}{row.effectiveEnd && row.effectiveEnd !== row.exitedAt && <small className="staff-time-note">Regularizadas: {duration(row.workedMinutes)}</small>}</td>
       </tr>)}</tbody>
     </table></div>}

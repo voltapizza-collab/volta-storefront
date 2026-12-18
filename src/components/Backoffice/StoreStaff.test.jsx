@@ -195,3 +195,24 @@ test('the eye opens only dates and a compact table; CSV uses the same range', as
   fireEvent.click(screen.getByRole('button', { name: 'Volver al personal' }));
   expect(screen.getByRole('button', { name: 'Ver fichajes de Persona' })).toBeInTheDocument();
 });
+
+test('an accepted entry without a shift stays actionable after provisional closure', async () => {
+  const item = { ...pendingShift, plannedStart: null, plannedEnd: null, provisionalEnd: null,
+    exitedAt: null, exitReview: null, entryReview: { ...pendingShift.entryReview, status: 'ACCEPTED' } };
+  api.post.mockResolvedValue({ data });
+  api.get.mockImplementation(async url => ({ data: /shifts|incidents/.test(url) ? { items: [item] } : data }));
+  render(<StoreStaff store={{ id: 12, storeName: 'Centro' }} onBack={() => {}} />);
+  await screen.findByRole('button', { name: 'Editar ficha de Persona' });
+  fireEvent.click(screen.getByRole('button', { name: 'Fichajes e incidencias' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver incidencias de Persona: 1' }));
+  expect(await screen.findByText(/Puedes volver a fichar/)).toHaveTextContent('Entrada sin turno asociado');
+  expect(screen.queryByRole('button', { name: 'Aceptar salida' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar incidencias' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver fichajes de Persona' }));
+  const table = await screen.findByRole('table', { name: 'Entradas y salidas' });
+  expect(table).toHaveTextContent('Cierre provisional');
+  expect(table).toHaveTextContent('Falta confirmar la salida');
+  expect(table).not.toHaveTextContent('Pendiente');
+  expect(table.querySelectorAll('time')).toHaveLength(2);
+  expect(table.querySelectorAll('time')[1]).toHaveAttribute('datetime', new Date(item.flaggedAt).toISOString());
+});

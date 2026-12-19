@@ -1,4 +1,5 @@
 import { storeAllowsPickup, storeAllowsDelivery, serviceOptions } from "../utils/storefrontServiceModes";
+import { minimumOptions } from "../utils/minimumOptions";
 import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
 import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
@@ -2456,6 +2457,15 @@ function StorefrontSession() {
   });
   const [savedCustomerProfile, setSavedCustomerProfile] = useState(null);
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const cartTotalRef = useRef(null);
+  const productFromCart = useRef(false);
+  useEffect(() => {
+    if (productFromCart.current && cartOpen && !productModalOpen) {
+      cartTotalRef.current?.focus({ preventScroll: true });
+      cartTotalRef.current?.scrollIntoView?.({ block: "center" });
+    }
+    productFromCart.current = cartOpen && productModalOpen;
+  }, [cartOpen, productModalOpen]);
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [selectedProductSnapshot, setSelectedProductSnapshot] = useState(null);
   const [productSelection, setProductSelection] = useState({
@@ -3970,14 +3980,14 @@ function StorefrontSession() {
     }
   }, [cartOpen, productModalOpen, halfModalOpen, customModalOpen, promoPickerOpen]);
 
-  const openProductModal = (item) => {
+  const openProductModal = (item, preferredSize) => {
     const snapshot = freezeProductSelectionPrice(item);
     const sizes = getAvailableSizes(snapshot);
     if (!sizes.length) return;
     setSelectedProductId(item.pizzaId);
     setSelectedProductSnapshot(snapshot);
     setProductSelection({
-      size: sizes.length === 1 ? sizes[0] : "",
+      size: sizes.includes(preferredSize) ? preferredSize : sizes.length === 1 ? sizes[0] : "",
       qty: 1,
       extras: {},
       removedIngredients: [],
@@ -4399,7 +4409,8 @@ function StorefrontSession() {
     const value = Number(partner?.minimumPaymentAmount || 0);
     return Number.isFinite(value) && value > 0 ? value : 0;
   }, [partner?.minimumPaymentAmount]);
-  const orderMinimum = getOrderMinimum(fulfillmentLines.filter(line => !isShippingCouponCartLine(line)), getStoreServiceMode(store, orderSelection) === "delivery" ? "COURIER" : "PICKUP", minimumPaymentAmount);
+  const minimumLines = fulfillmentLines.filter(line => !isShippingCouponCartLine(line));
+  const orderMinimum = getOrderMinimum(minimumLines, selectedServiceMode === "delivery" ? "COURIER" : "PICKUP", minimumPaymentAmount);
   const minimumPaymentMissing = orderMinimum.missingAmount;
   const cartBelowMinimumPayment =
     cartCount > 0 && minimumPaymentAmount > 0 && minimumPaymentMissing > 0.004;
@@ -4441,6 +4452,14 @@ function StorefrontSession() {
     : missingDeliveryAddress
       ? sfText("Confirma la dirección de entrega antes de pagar.")
       : "";
+  const canCompleteMinimum = cartOpen && cartBelowMinimumPayment && !checkoutLoading &&
+    !availabilityError && !serviceModeIssue && serviceOptions(store, availability).available;
+  const pickupMeetsMinimum = canCompleteMinimum && selectedServiceMode === "delivery" &&
+    storeAllowsPickup(store) && getOrderMinimum(minimumLines, "PICKUP", minimumPaymentAmount).met;
+  const suggestions = canCompleteMinimum && !activeCouponCode && !cart.some(isCouponCartLine)
+    ? minimumOptions(menu, minimumPaymentMissing, fulfillmentLines, selectedServiceMode === "delivery",
+        partner, deliveryBlockSize, incentiveNowMs)
+    : [];
   const checkoutContextKey = JSON.stringify([deliverySelectionKey, orderSelection?.deliveryAddressLine2, cart, cartTotal, scheduledAt, serviceModeIssue, currentCouponKey, couponBlocksPayment]);
   checkoutContextRef.current = checkoutContextKey;
 
@@ -5745,7 +5764,7 @@ function StorefrontSession() {
     close();
     if (measuring && !checkoutLoading) track(catalogStep, null, catalogStep === "menu" ? action : catalogStep);
   };
-  const cancelProduct = dismissToCatalog(closeProductModal);
+  const cancelProduct = cartOpen ? closeProductModal : dismissToCatalog(closeProductModal);
   const cancelPromo = dismissToCatalog(closePromoPicker);
   const cancelHalf = dismissToCatalog(() => setHalfModalOpen(false));
   const cancelCustom = dismissToCatalog(() => setCustomModalOpen(false));
@@ -6613,6 +6632,7 @@ function StorefrontSession() {
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={cancelProduct}
+                autoFocus={cartOpen}
                 aria-label={sfText("Cerrar")}
               >
                 x
@@ -6786,7 +6806,7 @@ function StorefrontSession() {
                   className="sf-secondaryBtn"
                   onClick={cancelProduct}
                 >
-                  {sfText("Volver al menú")}
+                  {cartOpen ? sfText("Volver al carrito") : sfText("Volver al menú")}
                 </button>
                 <button
                   type="button"
@@ -6907,7 +6927,7 @@ function StorefrontSession() {
         </div>
       )}
 
-      {cartOpen && (
+      {cartOpen && !productModalOpen && (
         <div className="sf-modalOverlay" onClick={leaveCart}>
           <div
             className="sf-modalCard sf-cartModal"
@@ -7155,16 +7175,29 @@ function StorefrontSession() {
                   {hasDeliveryFreeCouponApplied && deliveryCheckoutFee > shippingBenefitFee && (
                     <div className="sf-cartMinimumNotice">{sfText("Se conserva tu envío gratis. El reparto adicional por la liquidación cuesta")} {formatMoney(deliveryCheckoutFee - shippingBenefitFee, currency)}.</div>
                   )}
-                  <div className="sf-cartFootLine sf-cartFootLine--total">
+                  <div className="sf-cartFootLine sf-cartFootLine--total" ref={cartTotalRef} tabIndex={-1}>
                     <span>{sfText("Total")}</span>
                     <strong>{formatMoney(cartTotal, currency)}</strong>
                   </div>
                   {cartBelowMinimumPayment && (
                     <div className="sf-cartMinimumNotice">
                       {sfText("Pedido mínimo")} {formatMoney(minimumPaymentAmount, currency)} {sfText("en productos, después de descuentos y sin portes. Faltan")} {formatMoney(minimumPaymentMissing, currency)}.
+                      {suggestions.length > 0 && (
+                        <div className="sf-minimumOptions" role="group" aria-label={sfText("Completa tu pedido")}>
+                          <strong>{sfText("Completa tu pedido")}</strong>
+                          {suggestions.map(({ item, size, price }) => (
+                            <button key={item.pizzaId} type="button" aria-haspopup="dialog"
+                              onClick={() => openProductModal(item, size)}>
+                              <span>{item.name} · {size}</span>
+                              <strong>{formatMoney(price, currency)}</strong>
+                              <span aria-hidden="true">›</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <div className="sf-cartMinimumActions">
                         <button type="button" className="sf-primaryBtn" onClick={leaveCart}>{sfText("Seguir comprando")}</button>
-                        {getStoreServiceMode(store, orderSelection) === "delivery" && storeAllowsPickup(store) && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>{sfText("Cambiar a recogida")}</button>}
+                        {pickupMeetsMinimum && <button type="button" className="sf-secondaryBtn" onClick={() => changeOrderMode({ startServiceMode: "pickup" })}>{sfText("Cambiar a recogida")}</button>}
                       </div>
                     </div>
                   )}

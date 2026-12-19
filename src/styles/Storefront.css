@@ -5872,6 +5872,29 @@
   font-size: 1.08rem;
 }
 
+.sf-minimumOptions {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.sf-minimumOptions button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-align: left;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.sf-minimumOptions button span:first-child { overflow-wrap: anywhere; }
+.sf-minimumOptions button span:last-child { font-size: 1.3em; }
+
 .sf-cartMinimumNotice {
   border: 1px solid rgba(249, 38, 114, 0.2);
   border-radius: 14px;

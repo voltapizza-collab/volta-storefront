@@ -64,6 +64,35 @@ test('without clearance the ordinary pickup minimum returns',async()=>{
  expect(screen.getByRole('button',{name:'Pagar ahora'})).toBeDisabled();
  expect(screen.queryByText('Tu pedido incluye liquidación: recogida sin pedido mínimo.')).not.toBeInTheDocument();
 });
+test('CAR-05 shows the right size, restores the cart on cancel and only adds on confirmation',async()=>{
+ menu.push({pizzaId:3,name:'Postre',category:'Postres',selectSize:['S','L'],priceBySize:{S:2,L:7}});
+ setupCart('delivery',[regular]);await openCart();
+ const options=()=>screen.findByRole('group',{name:'Completa tu pedido'});
+ const open=async()=>fireEvent.click(within(await options()).getByRole('button',{name:/Postre.*L.*7,00/}));
+ expect(within(await screen.findByText(/Faltan.*6,99/)).queryByRole('button',{name:'Cambiar a recogida'})).toBeNull();
+ await open();
+ fireEvent.click(screen.getByRole('button',{name:'Volver al carrito'}));
+ expect(screen.getByRole('button',{name:'Pagar ahora'})).toBeDisabled();
+ await open();
+ fireEvent.click(screen.getByRole('button',{name:/Añadir.*7,00/}));
+ expect(screen.queryByRole('group',{name:'Completa tu pedido'})).toBeNull();
+ expect(screen.getByRole('button',{name:'Pagar ahora'})).toBeEnabled();
+ const draft=JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro'));
+ expect(document.querySelector('.sf-cartFootLine--total')).toHaveFocus();
+ expect(draft.items).toHaveLength(2);
+ expect(draft.items[1]).toMatchObject({pizzaId:3,size:'L',qty:1,subtotal:7});
+ expect(calls()).toHaveLength(0);
+});
+test('CAR-05 keeps the minimum notice without suggestions when a coupon can change the discount',async()=>{
+ menu.push({pizzaId:3,name:'Postre',category:'Postres',selectSize:['M'],priceBySize:{M:9}});
+ setupCart('pickup',[regular,{cartLineId:'coupon',type:'COUPON',source:'coupon',couponCode:'TEST',subtotal:-1,qty:1}]);
+ api.post.mockResolvedValue({valid:false,status:'not_found'});
+ await openCart();
+ await screen.findByText(/Pedido mínimo.*Faltan/);
+ expect(screen.queryByRole('group',{name:'Completa tu pedido'})).toBeNull();
+ expect(screen.getByRole('button',{name:'Seguir comprando'})).toBeEnabled();
+ expect(calls()).toHaveLength(0);
+});
 test('six physical pizzas send two delivery blocks to checkout',async()=>{
  setupCart('delivery',[{...regular,qty:5,subtotal:15},liquidated]);await openCart();
  fireEvent.click(await screen.findByRole('button',{name:'Pagar ahora'}));

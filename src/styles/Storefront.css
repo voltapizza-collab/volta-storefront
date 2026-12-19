@@ -6276,6 +6276,48 @@
   min-height: 44px;
 }
 
+.sf-modalCard.sf-orderSchedule {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.sf-orderSchedule .sf-schedule {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  gap: 12px;
+}
+.sf-orderSchedule .sf-schedule > p { margin: 0; }
+.sf-orderSchedule .sf-scheduleFooter {
+  position: static;
+  margin: 0;
+  padding: 10px 16px 14px;
+  box-shadow: none;
+}
+.sf-orderSchedule .sf-scheduleFooter > :is(strong, p, .sf-removeSchedule) {
+  grid-column: 1 / -1;
+  text-align: center;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sf-orderSchedule .sf-scheduleFooter button {
+  white-space: normal;
+  height: auto;
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+.sf-orderSchedule .sf-removeSchedule {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sf-orderSchedule .sf-scheduleHourChip { scroll-margin-block: 6px; }
+
 .sf-scheduleFooter .sf-primaryBtn.is-softDisabled {
   opacity: 0.68;
   cursor: pointer;

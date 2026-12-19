@@ -105,6 +105,83 @@ test("off-hours checkout requires a selected slot; closing the modal cannot subm
   expect(JSON.parse(window.localStorage.getItem(draftKey)).scheduledFor).toBe(slot.scheduledFor);
 });
 
+const savedCart = () => JSON.parse(localStorage.getItem(draftKey));
+const checkoutCalls = () => api.post.mock.calls.filter(([path]) => path === '/api/checkout/session');
+const scheduler = () => screen.findByRole('dialog',{name:'Programar pedido'});
+const clickSlot = async (dialog,name) => fireEvent.click(await within(dialog).findByRole('button',{name}));
+
+test('HOR-01 selecting then returning never saves or submits an unconfirmed time',async()=>{
+ await openCart();
+ fireEvent.click(await screen.findByRole('button',{name:'Programar y continuar'}));
+ const modal=await scheduler();
+ await clickSlot(modal,'20:30');
+ expect(savedCart().scheduledFor).toBeNull();
+ await clickSlot(modal,'Volver al carrito');
+ expect(savedCart().scheduledFor).toBeNull();
+ expect(savedCart().items).toHaveLength(1);
+ fireEvent.click(await screen.findByRole('button',{name:'Programar y continuar'}));
+ const reopened=await scheduler();
+ expect(within(reopened).getByRole('button',{name:'Confirmar y continuar'})).toBeDisabled();
+ expect(checkoutCalls()).toHaveLength(0);
+});
+
+test('HOR-01 editing a restored slot only changes it on confirmation and never initiates checkout',async()=>{
+ const later={time:'21:00',scheduledFor:new Date(Date.parse(slot.scheduledFor)+1800000).toISOString()};
+ availability.days[0].slots.push(later);
+ localStorage.setItem(draftKey,JSON.stringify({...savedCart(),scheduledFor:slot.scheduledFor}));
+ await openCart();
+ const edit=async()=>{fireEvent.click(await screen.findByRole('button',{name:'Cambiar hora'}));return scheduler()};
+ for(const action of ['Cerrar programación','Confirmar']){
+   const modal=await edit();
+   expect(within(modal).getByRole('button',{name:'20:30'})).toHaveAttribute('aria-pressed','true');
+   await clickSlot(modal,'21:00');
+   expect(savedCart().scheduledFor).toBe(slot.scheduledFor);
+   await clickSlot(modal,action);
+   expect(savedCart().scheduledFor).toBe(action==='Confirmar'?later.scheduledFor:slot.scheduledFor);
+   expect(checkoutCalls()).toHaveLength(0);
+ }
+});
+
+test('HOR-01 when a slot disappears the next time is never accepted automatically',async()=>{
+ await openCart();
+ fireEvent.click(await screen.findByRole('button',{name:'Programar y continuar'}));
+ const modal=await scheduler();
+ await clickSlot(modal,'20:30');
+ availability={...availability,days:[{...availability.days[0],slots:[]},
+   {date:new Date(Date.parse(slot.scheduledFor)+86400000).toISOString().slice(0,10),
+    slots:[{time:'21:00',scheduledFor:new Date(Date.parse(slot.scheduledFor)+86400000).toISOString()}]}]};
+ fireEvent(window,new Event('focus'));
+ await within(modal).findByText(/La fecha ya no está disponible/);
+ expect(within(modal).getByRole('button',{name:'21:00'})).toHaveAttribute('aria-pressed','false');
+ expect(within(modal).getByRole('button',{name:'Confirmar y continuar'})).toBeDisabled();
+ expect(savedCart().scheduledFor).toBeNull();
+ expect(checkoutCalls()).toHaveLength(0);
+});
+
+test('HOR-01 closes without payment when the customer explicitly removes a schedule during service',async()=>{
+ availability={...availability,serviceOpen:true,requiresSchedule:false};
+ localStorage.setItem(draftKey,JSON.stringify({...savedCart(),scheduledFor:slot.scheduledFor}));
+ await openCart();
+ fireEvent.click(await screen.findByRole('button',{name:'Cambiar hora'}));
+ await clickSlot(await scheduler(),'Quitar programación');
+ expect(savedCart().scheduledFor).toBeNull();
+ expect(savedCart().items).toHaveLength(1);
+ expect(checkoutCalls()).toHaveLength(0);
+});
+
+test('HOR-01 closing reception while editing blocks even an already selected time',async()=>{
+ await openCart();
+ fireEvent.click(await screen.findByRole('button',{name:'Programar y continuar'}));
+ const modal=await scheduler();
+ await clickSlot(modal,'20:30');
+ availability={...availability,acceptingOrders:false,serviceOpen:false};
+ fireEvent(window,new Event('focus'));
+ await within(modal).findByText(/La tienda ha cerrado/);
+ expect(within(modal).getByRole('button',{name:'Confirmar y continuar'})).toBeDisabled();
+ expect(savedCart().scheduledFor).toBeNull();
+ expect(checkoutCalls()).toHaveLength(0);
+});
+
 test("no available slots keeps checkout blocked with a return to the cart", async () => {
   availability = { ...availability, days: availability.days.map((day) => ({ ...day, slots: [] })) };
   await openCart();

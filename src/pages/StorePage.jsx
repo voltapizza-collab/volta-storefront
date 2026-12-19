@@ -15,6 +15,7 @@ import { getPosOrderCode as getOrderDisplayCode } from '../pos/orderDisplayCode'
 import { getIngredientTaxonomyKey, getTaxonomyCategoryLabel, getTaxonomyCategories } from '../utils/ingredientTaxonomy';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import OrderScheduleDialog from "../components/Storefront/OrderScheduleDialog";
 import OrderPortalTransition from "../components/Storefront/OrderPortalTransition";
 import api from "../services/api";
 import { getDeliveryBlocks, getShippingBenefitFee, getOrderMinimum, isClearanceLine, prepareFulfillmentLines } from "../utils/fulfillmentPolicy";
@@ -2400,7 +2401,7 @@ function StorefrontSession() {
   const [activeTab, setActiveTab] = useState("");
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(typeof initialCartDraft?.scheduledFor === "string" ? initialCartDraft.scheduledFor : null);
-  const [scheduleDate, setScheduleDate] = useState("");
+  const confirmedContinuation = useRef(null);
   const [availability, setAvailability] = useState(null);
   const [availabilityError, setAvailabilityError] = useState("");
   const availabilityRequestRef = useRef(0);
@@ -3179,7 +3180,6 @@ function StorefrontSession() {
   const immediateServiceLabel = useMemo(() =>
     availabilityError ? "" : serviceClosingLabel(availability), [availability, availabilityError]);
   const scheduleDays = availability?.days || [];
-  const scheduleSlots = scheduleDays.find((day) => day.date === scheduleDate)?.slots || [];
   const scheduledSlot = scheduleDays.flatMap((day) => day.slots).find((slot) => slot.scheduledFor === scheduledAt);
   const scheduledAtIsValid = Boolean(scheduledSlot && new Date(scheduledAt) > now);
   const scheduledOrderLabel = scheduledAtIsValid
@@ -3232,13 +3232,6 @@ function StorefrontSession() {
     setReservationMessage(sfText("Completa los campos marcados para confirmar la reserva."));
     return true;
   }, [partner?.country, reservationDateValue, reservationName, reservationPhone, reservationTime, store?.id]);
-
-  useEffect(() => {
-    if (!scheduleOpen || scheduleDate) return;
-    const firstDay = availability?.days?.find((day) => day.slots.some((slot) => slot.scheduledFor === scheduledAt))
-      || availability?.days?.find((day) => day.slots.length);
-    if (firstDay) setScheduleDate(firstDay.date);
-  }, [availability, scheduleOpen, scheduleDate, scheduledAt]);
 
   useEffect(() => {
     if (!reservationOpen) return;
@@ -4692,7 +4685,7 @@ function StorefrontSession() {
         setCartOpen(true);
         return;
       }
-      const validSchedule = latestAvailability.days.some((day) => day.slots.some((slot) => slot.scheduledFor === scheduledAt));
+      const validSchedule = Date.parse(scheduledAt) > Date.now() && latestAvailability.days.some((day) => day.slots.some((slot) => slot.scheduledFor === scheduledAt));
       if ((latestAvailability.requiresSchedule || scheduledAt) && !validSchedule) {
         if (resume) {
           setCheckoutMessage(sfText("La fecha ya no está disponible. Elige otra franja."));
@@ -4985,7 +4978,9 @@ function StorefrontSession() {
         setPendingScheduleCheckout({ mode: paymentMode });
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
+        setCartOpen(false);
         setScheduleOpen(true);
+        return;
       }
       if (String(errorCode || "").startsWith("coupon_")) {
         const message = (storefrontLocale === "es" && err.response?.data?.message) || messages[errorCode] || sfText("Revisa el cupón antes de pagar.");
@@ -5033,6 +5028,31 @@ function StorefrontSession() {
     store?.pickupEnabled,
     store?.deliveryEnabled,
   ]);
+
+  // Resume only from an explicit confirmation, with the updated checkout
+  // context. Closing the picker or restoring a saved cart cannot start payment.
+  useEffect(() => {
+    const next = confirmedContinuation.current;
+    if (!next || scheduleOpen) return;
+    confirmedContinuation.current = null;
+    if (scheduledAt === next.scheduledFor) startCheckout(next.mode);
+  }, [scheduledAt, scheduleOpen, startCheckout]);
+
+  const dismissSchedule = () => {
+    setScheduleOpen(false);
+    setPendingScheduleCheckout(null);
+    setCartOpen(true);
+  };
+
+  const confirmSchedule = scheduledFor => {
+    track("schedule_done");
+    setScheduledAt(scheduledFor);
+    setScheduleOpen(false);
+    if (pendingScheduleCheckout) {
+      confirmedContinuation.current = { ...pendingScheduleCheckout, scheduledFor };
+      setPendingScheduleCheckout(null);
+    }
+  };
 
   const handleViewOrder = () => setCartOpen(true);
 
@@ -6927,7 +6947,7 @@ function StorefrontSession() {
         </div>
       )}
 
-      {cartOpen && !productModalOpen && (
+      {cartOpen && !productModalOpen && !scheduleOpen && (
         <div className="sf-modalOverlay" onClick={leaveCart}>
           <div
             className="sf-modalCard sf-cartModal"
@@ -7270,6 +7290,11 @@ function StorefrontSession() {
                     : availabilityError ? sfText("Disponibilidad sin confirmar")
                     : !availability ? sfText("Comprobando disponibilidad…")
                     : immediateServiceLabel || sfText("Pedido para el servicio actual"))}</p>
+                  {scheduledAt && availability?.acceptingOrders && !availabilityError &&
+                    (availability.requiresSchedule || isStorefrontButtonVisible("scheduleOrder")) && (
+                    <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
+                      onClick={() => setScheduleOpen(true)}>{sfText("Cambiar hora")}</button>
+                  )}
                   {availabilityError && <p role="alert">{availabilityError}</p>}
                   <div className="sf-cartActions sf-cartActions--checkout">
                     <button
@@ -8236,61 +8261,11 @@ function StorefrontSession() {
       )}
 
       {scheduleOpen && (
-        <div className="sf-modalOverlay" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>
-          <div className="sf-modalCard sf-scheduleModal" role="dialog" aria-modal="true" aria-label={sfText("Programar pedido")} onClick={(event) => event.stopPropagation()}>
-            <div className="sf-scheduleHead">
-              <div><span>{sfText("Entrega o recogida")}</span><h3>{sfText("Programar pedido")}</h3></div>
-              <button type="button" className="sf-modalCloseBtn" aria-label={sfText("Cerrar programación")} onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>x</button>
-            </div>
-            <div className="sf-schedule">
-              <p>{availability?.status === "hours_missing"
-                ? sfText("Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta.")
-                : availability?.requiresSchedule
-                ? availability?.operationsPaused
-                  ? sfText("El servicio inmediato está en pausa. Puedes comprar seleccionando fecha y hora para tu pedido.")
-                  : sfText("Fuera de horario. Elige fecha y hora antes de pagar.")
-                : sfText("Selecciona fecha y hora para tu pedido programado.")}</p>
-              {availability?.timeZone && <small>{sfText("Horario de la tienda:")} {availability.timeZone}</small>}
-              {availabilityError && <p role="alert">{availabilityError} <button type="button" onClick={() => refreshAvailability().catch(() => {})}>{sfText("Reintentar")}</button></p>}
-              {!availability && !availabilityError && <p>{sfText("Cargando horarios...")}</p>}
-              {availability && !scheduleDays.some((day) => day.slots.length) && <p className="sf-scheduleEmpty">{sfText("No hay franjas disponibles. Inténtalo más tarde.")}</p>}
-              <div className="sf-scheduleSection">
-                <div className="sf-scheduleLabel">{sfText("Fecha")}</div>
-                <div className="sf-scheduleDaysGrid">
-                  {scheduleDays.map((day, index) => (
-                    <button type="button" key={day.date} className={`sf-scheduleDayChip ${scheduleDate === day.date ? "is-selected" : ""}`}
-                      disabled={!day.slots.length}
-                      onClick={() => { setScheduleDate(day.date); setScheduledAt(null); }}>
-                      {index === 0 ? sfText("Hoy") : index === 1 ? sfText("Mañana") : new Intl.DateTimeFormat(storefrontLocale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day.date}T12:00:00Z`))}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="sf-scheduleSection">
-                <div className="sf-scheduleLabel">{sfText("Hora")}</div>
-                <div className="sf-scheduleHoursGrid">
-                  {scheduleSlots.map((slot) => (
-                    <button type="button" key={slot.scheduledFor} className={`sf-scheduleHourChip ${scheduledAt === slot.scheduledFor ? "is-selected" : ""}`}
-                      onClick={() => setScheduledAt(slot.scheduledFor)}>{slot.time}</button>
-                  ))}
-                </div>
-              </div>
-              {scheduledOrderLabel && <p role="status">{scheduledOrderLabel}</p>}
-              <div className="sf-scheduleFooter">
-                <button type="button" className="sf-secondaryBtn" onClick={() => { setScheduleOpen(false); setPendingScheduleCheckout(null); setCartOpen(true); }}>{sfText("Volver al carrito")}</button>
-                {!availability?.requiresSchedule && scheduledAt && <button type="button" className="sf-secondaryBtn" onClick={() => setScheduledAt(null)}>{sfText("Quitar programación")}</button>}
-                <button type="button" className="sf-primaryBtn" disabled={!scheduledAtIsValid || Boolean(availabilityError)} onClick={() => {
-                  if (!scheduledAtIsValid) return;
-                  track("schedule_done");
-                  setScheduleOpen(false);
-                  const paymentMode = pendingScheduleCheckout;
-                  setPendingScheduleCheckout(null);
-                  if (paymentMode) startCheckout(paymentMode.mode, null, { choosePayment: paymentMode.choosePayment });
-                }}>{sfText("Confirmar")}{pendingScheduleCheckout ? sfText(" y continuar") : ""}</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <OrderScheduleDialog availability={availability} error={availabilityError} now={now}
+          confirmed={scheduledAt} continuing={Boolean(pendingScheduleCheckout)}
+          retry={() => refreshAvailability().catch(() => {})}
+          onCancel={dismissSchedule} onConfirm={confirmSchedule}
+          onRemove={() => { setScheduledAt(null); dismissSchedule(); }} />
       )}
 
       {reservationOpen && (

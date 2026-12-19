@@ -347,6 +347,8 @@ export const storefrontCopy = {
   "Cargando tienda": ["Loading store","Caricamento","Chargement","A carregar"],
   "Abriendo tienda": ["Opening store","Apertura","Ouverture","A abrir"],
   "Dirección pendiente": ["Address pending","Indirizzo da confermare","Adresse à confirmer","Morada por confirmar"],
+  "Cambiar hora": ["Change time","Cambia orario","Modifier l’heure","Alterar hora"],
+  "Hora elegida · {} · {}": ["Selected time · {} · {}","Orario scelto · {} · {}","Créneau choisi · {} · {}","Hora escolhida · {} · {}"],
   "Programar pedido": ["Schedule order","Programma ordine","Programmer la commande","Agendar pedido"],
   "Programar": ["Schedule","Programma","Programmer","Agendar"],
   "Abrir carrito": ["Open cart","Apri carrello","Ouvrir le panier","Abrir carrinho"],

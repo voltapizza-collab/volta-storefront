@@ -5,6 +5,7 @@ import { accessDestination } from '../auth/webSession';
 import PosInventory, { fetchPosInventory } from './PosInventory';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../setupAxios";
+import StorePauseHistory from "../components/StorePauseHistory";
 import { receptionText } from '../utils/storeReception';
 import {
   customerSegmentMeta,
@@ -979,6 +980,7 @@ export default function PosApp() {
   const [savingPause, setSavingPause] = useState(false);
   const [pauseStateKnown, setPauseStateKnown] = useState(false);
   const [savingStore, setSavingStore] = useState(false);
+  const [pauseHistoryOpen, setPauseHistoryOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [installedVersion, setInstalledVersion] = useState('');
@@ -986,7 +988,7 @@ export default function PosApp() {
   const menuPanelRef = useRef(null);
   const menuButtonRef = useRef(null);
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    if (!menuOpen) { setPauseHistoryOpen(false); return undefined; }
     const panel = menuPanelRef.current;
     const previousOverflow = document.body.style.overflow;
     panel.showModal();
@@ -2044,7 +2046,8 @@ export default function PosApp() {
             onCancel={event => { event.preventDefault(); setMenuOpen(false); }}
             onClick={event => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right) setMenuOpen(false); } }}>
             <div className="pos-menuHeading"><div><small>VOLTA · POS</small><h2 id="pos-menu-title">Centro de operaciones</h2></div><button className="pos-menuClose" type="button" autoFocus onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" title="Cerrar menú"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button></div>
-            <div className="pos-menuContent">
+            <div className="pos-menuContent" key={pauseHistoryOpen ? "history" : "menu"}>
+            {pauseHistoryOpen ? <StorePauseHistory key={session.storeId} storeId={session.storeId} onBack={() => setPauseHistoryOpen(false)} /> : <>
             {(!storeActive || (pauseStateKnown && operationsPaused)) && (
             <section className={`pos-menuMode ${operationsPaused ? 'is-paused' : ''}`} aria-label="Modo de operaciones">
               <small>{session.storeName}</small>
@@ -2055,6 +2058,9 @@ export default function PosApp() {
             <h3>Operaciones</h3>
             <button type="button" onClick={openDayOrders}>
               <strong>Operaciones del día</strong><small>Consultar pedidos finalizados y ventas</small>
+            </button>
+            <button type="button" onClick={() => setPauseHistoryOpen(true)}>
+              <strong>Historial de pausas</strong><small>Revisar pausas, reanudaciones y pedidos recibidos</small>
             </button>
             <button type="button" onClick={toggleOperationsPause} disabled={savingPause || !pauseStateKnown || !storeActive}>
               <strong>{savingPause ? "Actualizando pausa…" : operationsPaused ? "Reanudar operaciones" : "Pausar operaciones"}</strong>
@@ -2102,6 +2108,7 @@ export default function PosApp() {
             {isNativePos && <button type="button" onClick={() => {
               setMenuOpen(false); setUpdatesOpen(true);
             }}><strong>Actualizaciones</strong><small>Consultar novedades y elegir cuándo actualizar</small></button>}
+            </>}
             </div>
             <footer className="pos-menuFooter">{session.storeName} · Volta POS</footer>
           </dialog>

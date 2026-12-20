@@ -67,6 +67,7 @@ afterEach(() => {
 function mockPos(orders) {
   api.get.mockImplementation(async (url) => {
     if (url === '/api/auth/session') return { data: { role: 'pos', partnerId: 1, partnerSlug: 'test', storeSlug: 'central', storeId: 2, storeName: 'Test' } };
+    if (url === '/api/stores/2/operations-pause/history') return { data: {storeId:2,storeName:'Test',timeZone:'Europe/Madrid',asOf:'2026-12-20T10:00:00Z',pauses:[]} };
     if (url === '/api/stores/2') return { data: { ...store } };
     if (url === '/api/myorders/pending') return { data: { items: orders } };
     if (url === '/api/presence/stores/2/status') return { data: { presence: {} } };
@@ -195,4 +196,14 @@ test('a new scheduled order stays hidden during pause and its notice returns on 
   fireEvent.click(screen.getByRole('button', { name: 'Aceptar pedido' }));
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(screen.getByLabelText('Cola de pedidos')).toHaveTextContent('VOL-42');
+});
+
+test('paused POS opens read-only history from the operations menu', async () => {
+  mockPos([]);
+  render(<PosApp />);
+  await screen.findByRole('button', {name:'Reanudar operaciones'});
+  fireEvent.click(screen.getByRole('button', {name:'Menu POS'}));
+  fireEvent.click(screen.getByRole('button', {name:/Historial de pausas/}));
+  await screen.findByText('Todavía no hay pausas registradas.');
+  expect(api.patch).not.toHaveBeenCalled();
 });

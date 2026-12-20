@@ -13,11 +13,11 @@ export function MethodIcon({ delivery }) {
   );
 }
 
-export default function DeliveryMethodSelector({ serviceMode, destination, scheduledLabel, onChange, onSwitch, compact = false }) {
+export default function DeliveryMethodSelector({ serviceMode, destination, scheduledLabel, onChange, compact = false }) {
   const delivery = serviceMode === "delivery";
   const caption = delivery ? sfText("Entrega a domicilio") : sfText("Recogida en tienda");
   const shortCaption = delivery ? sfText("A domicilio") : sfText("Recogida");
-  const destinationButton = (
+  return (
     <button type="button" className="sf-deliveryChoice" onClick={onChange}
       aria-label={sfText("Cambiar método de entrega. {}: {}{}", caption, destination, scheduledLabel ? `. ${scheduledLabel}` : "")}>
       <span className="sf-deliveryChoice__details">
@@ -30,21 +30,5 @@ export default function DeliveryMethodSelector({ serviceMode, destination, sched
       </span>
       <span className="sf-deliveryChoice__change">{sfText("Cambiar")}</span>
     </button>
-  );
-  if (!onSwitch) return destinationButton;
-  const alternative = delivery ? sfText("Recogida") : sfText("A domicilio");
-  return (
-    <div className="sf-modeRow">
-      {destinationButton}
-      <button type="button" className="sf-modeRow__switch"
-        aria-label={delivery ? sfText("Cambiar a recogida") : sfText("Cambiar a domicilio")}
-        onClick={() => onSwitch(delivery ? "pickup" : "delivery")}>
-        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 7h17l-4-4M21 17H4l4 4" />
-        </svg>
-        {alternative}
-      </button>
-    </div>
   );
 }

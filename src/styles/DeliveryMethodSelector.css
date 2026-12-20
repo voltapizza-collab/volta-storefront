@@ -11,58 +11,7 @@
 .sf-shell .sf-deliveryChoice:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 .sf-shell.sf-catalog .sf-catalogMobileToolbar { grid-template-columns: minmax(0, 1fr) 44px 80px; }
 .sf-shell.sf-catalog .sf-catalogMobileToolbar > .sf-deliveryChoice { grid-column: 1 / -1; }
-.sf-shell .sf-modeRow {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 8px;
-}
-.sf-shell .sf-modeRow > .sf-deliveryChoice { flex: 1; }
-.sf-shell .sf-modeRow__switch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  gap: 5px;
-  min-height: 40px;
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-  border-radius: 12px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  background: var(--sf-theme-surface, white);
-  background: color-mix(in srgb, var(--sf-theme-primary) 7%, var(--sf-theme-surface));
-  color: var(--sf-theme-on-surface, #24202b);
-  cursor: pointer;
-}
-.sf-shell .sf-modeRow__switch:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.sf-shell.sf-catalog .sf-catalogMobileToolbar > .sf-modeRow { grid-column: 1 / -1; }
 @media (max-width: 760px) {
-  .sf-catalogMobileToolbar .sf-modeRow { gap: 4px; }
-  .sf-shell .sf-catalogMobileToolbar .sf-modeRow__switch {
-    min-height: 34px;
-    padding: 4px 8px;
-    font-size: 12px;
-    border-radius: 10px;
-  }
-  .sf-catalogMobileToolbar .sf-modeRow .sf-deliveryChoice__change {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .sf-catalogMobileToolbar .sf-modeRow .sf-deliveryChoice__details::after {
-    content: "";
-    flex: none;
-    width: 6px;
-    height: 6px;
-    margin: -3px 4px 0 0;
-    border: solid currentColor;
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg);
-  }
   .sf-shell.sf-catalog .sf-catalogMobileToolbar .sf-deliveryChoice {
     gap: 7px;
     min-height: 34px;

@@ -9,6 +9,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
   HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
   api.get.mockImplementation(async path => {
+    if (path === '/api/stores/12/operations-pause/history') return { data: {storeId:12,storeName:'Central',timeZone:'Europe/Madrid',asOf:'2026-12-20T11:00:00Z',pauses:[]} };
     if (path === '/partners') throw new Error('Global partner list is forbidden');
     if (path === '/partners/by-id/7') return { data: { id: 7, name: 'Partner' } };
     if (path === '/api/stores?partnerId=7') return { data: [store] };
@@ -73,4 +74,14 @@ test('store hours uses daily blocks and saves copied slots with new IDs', async 
   expect(api.post).toHaveBeenCalledTimes(6);
   expect(api.post.mock.calls.map(([, body]) => body.dayOfWeek).sort()).toEqual([0, 2, 3, 4, 5, 6]);
   expect(api.post.mock.calls.every(([, body]) => body.storeId === 12 && body.openTime === 840 && body.closeTime === 1440)).toBe(true);
+});
+
+test('management shows the history for the selected branch without changing reception', async () => {
+  render(<AdminStoresPage initialPartnerId="7" lockPartner />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Gestionar Central' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Historial de pausas' }));
+  await screen.findByText('Todavía no hay pausas registradas.');
+  fireEvent.click(screen.getByRole('button', { name: /Volver/ }));
+  expect(await screen.findByRole('button', { name: 'Historial de pausas' })).toBeEnabled();
+  expect(api.patch).not.toHaveBeenCalled();
 });

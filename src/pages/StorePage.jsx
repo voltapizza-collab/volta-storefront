@@ -5847,9 +5847,7 @@ function StorefrontSession() {
     );
   }
 
-  const switchMode = !availabilityError && serviceOptions(store, availability).showModes
-    ? startServiceMode => changeOrderMode({ startServiceMode })
-    : undefined;
+  const canSwitchMode = !availabilityError && serviceOptions(store, availability).showModes;
   const renderStoreInfoTicker = ({ compact = false } = {}) => {
     if (storePaused) return null;
     const serviceMode = getStoreServiceMode(store, orderSelection);
@@ -5864,7 +5862,6 @@ function StorefrontSession() {
         destination={destination}
         scheduledLabel={scheduledOrderLabel}
         onChange={changeOrderMode}
-        onSwitch={switchMode}
       />
     );
   };
@@ -7030,7 +7027,7 @@ function StorefrontSession() {
                       onClick={() => changeOrderMode({ startServiceMode: "delivery", reviewDelivery: true })}>
                       {sfText("Revisar dirección de entrega")}
                     </button>
-                    {switchMode && (
+                    {canSwitchMode && (
                       <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
                         onClick={() => changeOrderMode({ startServiceMode: "pickup", reviewDelivery: true })}>{sfText("Cambiar a recogida")}</button>
                     )}

@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { attendanceEnabled } from '../../utils/attendanceFeature';
-const StoreStaff = lazy(()=>import('./StoreStaff'));
+import StorePauseHistory, { pauseHistoryTitle } from '../StorePauseHistory';
 import StoreReception from './StoreReception';
 import { receptionText } from '../../utils/storeReception';
 
+const StoreStaff = lazy(()=>import('./StoreStaff'));
+
 export default function StoreManagementDialog({ store, language, t, onClose, onAction, enabled, coordinateBlocked }) {
   const dialog = useRef(null);
+  const [history,setHistory]=useState(false);
   const [staff,setStaff]=useState(false);
   useEffect(() => {
     const element = dialog.current;
@@ -20,12 +23,13 @@ export default function StoreManagementDialog({ store, language, t, onClose, onA
       <header className="sc-modalHead"><div><p className="sc-modalEyebrow">{t('section.manage')}</p><h2 id="store-manage-title">{store.storeName}</h2></div>
         <button className="sc-iconBtn" type="button" aria-label={t('action.close')} onClick={onClose}>×</button>
       </header>
-      {staff ? <Suspense fallback={<p>Cargando personal…</p>}><StoreStaff key={store.id} store={store} onBack={()=>setStaff(false)} /></Suspense> : <>
+      {history ? <StorePauseHistory key={store.id} storeId={store.id} language={language} onBack={()=>setHistory(false)} /> : staff ? <Suspense fallback={<p>Cargando personal…</p>}><StoreStaff key={store.id} store={store} onBack={()=>setStaff(false)} /></Suspense> : <>
       <p className="sc-subtitle">{[store.address, store.city].filter(Boolean).join(' · ')}</p>
       <section className="sc-storeReceptionPanel"><h3>{reception.heading}</h3><StoreReception store={store} language={language} /></section>
       <div className="sc-storeTools">
         {[['edit', 'action.edit'], ['menu', 'table.menu'], ['hours', 'table.hours'], ['pos', 'action.pos'], ['report', 'table.report'], ['reservations', 'table.reservations']].map(([action, key]) =>
           <button key={action} type="button" className="sc-btn" onClick={() => onAction(action)}>{t(key)}<span aria-hidden="true">↗</span></button>)}
+        <button type="button" className="sc-btn" onClick={()=>setHistory(true)}>{pauseHistoryTitle(language)}<span aria-hidden="true">↗</span></button>
         {attendanceEnabled() && <button className="sc-btn" type="button" onClick={()=>setStaff(true)}>Personal<span aria-hidden="true">↗</span></button>}
       </div>
       <footer className="sc-storeManageFooter">

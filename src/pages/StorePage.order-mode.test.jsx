@@ -366,18 +366,23 @@ describe("MET-04 anonymous study", () => {
   });
   afterEach(() => { global.fetch = original; });
 
-  test("ENT-06 menu shortcuts confirm each switch once and keep the basket", async () => {
+  test("the single menu action opens the selector and records only confirmed switches", async () => {
     mockLocation.state = null;
     render(<App />);
-    const shortcut = () => document.querySelector(".sf-catalogMobileToolbar .sf-modeRow__switch");
-    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a domicilio"));
-    fireEvent.click(shortcut());
+    const change = async caption => {
+      const buttons = await screen.findAllByRole("button", { name: new RegExp("Cambiar método de entrega. " + caption) });
+      expect(screen.queryByRole("button", { name: /^Cambiar a (domicilio|recogida)$/ })).toBeNull();
+      fireEvent.click(within(buttons[0]).getByText("Cambiar"));
+    };
+    await waitFor(() => expect(counts()).toContainEqual(expect.objectContaining({step:"menu",reason:"both"})));
+    await change("Recogida en tienda");
+    fireEvent.click(await screen.findByRole("button", {name:/Enviar a casa/}));
     fireEvent.change(await screen.findByPlaceholderText("Busca tu dirección"), {target:{value:"Calle Nueva 8"}});
     expect(switches()).toEqual([]);
     fireEvent.click(screen.getByRole("button", {name:"Confirmar dirección"}));
-    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a recogida"));
-    fireEvent.click(shortcut());
-    await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a domicilio"));
+    await change("Entrega a domicilio");
+    fireEvent.click(await screen.findByRole("button", {name:/Recoger En tienda/}));
+    await screen.findAllByRole("button", {name:/Cambiar método de entrega. Recogida en tienda/});
     expect(switches().map(row => row.step)).toEqual(["from_auto_pickup","from_delivery"]);
     expect(counts().filter(r=>r.step==="selector_open").map(r=>r.reason)).toEqual(["menu_both","menu_both"]);
     expect(switches().map(r=>r.reason)).toEqual(["menu_both","menu_both"]);

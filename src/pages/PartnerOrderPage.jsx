@@ -71,8 +71,13 @@ const rememberDeliverySelection = (selection) => {
 
 // Only a confirmed selection carries a change to the destination store. The
 // existing checkout resume is consumed once and removed from browser history.
+function selectorResult(resume, result) {
+  return resume.selector ? { ...resume, selector: { ...resume.selector, result } } : resume;
+}
+
 function confirmedResume(resume, state, nextMode) {
-  if (!state?.currentServiceMode || state.currentServiceMode === nextMode) return resume;
+  if (!state?.currentServiceMode) return resume;
+  if (state.currentServiceMode === nextMode) return selectorResult(resume, "selector_same");
   if (state.currentServiceMode === "delivery") return { ...resume, modeChange:"from_delivery" };
   if (state.currentServiceMode !== "pickup") return resume;
   const previous = state.currentSelection;
@@ -113,7 +118,7 @@ function PartnerOrderSession() {
     if (checkoutResume && location.state?.returnToStorePath) {
       navigate(reviewingDelivery ? `/${partnerSlug}/${currentStoreSlug}` : location.state.returnToStorePath, {
         replace: true,
-        state: { ...(reviewingDelivery ? addressDraft : previous), checkoutResume },
+        state: { ...(reviewingDelivery ? addressDraft : previous), checkoutResume: selectorResult(checkoutResume, "selector_cancel") },
       });
     } else navigate(`/${partnerSlug}`);
   };

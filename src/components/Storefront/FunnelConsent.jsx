@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { storefrontLocale } from "../../utils/storefrontLocale";
 import { consent, optedIn, record } from "../../utils/storefrontFunnel";
 import useStudy from "./useStudy";
@@ -30,7 +30,7 @@ const privacy = {
 
 export const studyPrivacy = privacy[storefrontLocale] || privacy.es;
 
-export function useFunnel(partnerId, storeId = null, mode = null, { compact = false, pickupOrigin, modeChange } = {}) {
+export function useFunnel(partnerId, storeId = null, mode = null, { compact = false, pickupOrigin, modeChange, selector } = {}) {
   const { count, active, optOut } = useStudy(partnerId, storeId);
   // Only the aggregate study splits pickup. Consented journeys retain the service mode.
   const aggregateMode = mode !== "pickup" ? mode || null :
@@ -39,24 +39,62 @@ export function useFunnel(partnerId, storeId = null, mode = null, { compact = fa
     const confirmed = mode === "delivery"
       ? ["from_auto_pickup", "from_chosen_pickup", "from_pickup"].includes(modeChange)
       : mode === "pickup" && modeChange === "from_delivery";
-    if (confirmed && partnerId && storeId) count(aggregateMode, modeChange);
-  }, [count, modeChange, partnerId, storeId, aggregateMode, mode]);
+    if (!partnerId || !storeId) return;
+    if (confirmed) count(aggregateMode, modeChange, selector?.context);
+    else if (!modeChange && selector && ["selector_same", "selector_cancel"].includes(selector.result)) {
+      // Reconfirming automatic pickup makes it chosen for subsequent actions.
+      count(selector.mode, selector.result, selector.context);
+    }
+  }, [count, modeChange, selector, partnerId, storeId, aggregateMode, mode]);
+  function openSelector(source, options) {
+    const context = source + "_" + (options || "unknown");
+    count(aggregateMode, "selector_open", context);
+    return { mode: aggregateMode, context };
+  }
   const [choice, setChoice] = useState(null);
   const enabled = Boolean(partnerId && (choice?.id === partnerId ? choice.enabled : optedIn(partnerId)));
+  const recordStep = useCallback((step, reason) => {
+    if (enabled) return record(partnerId, storeId, mode || null, step, reason);
+  }, [enabled, partnerId, storeId, mode]);
   const track = useCallback((step, reason, action = step) => {
     count(aggregateMode, action, reason);
-    if (enabled) return record(partnerId, storeId, mode || null, step, reason);
-  }, [count, enabled, partnerId, storeId, mode, aggregateMode]);
+    return recordStep(step, reason);
+  }, [count, aggregateMode, recordStep]);
   function change(value) {
     setChoice({ id: partnerId, enabled: consent(partnerId, value) });
   }
-  return { track, studyActive: active, control: partnerId ? <FunnelConsent compact={compact} enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
+  return { track, openSelector, catalog: { count, aggregateMode, recordStep }, studyActive: active, control: partnerId ? <FunnelConsent compact={compact} enabled={enabled} change={change} active={active} optOut={optOut} /> : null };
 }
 
 export function useFunnelStep(track, step, visible, reason = null) {
   useEffect(() => {
     if (visible) track(step, reason);
   }, [track, step, visible, reason]);
+}
+
+// Pin availability to the opening. Background refreshes and crossing a
+// closing time must never turn one opening into several different counters.
+export function useCatalogStep({ count, aggregateMode, recordStep }, step, visible, options) {
+  // Voluntary journeys do not wait for availability or receive its context.
+  useFunnelStep(recordStep, step, visible);
+  const automatic = aggregateMode === "pickup_auto" && step === "menu";
+  const context = automatic ? options : null;
+  const sent = useRef(false);
+  useEffect(() => {
+    sent.current = false;
+  }, [visible, step, aggregateMode, count]);
+  useEffect(() => {
+    if (!visible || sent.current) return;
+    const emit = value => {
+      sent.current = true;
+      count(aggregateMode, step, value);
+    };
+    if (automatic && !context) {
+      const timer = setTimeout(() => emit("unknown"), 2500);
+      return () => clearTimeout(timer);
+    }
+    emit(context);
+  }, [visible, step, aggregateMode, count, automatic, context]);
 }
 
 function FunnelConsent({ enabled, change, active, optOut, compact }) {

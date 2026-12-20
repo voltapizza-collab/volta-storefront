@@ -87,3 +87,22 @@
 @container (max-width:440px) {
   .gm-studies .study-mode-details .study-blocks :is(th,td) { font-size:12px; padding:7px 2px }
 }
+
+.study-intent { margin-top:18px; border-top:1px solid #e6e1ef; font-size:14px }
+.study-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:8px; margin:12px 0 }
+.study-options div { background:#f6f4fb; padding:12px; border-radius:12px; font-size:13px }
+.study-options b { display:block; font-size:22px; color:#451189 }
+.study-selector-table { overflow-x:auto; margin:8px 0 12px }
+.study-selector-table table { min-width:450px }
+.study-selector-table th:first-child { width:42% }
+.gm-studies .study-selector-table small { margin:2px 0 0 }
+
+@container (max-width:540px) {
+  .study-selector-table table { min-width:0 }
+  .study-selector-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .study-selector-table tbody { display:grid; gap:10px }
+  .study-selector-table tr { display:grid; grid-template-columns:repeat(4,1fr); background:#f7f5fc; border-radius:12px; padding:10px 4px }
+  .gm-studies .study-selector-table th:first-child { width:auto; grid-column:1/-1; padding:0 6px 6px }
+  .gm-studies .study-selector-table td { border:0; padding:6px 0 0; text-align:center; font-weight:700 }
+  .study-selector-table td::before { content:attr(data-title); display:block; font-size:11px; color:#5b566c; font-weight:400 }
+}

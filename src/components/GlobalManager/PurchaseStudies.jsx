@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../../setupAxios";
 import { funnelCopy } from "./funnelCopy";
-import StudyComparison, { changeLabels, originLabels } from "./StudyComparison";
+import StudyComparison, { changeLabels, originLabels, selectorLabels, sourceLabels, optionLabel } from "./StudyComparison";
 import "./PurchaseStudies.css";
 
 const url = "/api/storefront-studies";
@@ -135,7 +135,7 @@ function Report({study, partners, revision}) {
   const totals = {}, patterns = new Map(), back = {};
   for (const row of data.daily) {
     const {step} = row;
-    if (changeLabels[step]) continue;
+    if (changeLabels[step] || selectorLabels[step]) continue;
     if (row.reason) {
       const key = step + "/" + row.reason;
       const pattern = patterns.get(key) || {key, step, reason:row.reason, days:new Set(), total:0};
@@ -257,12 +257,13 @@ function PaymentRecovery({stats}) {
 
 function download(data,partner,study,filters) {
   const scope = [partner?.name || "Volta · Todas",study.id,storeName(partner,Number(filters.storeId)),data.start,data.cutoff,data.zone];
-  const rows = [["Negocio","Estudio","Sucursal","Inicio UTC","Fin UTC","Zona","Día local","Modalidad","Grupo","Indicador","Bloqueo","Total","Origen de la recogida"]];
+  const rows = [["Negocio","Estudio","Sucursal","Inicio UTC","Fin UTC","Zona","Día local","Modalidad","Grupo","Indicador","Bloqueo","Total","Origen de la recogida","Acceso al selector","Disponibilidad al abrir"]];
   for (const r of data.daily) {
-    const group = changeLabels[r.step] ? "Cambios de modalidad" : r.reason ? "Bloqueos" : returns[r.step] ? "Vueltas a la carta" : "Acciones";
+    const group = selectorLabels[r.step] ? "Selector de modalidad" : changeLabels[r.step] ? "Cambios de modalidad" : r.reason ? "Bloqueos" : returns[r.step] ? "Vueltas a la carta" : "Acciones";
     rows.push([...scope,r.localDay,labels[r.mode] || "Sin definir",group,
-      r.reason ? labels[r.step] : changeLabels[r.step] || actionLabels[r.step],labels[r.reason] || "",r.total,
-      r.mode === "pickup" ? originLabels[r.pickupOrigin || "unknown"] : ""]);
+      r.reason ? labels[r.step] : changeLabels[r.step] || selectorLabels[r.step] || actionLabels[r.step],labels[r.reason] || "",r.total,
+      r.mode === "pickup" ? originLabels[r.pickupOrigin || "unknown"] : "",
+      sourceLabels[r.selectorSource] || "",optionLabel(r)]);
   }
   const mode = labels[filters.mode] || "Todas";
   rows.push([...scope,"",mode,"Pedidos web","Confirmados","",data.orders]);
@@ -279,7 +280,7 @@ function download(data,partner,study,filters) {
       rows.push([...scope,"",mode,"Con permiso · "+labels[metric],labels[k],"",v[metric]]);
   }
   // Order, recovery and opt-in totals have no aggregate pickup provenance.
-  for (const row of rows) if (row.length < rows[0].length) row.push("");
+  for (const row of rows) while (row.length < rows[0].length) row.push("");
   const quote = value => {
     const s = String(value).replace(/[\r\n]/g," ");
     return '"' + (/^\s*[=+@-]/.test(s) ? "'" : "") + s.replace(/"/g,'""') + '"';

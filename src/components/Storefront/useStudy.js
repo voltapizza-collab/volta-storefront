@@ -54,10 +54,16 @@ export default function useStudy(partnerId, storeId) {
       try {
         const res = await fetch(url.href, options);
         const data = res.ok && await res.json();
-        if (state.stopped) return;
+        if (state.stopped && !state.pending.length) return;
         if (!data.studyId || !(data.remainingMs > 0) || !allowed(partnerId)) return clear();
         state.studyId = data.studyId;
         state.until = state.checked + data.remainingMs;
+        // Changing mode navigates immediately. Finish explicit actions in
+        // their original scope, without updating the page that replaced it.
+        if (state.stopped) {
+          state.pending.splice(0).forEach(send);
+          return;
+        }
         setNotice(scope);
         clearTimeout(state.timer);
         if (data.remainingMs <= 2147483647) state.timer = setTimeout(clear, data.remainingMs);
@@ -82,7 +88,8 @@ export default function useStudy(partnerId, storeId) {
     return () => {
       state.stopped = true;
       ref.current = null;
-      clear();
+      clearTimeout(state.timer);
+      state.pending = state.pending.filter(hit => hit.step === "selector_open");
     };
   }, [partnerId, storeId, scope]);
 
@@ -90,7 +97,10 @@ export default function useStudy(partnerId, storeId) {
     if (ref.current?.scope === scope) ref.current.track(mode, step, reason);
   }, [scope]);
   function optOut() {
-    if (ref.current) ref.current.stopped = true;
+    if (ref.current) {
+      ref.current.stopped = true;
+      ref.current.pending = [];
+    }
     setNotice(null);
     try { localStorage.setItem(optOutKey(partnerId), "1"); } catch { /* Stop on this page regardless. */ }
   }

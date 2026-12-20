@@ -1,8 +1,8 @@
-import { storeAllowsPickup, storeAllowsDelivery, serviceOptions } from "../utils/storefrontServiceModes";
+import { storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
 import { minimumOptions } from "../utils/minimumOptions";
 import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
 import { allowed as studyAllowed } from "../components/Storefront/useStudy";
-import { useFunnel, useFunnelStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
+import { useFunnel, useFunnelStep, useCatalogStep, studyPrivacy } from "../components/Storefront/FunnelConsent";
 import useCheckoutRecovery, { activeCheckoutKey } from "../utils/useCheckoutRecovery";
 import { finishJourney } from "../utils/storefrontFunnel";
 import { storefrontPhone } from "../utils/storefrontPhone";
@@ -2383,9 +2383,9 @@ function StorefrontSession() {
   const selectedServiceMode = getStoreServiceMode(store, orderSelection);
   // A direct menu URL has no selection. Older explicit route states lack provenance.
   const pickupOrigin = orderSelection.serviceMode ? orderSelection.pickupOrigin : "automatic";
-  const { track, studyActive, control: funnelControl } = useFunnel(
+  const { track, openSelector, catalog, studyActive, control: funnelControl } = useFunnel(
     partner?.id || store?.partnerId, store?.id, selectedServiceMode,
-    { pickupOrigin, modeChange: checkoutResume?.modeChange }
+    { pickupOrigin, modeChange: checkoutResume?.modeChange, selector: checkoutResume?.selector }
   );
   const [search, setSearch] = useState("");
   const [couponCode, setCouponCode] = useState("");
@@ -4456,8 +4456,12 @@ function StorefrontSession() {
   const checkoutContextKey = JSON.stringify([deliverySelectionKey, orderSelection?.deliveryAddressLine2, cart, cartTotal, scheduledAt, serviceModeIssue, currentCouponKey, couponBlocksPayment]);
   checkoutContextRef.current = checkoutContextKey;
 
+  const serviceContext = studyServiceOptions(store, availability, availabilityError);
   const changeOrderMode = ({ startServiceMode, reviewDelivery = false } = {}) => {
     if (checkoutInFlightRef.current || checkoutRedirectingRef.current) return;
+    const open = cartOpen || paymentMethodModalOpen || checkoutProfileOpen || cashConfirmationOpen;
+    const addressOnly = reviewDelivery && startServiceMode === "delivery";
+    const selector = !addressOnly && openSelector(open ? "cart" : "menu", serviceContext);
     navigate(`/${partnerSlug}/order`, {
       state: {
         orderTrail: "change-service",
@@ -4473,7 +4477,8 @@ function StorefrontSession() {
           sourcePartnerSlug: partnerSlug,
           items: cart, couponCode: activeCouponCode, scheduledFor: scheduledAt, sourceStoreSlug: storeSlug,
           paymentMode: checkoutPaymentMode,
-          open: cartOpen || paymentMethodModalOpen || checkoutProfileOpen || cashConfirmationOpen,
+          open,
+          ...(selector && { selector }),
         },
       },
     });
@@ -5770,7 +5775,7 @@ function StorefrontSession() {
   const cartBlock = availability?.acceptingOrders === false || serviceModeIssue ? "service" :
     cartBelowMinimumPayment ? "minimum" : couponBlocksPayment && !couponNeedsValidation ? "coupon" : null;
   const catalogStep = directDeliveryGateRequired ? "destination" : "menu";
-  useFunnelStep(track, catalogStep, measuring);
+  useCatalogStep(catalog, catalogStep, measuring, serviceContext);
   useFunnelStep(track, "product", measuring && viewingProduct);
   useFunnelStep(track, "cart", measuring && cartOpen, cartBlock);
   useFunnelStep(track, "methods", measuring && paymentMethodModalOpen);

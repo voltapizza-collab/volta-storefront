@@ -18,3 +18,13 @@ export function serviceOptions(store, availability) {
   const delivery = storeAllowsDelivery(store);
   return { available, deliveryOnly: delivery && !pickup, showModes: available && pickup && delivery };
 }
+
+// Same conditions as the storefront controls, including future slots.
+// A failed or pending lookup says nothing about whether the store is closed.
+export function studyServiceOptions(store, availability, error) {
+  if (!store || error) return "unknown";
+  if (!takesOnlineOrders(store)) return "catalog";
+  if (!availability) return null;
+  const { available, showModes } = serviceOptions(store, availability);
+  return !available ? "catalog" : showModes ? "both" : "single";
+}

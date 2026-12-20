@@ -74,7 +74,9 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     {localDay:data.from,mode:"pickup",step:"return_cart",total:2},
     {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"automatic",total:23},
     {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"chosen",total:5},
-    {localDay:data.from,mode:"delivery",step:"from_auto_pickup",total:4},
+    {localDay:data.from,mode:"delivery",step:"from_auto_pickup",total:4,selectorSource:"cart",serviceOptions:"both"},
+    {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"automatic",total:6,serviceOptions:"both"},
+    {localDay:data.from,mode:"pickup",step:"selector_open",pickupOrigin:"automatic",total:7,selectorSource:"cart",serviceOptions:"both"},
   ]);
   const panel=await screen.findByRole("region",{name:"Recuperación en Stripe"});
   expect(panel).toHaveTextContent("3 de 6");
@@ -96,7 +98,12 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     jest.useRealTimers();click.mockRestore();URL.createObjectURL=create;URL.revokeObjectURL=revoke;
   }
   const csv=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsText(blob);});
-  expect(csv).toContain('"Origen de la recogida"');
+  expect(csv).toContain('"Origen de la recogida";"Acceso al selector";"Disponibilidad al abrir"');
+  expect(csv).toContain('"Selector de modalidad";"Abrir selector";"";"7";"Automática";"Carrito";"Recogida y reparto"');
+  expect(csv).toContain('"Carta";"";"6";"Automática";"";"Recogida y reparto"');
+  expect(csv).toContain('"Carta";"";"23";"Automática";"";"Sin desglose"');
+  expect(csv).toContain('"Recogida automática → reparto";"";"4";"";"Carrito";"Recogida y reparto"');
+  expect(csv.trim().split(/\r?\n/).every(row=>row.split('";"').length===15)).toBe(true);
   expect(csv).toContain('"Cambios de modalidad";"Recogida automática → reparto";"";"4";""');
   expect(csv).toContain('"Acciones";"Carta";"";"23";"Automática"');
   expect(csv).toContain('"Acciones";"Carta";"";"5";"Elegida"');
@@ -198,4 +205,32 @@ test("pickup origins reconcile, switches respect complete days and never inflate
   expect(screen.getByText("Recogida automática → reparto").parentElement).toHaveTextContent("reparto1");
   expect(screen.queryByText("Reparto → recogida")).not.toBeInTheDocument();
   expect(screen.getByRole("table",{name:"Acciones por modalidad"})).toHaveTextContent("Añadidos——");
+});
+
+test("MET-05 separates availability and selector decisions without adding openings or blocks",async()=>{
+  const base={localDay:"2026-12-15",mode:"pickup",pickupOrigin:"automatic",total:1};
+  const choice={...base,selectorSource:"menu",serviceOptions:"both"};
+  const daily=[
+    {...base,step:"menu",total:9},
+    ...["both","single","catalog","unknown"].map((serviceOptions,i)=>({...base,serviceOptions,step:"menu",total:i+1})),
+    {...choice,step:"selector_open",total:8}, {...choice,step:"selector_cancel",total:2},
+    {...choice,step:"selector_same",total:3},
+    {localDay:base.localDay,step:"from_auto_pickup",mode:"delivery",selectorSource:"menu",serviceOptions:"both",total:3},
+    {...choice,step:"selector_open",selectorSource:"cart",localDay:data.from,total:4},
+  ];
+  renderCounts({daily,to:"2026-12-15",cutoff:"2026-12-15T23:00:00Z"});
+  const section=within(await screen.findByRole("region",{name:"Decisiones de modalidad"}));
+  expect(section.getByText("Solo recogida")).toHaveTextContent("Solo recogida2");
+  expect(section.getByText("Solo consulta")).toHaveTextContent("Solo consulta3");
+  expect(section.getByText("Sin verificar")).toHaveTextContent("Sin verificar4");
+  expect(section.getByText("Sin desglose")).toHaveTextContent("Sin desglose9");
+  expect(screen.getByText("Aperturas de carta",{selector:"div"})).toHaveTextContent("Aperturas de carta19");
+  expect(screen.getByRole("table",{name:"Origen de la recogida"})).toHaveTextContent("Aperturas de carta19");
+  expect(screen.queryByRole("table",{name:"Bloqueos por pantalla"})).toBeNull();
+  const row=section.getByRole("row",{name:/Carta · Recogida automática/});
+  expect(within(row).getAllByRole("cell").map(c=>c.textContent)).toEqual(["8","3","2","3"]);
+  expect(section.getByText("Carrito · Recogida automática")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Solo días completos (1)"));
+  expect(section.queryByText("Carrito · Recogida automática")).toBeNull();
+  expect(section.getByText("Carta · Recogida automática")).toBeInTheDocument();
 });

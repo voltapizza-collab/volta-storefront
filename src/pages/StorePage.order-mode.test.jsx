@@ -379,6 +379,8 @@ describe("MET-04 anonymous study", () => {
     fireEvent.click(shortcut());
     await waitFor(() => expect(shortcut()).toHaveAccessibleName("Cambiar a domicilio"));
     expect(switches().map(row => row.step)).toEqual(["from_auto_pickup","from_delivery"]);
+    expect(counts().filter(r=>r.step==="selector_open").map(r=>r.reason)).toEqual(["menu_both","menu_both"]);
+    expect(switches().map(r=>r.reason)).toEqual(["menu_both","menu_both"]);
     fireEvent.click(screen.getAllByRole("button", {name:"Abrir carrito"})[0]);
     await screen.findByRole("region", {name:"Modalidad del pedido"});
     expect(total()).toBe("20,00 €");
@@ -390,14 +392,18 @@ describe("MET-04 anonymous study", () => {
     render(<App />);
     fireEvent.click((await screen.findAllByRole('button', { name:'Abrir carrito' }))[0]);
     await waitFor(() => expect(counts()).toContainEqual(expect.objectContaining({step:'menu',mode:'pickup_auto'})));
+    expect(counts().filter(r=>r.step==="menu")).toEqual([expect.objectContaining({reason:"both"})]);
     await changeTo("pickup");
     expect(switches()).toEqual([]);
+    expect(counts().filter(r=>r.step.startsWith("selector_")).map(r=>[r.mode,r.step,r.reason])).toEqual([
+      ["pickup_auto","selector_open","cart_both"],["pickup_auto","selector_same","cart_both"],
+    ]);
     expect(counts()).toContainEqual(expect.objectContaining({step:"cart",mode:"pickup_user"}));
     await changeTo("delivery");
     await changeTo("pickup");
     expect(switches()).toEqual([
-      {studyId:23,partnerId:1,storeId:1,mode:"delivery",step:"from_chosen_pickup",reason:null},
-      {studyId:23,partnerId:1,storeId:1,mode:"pickup_user",step:"from_delivery",reason:null},
+      {studyId:23,partnerId:1,storeId:1,mode:"delivery",step:"from_chosen_pickup",reason:"cart_both"},
+      {studyId:23,partnerId:1,storeId:1,mode:"pickup_user",step:"from_delivery",reason:"cart_both"},
     ]);
     expect(sessions()).toHaveLength(0);
   }, 15000);
@@ -412,6 +418,10 @@ describe("MET-04 anonymous study", () => {
     await changeTo("delivery");
     await changeTo("delivery");
     expect(switches().map(r => r.step)).toEqual(["from_auto_pickup"]);
+    expect(counts().filter(r=>r.step.startsWith("selector_")).map(r=>[r.mode,r.step])).toEqual([
+      ["pickup_auto","selector_open"],["pickup_auto","selector_cancel"],
+      ["pickup_auto","selector_open"],["delivery","selector_open"],["delivery","selector_same"],
+    ]);
     expect(sessions()).toHaveLength(0);
   }, 15000);
 });

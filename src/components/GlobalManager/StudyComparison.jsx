@@ -9,6 +9,7 @@ const metrics = {
   submit: "Intentos de envío",
   rejected: "Avisos al enviar",
 };
+const number = n => n.toLocaleString("es-ES");
 const modes = {pickup:"Recogida", delivery:"Reparto", unknown:"Sin definir"};
 
 export const originLabels = {automatic:"Automática", chosen:"Elegida", unknown:"Sin identificar"};
@@ -18,6 +19,21 @@ export const changeLabels = {
   from_pickup:"Recogida sin identificar → reparto",
   from_delivery:"Reparto → recogida",
 };
+
+export const selectorLabels = {
+  selector_open:"Abrir selector", selector_same:"Mantener modalidad", selector_cancel:"Cancelar selección",
+};
+export const sourceLabels = {menu:"Carta", cart:"Carrito"};
+export const optionLabels = {
+  both:"Recogida y reparto", single:"Una modalidad", catalog:"Solo consulta",
+  unknown:"Sin verificar", legacy:"Sin desglose",
+};
+
+export function optionLabel(row) {
+  if (row.serviceOptions) return optionLabels[row.serviceOptions];
+  if (row.step === "menu" && row.pickupOrigin === "automatic") return optionLabels.legacy;
+  return "";
+}
 
 function metricFor({step, reason}) {
   if (!reason) return step;
@@ -48,7 +64,7 @@ function count(rows, mode, metric) {
 }
 
 function ModeDetails({rows, mode}) {
-  const pickup = rows.filter(r => r.mode === "pickup" && !changeLabels[r.step]);
+  const pickup = rows.filter(r => r.mode === "pickup" && !changeLabels[r.step] && !selectorLabels[r.step]);
   const changes = rows.filter(r => changeLabels[r.step]);
   const origins = Object.keys(originLabels).filter(key =>
     key !== "unknown" || pickup.some(r => !r.pickupOrigin));
@@ -86,6 +102,57 @@ function ModeDetails({rows, mode}) {
   </div>;
 }
 
+const decisions = {selector_open:"Abrir", selector_same:"Mantener", selector_cancel:"Cancelar", changed:"Cambiar"};
+const switchOrigins = {from_delivery:"delivery", from_auto_pickup:"automatic", from_chosen_pickup:"chosen", from_pickup:"unknown"};
+
+function IntentDetails({ rows, mode }) {
+  const openings = rows.filter(r => r.step === "menu" && r.pickupOrigin === "automatic" && !r.reason);
+  const groups = new Map();
+  for (const r of rows) {
+    if (!r.selectorSource || (!selectorLabels[r.step] && !changeLabels[r.step])) continue;
+    // Changes retain the MET-04 destination filter. Group by origin of
+    // the decision here, even when pickup was automatic before confirmation.
+    const from = changeLabels[r.step]
+      ? switchOrigins[r.step]
+      : r.mode === "pickup" ? r.pickupOrigin || "unknown" : "delivery";
+    const key = [r.selectorSource, from, r.serviceOptions].join("/");
+    const group = groups.get(key) || { source:r.selectorSource, from, options:r.serviceOptions,
+      selector_open:0, selector_same:0, selector_cancel:0, changed:0 };
+    group[changeLabels[r.step] ? "changed" : r.step] += r.total;
+    groups.set(key,group);
+  }
+  return <section className="study-intent" aria-label="Decisiones de modalidad">
+    {mode !== "delivery" && <>
+      <h4>¿Qué opciones había al abrir en recogida automática?</h4>
+      <p>Disponibilidad de la sucursal al abrir la carta, incluida la programación. La cobertura de una dirección se comprueba después.</p>
+      <div className="study-options">{Object.entries(optionLabels).map(([key,title]) => {
+        const items = openings.filter(r => (r.serviceOptions || "legacy") === key);
+        const total = items.reduce((n,r) => n+r.total,0);
+        return (total || (openings.some(r=>r.serviceOptions) && ["both","single","catalog"].includes(key))) ?
+          <div key={key}>{key === "single" ? "Solo recogida" : title}<b>{number(total)}</b></div> : null;
+      })}</div>
+      {!openings.length && <small>Sin aperturas automáticas en este periodo.</small>}
+      {openings.some(r=>!r.serviceOptions) && <small>Las aperturas sin desglose conservan su clasificación original.</small>}
+    </>}
+    <h4>Decisiones en el selector</h4>
+    <p>Se cuenta el acceso desde la carta o el carrito. Mantener confirma la misma modalidad. Cancelar indica una vuelta explícita sin confirmar.</p>
+    {groups.size ? <>
+      <div className="study-selector-table">
+        <table className="study-blocks" aria-label="Decisiones por acceso y modalidad inicial">
+          <thead><tr><th>Acceso y modalidad inicial</th>{Object.values(decisions).map(title=><th key={title}>{title}</th>)}</tr></thead>
+          <tbody>{Array.from(groups.entries()).sort(([a],[b])=>a.localeCompare(b)).map(([key,g])=>
+            <tr key={key}>
+              <th scope="row">{sourceLabels[g.source]} · {g.from === "delivery" ? "Reparto" : "Recogida " + originLabels[g.from].toLowerCase()}
+                <small>{optionLabels[g.options]}</small></th>
+              {Object.entries(decisions).map(([k,title])=><td key={k} data-title={title}>{number(g[k])}</td>)}
+            </tr>)}</tbody>
+        </table>
+      </div>
+      <small>Los cambios se filtran por modalidad y sucursal de llegada. Los accesos anteriores sin desglose solo figuran en los totales generales. Las acciones pueden repetirse o caer en días distintos. La diferencia entre columnas no indica abandonos.</small>
+    </> : <small>Sin decisiones con acceso identificado en este periodo.</small>}
+  </section>;
+}
+
 export default function StudyComparison({data, mode}) {
   const [selected, select] = useState("minimum");
   const [fullOnly, toggle] = useState(false);
@@ -93,7 +160,7 @@ export default function StudyComparison({data, mode}) {
   const complete = days.filter(d => !d.partial);
   const visible = fullOnly ? complete : days;
   const rows = data.daily.filter(r => visible.some(d => d.key === r.localDay));
-  const actions = rows.filter(r => !changeLabels[r.step]);
+  const actions = rows.filter(r => !changeLabels[r.step] && !selectorLabels[r.step]);
   const columns = mode ? [mode] : ["pickup","delivery"];
   if (!mode && data.daily.some(r => !r.mode && metrics[metricFor(r)])) columns.push("unknown");
   const header = title => <thead><tr><th scope="col">{title}</th>
@@ -133,5 +200,6 @@ export default function StudyComparison({data, mode}) {
       </div>
     </div>
     <ModeDetails rows={rows} mode={mode} />
+    <IntentDetails rows={rows} mode={mode} />
   </section>;
 }

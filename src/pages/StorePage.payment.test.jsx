@@ -266,7 +266,7 @@ test("browser Back checks the saved attempt and the CTA resumes exactly that che
   expect(attempt).toMatch(/^[a-f0-9]{64}$/);
   expect(getAttempt().attemptKey).toBe(attempt);
   expect(JSON.stringify(getAttempt())).not.toMatch(/612345678|cs_test|Margherita/);
-  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/status", { partnerId: 1, storeId: 1, attemptKey: attempt });
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/status", { partnerId: 1, storeId: 1, attemptKey: attempt, measureRecovery: true });
   const resume = await button("Retomar pago");
   fireEvent.click(resume);
   fireEvent.click(resume);
@@ -459,4 +459,13 @@ test.each(["PENDING","OPEN","UNSTARTED"])("an unconfirmed close (%s) keeps the o
   expect(getAttempt()).toMatchObject({attemptKey:key,active:true});
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   expect(checkoutCalls()).toHaveLength(1);
+});
+
+test("excluded browser can review a failed payment without enrolling on status or resume",async()=>{
+  localStorage.setItem("volta-study:off:1","1");
+  await returnFromStripe(status("OPEN",{paymentMethod:"card",paymentFailed:true}));
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/status",expect.objectContaining({measureRecovery:false}));
+  fireEvent.click(await button("Probar otra tarjeta"));
+  await waitFor(()=>expect(window.location.hash).toBe("#same"));
+  expect(api.post).toHaveBeenCalledWith("/api/checkout/session/resume",expect.objectContaining({measureRecovery:false}));
 });

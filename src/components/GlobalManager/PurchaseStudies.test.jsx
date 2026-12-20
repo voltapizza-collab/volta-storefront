@@ -68,7 +68,16 @@ function withReport(stats, daily = data.daily) {
 }
 
 test("Stripe report separates same session, new attempt, cash and incomplete windows, including CSV",async()=>{
-  withReport(recovery, [
+  withReport({...recovery,retries:{
+    retried:6,same:3,changed:2,unknown:1,stripeRetries:5,newSessions:1,recoveredAfterChange:1,
+    resumedUnconfirmed:1,failureObserved:2,recoveredAfterFailure:1,expired:2,unknownCause:4,
+    paths:[
+      {from:"card",to:"card",kind:"same",purchases:3,stripe:2,cash:0,unresolved:1,pending:0},
+      {from:"card",to:"klarna",kind:"changed",purchases:1,stripe:1,cash:0,unresolved:0,pending:0},
+      {from:"card",to:"cash",kind:"changed",purchases:1,stripe:0,cash:1,unresolved:0,pending:0},
+      {from:"unknown",to:"unknown",kind:"unknown",purchases:1,stripe:0,cash:0,unresolved:0,pending:1},
+    ],
+  }}, [
     {localDay:data.from,mode:"pickup",step:"submit",total:9},
     {localDay:data.from,mode:"pickup",step:"submit",reason:"technical",total:7},
     {localDay:data.from,mode:"pickup",step:"return_cart",total:2},
@@ -84,6 +93,10 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
   expect(panel).toHaveTextContent("50 %");
   expect(panel).toHaveTextContent("2 de 4 con 24 h completas");
   expect(panel).toHaveTextContent("Confirmadas en efectivo1");
+  expect(panel).toHaveTextContent("2Con cambio de método");
+  expect(panel).toHaveTextContent("Causa desconocida4");
+  expect(panel).toHaveTextContent("Reintentos observados en Stripe5");
+  expect(screen.getByRole("table",{name:"Resultado por método solicitado"})).toHaveTextContent("Tarjeta → Klarna");
   const create = URL.createObjectURL, revoke=URL.revokeObjectURL;
   let blob;
   URL.createObjectURL=b=>{blob=b;return "blob:test";};
@@ -114,12 +127,17 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
   expect(csv).toContain('"Recuperadas en Stripe";"";"3"');
   expect(csv).toContain('"Tasa de recuperación en Stripe (%)";"";"50"');
   expect(csv).toContain('"Confirmadas en efectivo";"";"1"');
+  expect(csv).toContain('"Reintentos · 24 h";"Con cambio de método";"";"2"');
+  expect(csv).toContain('"Método solicitado · 24 h · Tarjeta → Klarna";"Stripe";"";"1"');
+  expect(csv).toContain('"Método solicitado · 24 h · Tarjeta → Efectivo";"Stripe";"";"0"');
+  expect(csv).toContain('"Método solicitado · 24 h · Desconocido → Desconocido";"En curso";"";"1"');
 });
 
 test("incomplete 24 hour windows do not show zero percent and changing filters requests a new report",async()=>{
   withReport({...recovery,rate:null,mature:0,matureStripe:0,incomplete:6,unresolved:0});
   expect(await screen.findByText(/Aún no hay compras con 24 h/)).toBeInTheDocument();
   expect(screen.queryByText("0 %")).not.toBeInTheDocument();
+  expect(screen.queryByText("Reintentos y cambios de método")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Modalidad"),{target:{value:"delivery"}});
   await waitFor(()=>expect(api.get.mock.calls.at(-1)[1].params).toEqual({mode:"delivery"}));
   await screen.findByText("Recuperación en Stripe");

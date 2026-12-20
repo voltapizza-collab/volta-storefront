@@ -219,6 +219,46 @@ const recoveryLabels = {
   unresolved: "Sin confirmación en 24 h", incomplete: "Con menos de 24 h de seguimiento", rate: "Tasa de recuperación en Stripe (%)",
 };
 
+const retryLabels = {
+  retried: "Compras con reintento", same: "Mismo método", changed: "Con cambio de método",
+  unknown: "Método sin determinar", stripeRetries: "Reintentos observados en Stripe", newSessions: "Nuevas sesiones de Stripe",
+  recoveredAfterChange: "Recuperadas en Stripe tras cambiar",
+  resumedUnconfirmed: "Reanudadas sin confirmar en 24 h",
+  failureObserved: "Con fallo de pago observado", recoveredAfterFailure: "Recuperadas en Stripe tras un fallo",
+  expired: "Con sesión vencida o cerrada", unknownCause: "Causa desconocida",
+};
+const methods = { card:"Tarjeta", klarna:"Klarna", cash:"Efectivo", unknown:"Desconocido" };
+const outcomes = { stripe:"Stripe", cash:"Efectivo", unresolved:"Sin confirmar", pending:"En curso" };
+const pathTitle = p => methods[p.from] + " → " + methods[p.to] +
+  (p.kind === "changed" && p.from === p.to ? " (con cambio intermedio)" :
+    p.kind === "unknown" && p.from === p.to && p.from !== "unknown" ? " (secuencia incompleta)" : "");
+
+function PaymentRetries({stats}) {
+  const r = stats.retries;
+  if (!r) return null;
+  return <div className="study-retries">
+    <h4>Reintentos y cambios de método</h4>
+    <div className="study-options">{["retried","same","changed","unknown"].map(k =>
+      <div key={k}><b>{number(r[k])}</b>{retryLabels[k]}</div>)}</div>
+    {r.paths.length > 0 && <>
+      <div className="study-selector-table">
+        <table className="study-blocks" aria-label="Resultado por método solicitado">
+          <thead><tr><th scope="col">Primer método → último</th>
+            {Object.entries(outcomes).map(([k,label])=><th key={k} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{r.paths.map(p=><tr key={[p.from,p.to,p.kind].join(":")}>
+            <th scope="row">{pathTitle(p)}<small>{number(p.purchases)} {p.purchases === 1 ? "compra" : "compras"}</small></th>
+            {Object.entries(outcomes).map(([k,label])=><td key={k} data-title={label}>{number(p[k])}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <small>«Sin confirmar» indica 24 h sin confirmación. «En curso» indica que faltan horas de seguimiento y aún no hay confirmación.</small>
+    </>}
+    <dl>{["stripeRetries","newSessions","resumedUnconfirmed","recoveredAfterChange","recoveredAfterFailure","failureObserved","unknownCause","expired"].map(k =>
+      <div key={k}><dt>{retryLabels[k]}</dt><dd>{number(r[k])}</dd></div>)}</dl>
+    <small>Una compra puede tener varias sesiones. Una sesión cerrada o vencida también puede tener un fallo. Sin evidencia del fallo, la causa figura como desconocida.</small>
+  </div>;
+}
+
 function PaymentRecovery({stats}) {
   if (!stats) return <p role="status">La medición de recuperación en Stripe aún no está disponible en este servidor.</p>;
   const { interrupted, mature, rate } = stats;
@@ -246,9 +286,15 @@ function PaymentRecovery({stats}) {
         </div>
         <dl>{["resumed","cash","unresolved","incomplete"].map(k =>
           <div key={k}><dt>{recoveryLabels[k]}</dt><dd>{number(stats[k])}</dd></div>)}</dl>
+        <PaymentRetries stats={stats} />
       </>}
     <details><summary>Cómo se cuentan las compras</summary>
       <p>Se cuenta una vez cada compra al retomar o cerrar una sesión, o cuando Stripe comunica que ha vencido o fallado. Una consulta de estado o un pago pendiente por sí solos no cuentan.</p>
+      {stats.retries && <>
+        <p>Contamos una compra con reintento si se reanuda el pago, se abre otra sesión enlazada o se confirma en efectivo. Para los reintentos en Stripe se suma cada sesión nueva enlazada y la primera reanudación aceptada por sesión. Volta no ve cada intento dentro de Stripe.</p>
+        <p>Se compara el método solicitado en Volta. Otra tarjeta sigue siendo tarjeta. Volver al método inicial tras probar otro también cuenta como cambio. Recuperar la compra después de cambiar no demuestra que el cambio causara el pago.</p>
+        <p>Los fallos se cuentan cuando Stripe los comunica. Los registros anteriores pueden carecer de esta señal. Un fallo observado puede ir seguido de un pago confirmado.</p>
+      </>}
       <p>El periodo y la modalidad corresponden a la primera interrupción. Se siguen sus reintentos en la misma sucursal durante 24 horas, hasta el cierre del estudio. Una compra puede terminar después del último día elegido.</p>
       <p>Solo un pago confirmado en Stripe cuenta como recuperación. Reanudar el pago no garantiza el cobro. El efectivo se muestra aparte. La tasa excluye las compras con menos de 24 horas observadas, aunque ya se hayan recuperado.</p>
     </details>
@@ -270,6 +316,16 @@ function download(data,partner,study,filters) {
   if (data.recovery) {
     for (const [k,label] of Object.entries(recoveryLabels)) {
       rows.push([...scope,"",mode,"Recuperación Stripe · 24 h",label,"",data.recovery[k] ?? ""]);
+    }
+    const retries = data.recovery.retries;
+    if (retries) {
+      for (const [k,label] of Object.entries(retryLabels))
+        rows.push([...scope,"",mode,"Reintentos · 24 h",label,"",retries[k]]);
+      for (const path of retries.paths) {
+        const group = "Método solicitado · 24 h · " + pathTitle(path);
+        for (const [k,label] of Object.entries({purchases:"Compras",...outcomes}))
+          rows.push([...scope,"",mode,group,label,"",path[k]]);
+      }
     }
   }
   const c = data.consented;

@@ -1,4 +1,4 @@
-import { storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
+import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
 import useCartStudy from "../components/Storefront/useCartStudy";
 import { minimumOptions } from "../utils/minimumOptions";
 import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
@@ -3177,7 +3177,15 @@ function StorefrontSession() {
     setAvailability(null);
     refreshAvailability().catch(() => {});
   }), [availability, refreshAvailability]);
-  const immediateServiceAvailable = !availabilityError && availability?.serviceOpen && availability.acceptingOrders;
+  const storePaused = isStorePaused(availability || store);
+  useEffect(() => {
+    if (storePaused && (cashConfirmationOpen || checkoutProfileOpen)) {
+      setCashConfirmationOpen(false);
+      setCheckoutProfileOpen(false);
+      setCartOpen(true);
+    }
+  }, [storePaused, cashConfirmationOpen, checkoutProfileOpen]);
+  const immediateServiceAvailable = !storePaused && !availabilityError && availability?.serviceOpen && availability.acceptingOrders;
   const immediateServiceLabel = useMemo(() =>
     availabilityError ? "" : serviceClosingLabel(availability), [availability, availabilityError]);
   const scheduleDays = availability?.days || [];
@@ -4367,7 +4375,7 @@ function StorefrontSession() {
     return methods;
   }, [cashPaymentEnabled, onlinePaymentMethods, paymentPolicySettings, store?.id, currency]);
   const recoveryAlternatives = recovery?.status === "open" && recovery.same && cart.length &&
-    availability?.acceptingOrders && !availabilityError
+    !storePaused && availability?.acceptingOrders && !availabilityError
     ? availablePaymentMethods.filter(method => method.ready && method.id !== recovery.method &&
         (method.id === "cash" || onlinePaymentMethods.includes(method.id)))
     : [];
@@ -4676,6 +4684,12 @@ function StorefrontSession() {
         setCartOpen(true);
         return;
       }
+      if (isStorePaused(latestAvailability)) {
+        track("checkout", "service");
+        setCheckoutMessage("");
+        setCartOpen(true);
+        return;
+      }
       if (!latestAvailability?.acceptingOrders) {
         track("checkout", "service");
         setCheckoutMessage(latestAvailability?.status === "hours_missing"
@@ -4967,7 +4981,16 @@ function StorefrontSession() {
         setCheckoutMessage(messages.customer_profile_required);
         return;
       }
-      if (err.response?.data?.availability) setAvailability(err.response.data.availability);
+      if (err.response?.data?.availability) {
+        ++availabilityRequestRef.current;
+        setAvailability(err.response.data.availability);
+        setAvailabilityError("");
+        if (errorCode === "store_paused") {
+          setCheckoutMessage("");
+          setCartOpen(true);
+          return;
+        }
+      }
       const quotedDelivery = err.response?.data?.deliveryQuote;
       if (errorCode === "delivery_price_changed" && quotedDelivery && Number.isFinite(Number(quotedDelivery.deliveryFee)) && Number(quotedDelivery.deliveryFee) >= 0) {
         setDeliveryQuoteUpdate({ key: deliverySelectionKey, quote: { ...quotedDelivery, deliveryFee: Number(quotedDelivery.deliveryFee) } });
@@ -5765,7 +5788,7 @@ function StorefrontSession() {
 
   const explicitOrderMode = String(orderSelection?.serviceMode || "").toLowerCase();
   const directDeliveryGateRequired =
-    storeAllowsDelivery(store) &&
+    !storePaused && storeAllowsDelivery(store) &&
     !storeAllowsPickup(store) &&
     explicitOrderMode !== "delivery";
   // A payment return is not a new visit. The customer may start another cart without reloading.
@@ -5775,8 +5798,9 @@ function StorefrontSession() {
     (viewingProduct || (checkoutConfirmed ? cart.length > 0 : !paymentReturn)));
   useFunnelStep(track, "terms", visibleStore && !termsAccepted);
   const measuring = visibleStore && termsAccepted;
-  const cartBlock = availability?.acceptingOrders === false || serviceModeIssue ? "service" :
+  const cartBlock = storePaused || availability?.acceptingOrders === false || serviceModeIssue ? "service" :
     cartBelowMinimumPayment ? "minimum" : couponBlocksPayment && !couponNeedsValidation ? "coupon" : null;
+  const scheduleButtonVisible = !storePaused && isStorefrontButtonVisible("scheduleOrder");
   const catalogStep = directDeliveryGateRequired ? "destination" : "menu";
   useCatalogStep(catalog, catalogStep, measuring, serviceContext);
   const cartStudy = useCartStudy(catalog, {
@@ -5827,6 +5851,7 @@ function StorefrontSession() {
     ? startServiceMode => changeOrderMode({ startServiceMode })
     : undefined;
   const renderStoreInfoTicker = ({ compact = false } = {}) => {
+    if (storePaused) return null;
     const serviceMode = getStoreServiceMode(store, orderSelection);
     const destination = serviceMode === "delivery"
       ? [orderSelection?.deliveryAddress || orderSelection?.deliveryResolution?.formattedAddress || sfText("Dirección pendiente"), orderSelection?.deliveryAddressLine2].filter(Boolean).join(", ")
@@ -5846,7 +5871,7 @@ function StorefrontSession() {
 
   // eslint-disable-next-line no-unused-vars
   const renderScheduleButton = () =>
-    isStorefrontButtonVisible("scheduleOrder") ? (
+    scheduleButtonVisible ? (
       <button
         type="button"
         className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
@@ -5878,7 +5903,7 @@ function StorefrontSession() {
   );
 
   const renderScheduleButtonSafe = () =>
-    isStorefrontButtonVisible("scheduleOrder") ? (
+    scheduleButtonVisible ? (
       <button
         type="button"
         className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
@@ -5955,7 +5980,7 @@ function StorefrontSession() {
     {isStorefrontButtonVisible("coupons") && <button type="button" onClick={() => navigate(`/${partnerSlug}/coupons`, { state: { returnToStorePath: `/${partnerSlug}/${storeSlug}` } })}>{hasDeliveryFreeCouponAvailable ? sfText("Cupones · Envío gratis") : sfText("Cupones")}</button>}
     {isStorefrontButtonVisible("halfAndHalf") && <button type="button" onClick={openHalfModal}>{sfText("Mitad y mitad")}</button>}
     {isStorefrontButtonVisible("customPizza") && <button type="button" onClick={openCustomModal}>{sfText("Arma tu pizza")}</button>}
-    {isStorefrontButtonVisible("scheduleOrder") && <button type="button" onClick={() => setScheduleOpen(true)}>{sfText("Programar pedido")}</button>}
+    {scheduleButtonVisible && <button type="button" onClick={() => setScheduleOpen(true)}>{sfText("Programar pedido")}</button>}
     {isStorefrontButtonVisible("call") && phoneHref && <a href={phoneHref}>{sfText("Llamar al restaurante")}</a>}
   </CatalogTools>;
 
@@ -6032,7 +6057,7 @@ function StorefrontSession() {
 
           <div className="lsf-top__actions">
             {renderStoreInfoTicker()}
-            {isStorefrontButtonVisible("scheduleOrder") && (
+            {scheduleButtonVisible && (
               <button
                 type="button"
                 className={`lsf-schedulebtn ${scheduledOrderLabel ? "has-schedule" : ""}`}
@@ -6431,7 +6456,7 @@ function StorefrontSession() {
         <div className="sf-stickyFooter">
           {isCommercialMode ? (
             <>
-              {isStorefrontButtonVisible("scheduleOrder") && (
+              {scheduleButtonVisible && (
                 <button
                   type="button"
                   className={`sf-footerNavItem sf-footerNavItem--schedule ${
@@ -6535,7 +6560,7 @@ function StorefrontSession() {
             </>
           ) : (
             <>
-          {isStorefrontButtonVisible("scheduleOrder") && (
+          {scheduleButtonVisible && (
             <button
               type="button"
               className={`sf-engineBottomBtn sf-engineBottomBtn--scheduleDock ${
@@ -6987,6 +7012,9 @@ function StorefrontSession() {
               </button>
             </div>
 
+            {storePaused && !checkoutConfirmed && (
+              <StoreAvailabilityNotice availability={availability} />
+            )}
             {checkoutMessage && (
               <div role="status" ref={deliveryAlertRef} tabIndex={deliveryNeedsReview ? -1 : undefined} className={`sf-reservationMessage ${
                 checkoutConfirmed
@@ -6996,7 +7024,7 @@ function StorefrontSession() {
                   : ""
               }`}>
                 {checkoutMessage}
-                {deliveryNeedsReview && (
+                {!storePaused && deliveryNeedsReview && (
                   <div className="sf-deliveryReviewActions">
                     <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
                       onClick={() => changeOrderMode({ startServiceMode: "delivery", reviewDelivery: true })}>
@@ -7023,7 +7051,7 @@ function StorefrontSession() {
               <div className="sf-cartActions sf-cartActions--confirmation sf-cartActions--recovery" aria-live="polite">
                 {recovery.status === "open" ? (
                   <>
-                    {cart.length > 0 && recovery.same && onlinePaymentMethods.includes(recovery.method) && (
+                    {!storePaused && cart.length > 0 && recovery.same && onlinePaymentMethods.includes(recovery.method) && (
                       <button type="button" className="sf-primaryBtn" disabled={checkoutLoading}
                         onClick={() => startCheckout(recovery.method, null, { resume: true })}>
                         {checkoutLoading ? sfText("Preparando tu pago...") :
@@ -7212,7 +7240,7 @@ function StorefrontSession() {
                     <span>{sfText("Total")}</span>
                     <strong>{formatMoney(cartTotal, currency)}</strong>
                   </div>
-                  {cartBelowMinimumPayment && (
+                  {!storePaused && cartBelowMinimumPayment && (
                     <div className="sf-cartMinimumNotice">
                       {sfText("Pedido mínimo")} {formatMoney(minimumPaymentAmount, currency)} {sfText("en productos, después de descuentos y sin portes. Faltan")} {formatMoney(minimumPaymentMissing, currency)}.
                       {suggestions.length > 0 && (
@@ -7242,8 +7270,8 @@ function StorefrontSession() {
                       <button type="button" className="sf-secondaryBtn" onClick={removeCouponFromCart}>{sfText("Quitar cupón")}</button>
                     </div>
                   )}
-                  {renderOrderConfirmation()}
-                  <div className="sf-cartPaymentPanel">
+                  {!storePaused && renderOrderConfirmation()}
+                  {!storePaused && <div className="sf-cartPaymentPanel">
                     {selectedCheckoutPaymentMode !== "cash" && <p className="sf-paymentCollector">{sfText("Cobro gestionado por")} {partner?.paymentCollector?.displayName || "Volta Pizza"}.</p>}
                     <div className="sf-cartPaymentHead">
                       <span>{sfText("Método de pago")}</span>
@@ -7289,22 +7317,22 @@ function StorefrontSession() {
                         </button>
                       )}
                     </div>
-                  </div>
-                  <p role="status">{availability?.status === "hours_missing"
+                  </div>}
+                  <p role="status">{storePaused
+                    ? sfText("Conservamos tu carrito. Podrás pedir cuando se reanude el servicio.")
+                    : availability?.status === "hours_missing"
                     ? sfText("Esta tienda aún no tiene horarios disponibles. Puedes seguir consultando la carta; conservamos tu carrito.")
                     : availability?.acceptingOrders === false
                     ? sfText("La tienda ha cerrado los pedidos online temporalmente.")
                     : scheduledOrderLabel || (scheduledAt
                     ? sfText("La fecha programada ya no está disponible. Elige otra franja.")
                     : availability?.requiresSchedule
-                    ? availability?.operationsPaused
-                      ? sfText("Servicio inmediato en pausa. Puedes pedir programando fecha y hora.")
-                      : sfText("Fuera del horario de servicio. Elige fecha y hora para tu pedido programado antes de pagar.")
+                    ? sfText("Fuera del horario de servicio. Elige fecha y hora para tu pedido programado antes de pagar.")
                     : availabilityError ? sfText("Disponibilidad sin confirmar")
                     : !availability ? sfText("Comprobando disponibilidad…")
                     : immediateServiceLabel || sfText("Pedido para el servicio actual"))}</p>
-                  {scheduledAt && availability?.acceptingOrders && !availabilityError &&
-                    (availability.requiresSchedule || isStorefrontButtonVisible("scheduleOrder")) && (
+                  {!storePaused && scheduledAt && availability?.acceptingOrders && !availabilityError &&
+                    (availability.requiresSchedule || scheduleButtonVisible) && (
                     <button type="button" className="sf-secondaryBtn" disabled={checkoutLoading}
                       onClick={() => setScheduleOpen(true)}>{sfText("Cambiar hora")}</button>
                   )}
@@ -7314,16 +7342,16 @@ function StorefrontSession() {
                       type="button"
                       className="sf-primaryBtn sf-cartCheckoutBtn"
                       onClick={() => { track("checkout"); startCheckout(selectedCheckoutPaymentMode); }}
-                      disabled={availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
+                      disabled={storePaused || availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
-                      {availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
+                      {storePaused ? sfText("Pizzería en pausa") : availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
                     </button>
-                    {!cartBelowMinimumPayment && <button
+                    {(storePaused || !cartBelowMinimumPayment) && <button
                       type="button"
                       className="sf-cartContinueBtn"
                       onClick={leaveCart}
                     >
-                      {sfText("Seguir comprando")}
+                      {storePaused ? sfText("Ver carta") : sfText("Seguir comprando")}
                     </button>}
                   </div>
                 </div>

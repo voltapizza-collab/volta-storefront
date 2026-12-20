@@ -706,7 +706,7 @@ export default function CouponGallery({ partner }) {
   const selectedStore = useMemo(() => {
     const stores = Array.isArray(partner?.stores) ? partner.stores : [];
     const availableStores = stores.filter(
-      (store) => store?.slug && store.active !== false && store.acceptingOrders !== false
+      (store) => store?.slug && store.active !== false && store.acceptingOrders !== false && !store.operationsPaused && store.orderStatus !== "paused"
     );
     return availableStores.find((store) => `/${partner.slug}/${store.slug}` === stateStorePathname)
       || availableStores[0]

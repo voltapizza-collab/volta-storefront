@@ -1,6 +1,6 @@
 import { buildBrandThemeStyle } from "../constants/branding";
 import { suggestDeliveryAddress } from "../utils/suggestDeliveryAddress";
-import { storeAllowsPickup, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
+import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
 import { useFunnel, useFunnelStep } from "../components/Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { readRecentStores, rememberStore } from "../utils/recentStores";
@@ -266,6 +266,9 @@ function PartnerOrderSession() {
   }, [pickupCities, pickupCityFilter, pickupStores]);
 
   const closedCopy = useMemo(() => {
+    if (partner?.stores?.some(store => store.active !== false && (!currentStoreSlug || store.slug === currentStoreSlug) && isStorePaused(store))) {
+      return { title: sfText("Pizzería en pausa"), body: sfText("Ahora no aceptamos pedidos inmediatos ni programados. Vuelve más tarde.") };
+    }
     if (currentStoreUnavailable) return {
       title: sfText("Tienda cerrada"),
       body: sfText("Esta tienda no admite pedidos online en este momento. Tu carrito se conserva y no se cambiará a otra tienda."),
@@ -281,7 +284,7 @@ function PartnerOrderSession() {
       title: sfText("Cerrado"),
       body: sfText("La recepción de pedidos online está cerrada temporalmente. Vuelve más tarde."),
     };
-  }, [partner, currentStoreUnavailable]);
+  }, [partner, currentStoreUnavailable, currentStoreSlug]);
 
   const singleServiceCopy = useMemo(() => {
     if (singleServiceMode === "delivery") {

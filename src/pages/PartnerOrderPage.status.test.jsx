@@ -25,7 +25,12 @@ test('no enabled store explains preparation', async () => {
   await show([]);
   expect(screen.getByText('En preparación')).toBeInTheDocument();
 });
-test.each(['paused', 'outside_hours'])('keeps scheduled entry for %s stores', async orderStatus => {
+test('pause blocks new orders even when reception is enabled', async () => {
+  await show([{ id: 12, slug: 'central', active: true, acceptingOrders: true, orderStatus: 'paused' }]);
+  expect(screen.getByText('Pizzería en pausa')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Recoger/ })).toBeNull();
+});
+test.each(['outside_hours'])('keeps scheduled entry for %s stores', async orderStatus => {
   await show([{ id: 12, slug: 'central', active: true, acceptingOrders: true, orderStatus, pickupEnabled: true, deliveryEnabled: false }]);
   expect(screen.getByRole('button', { name: /Recoger/ })).toBeInTheDocument();
   expect(screen.queryByText('Cerrado')).not.toBeInTheDocument();

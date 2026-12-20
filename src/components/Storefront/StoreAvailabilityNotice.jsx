@@ -1,3 +1,4 @@
+import { isStorePaused } from "../../utils/storefrontServiceModes";
 import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 import { useEffect, useState } from "react";
 import api from "../../services/api";
@@ -34,6 +35,7 @@ export function availabilityCopy(availability, error) {
   if (error) return { title: sfText("Disponibilidad sin confirmar"), detail: sfText("No pudimos comprobar los horarios. Vuelve a intentarlo.") };
   if (!availability || typeof availability.serviceOpen !== "boolean") return { title: sfText("Comprobando disponibilidad…"), detail: "" };
   if (availability.status === "hours_missing") return { title: sfText("Horario pendiente de confirmar"), detail: sfText("Esta tienda aún no tiene horarios disponibles. Puedes consultar la carta; los pedidos están deshabilitados.") };
+  if (isStorePaused(availability)) return { title: sfText("Pizzería en pausa"), detail: sfText("Ahora no aceptamos pedidos inmediatos ni programados. Vuelve más tarde.") };
   if (availability.acceptingOrders === false) return { title: sfText("Pedidos online cerrados"), detail: sfText("Esta tienda no admite pedidos online en este momento.") };
   if (availability.serviceOpen) return { title: sfText("Disponible ahora"), detail: serviceClosingLabel(availability) || sfText("Puedes pedir para ahora.") };
   const nextSlot = (availability.days || []).flatMap(day => day.slots || [])
@@ -48,7 +50,7 @@ export function availabilityCopy(availability, error) {
     } catch { /* Do not invent a local time if the server timezone is invalid. */ }
   }
   return {
-    title: availability.operationsPaused ? sfText("Pedidos para ahora en pausa") : sfText("Fuera de horario"),
+    title: sfText("Fuera de horario"),
     detail: nextLabel ? sfText("Puedes programar desde {} ({}).", nextLabel, availability.timeZone)
       : sfText("No hay horarios disponibles para programar. Puedes consultar la carta."),
   };
@@ -60,7 +62,7 @@ export function StoreAvailabilityNotice({ availability, error, storeName, onRetr
     {storeName && <span className="sf-availabilityNotice__store">{storeName}</span>}
     <strong>{copy.title}</strong>
     {copy.detail && <span>{copy.detail}</span>}
-    {scheduledLabel && <span className="sf-availabilityNotice__schedule">{scheduledLabel}</span>}
+    {scheduledLabel && !isStorePaused(availability) && <span className="sf-availabilityNotice__schedule">{scheduledLabel}</span>}
     {error && onRetry && <button type="button" onClick={onRetry}>{sfText("Reintentar disponibilidad")}</button>}
   </div>;
 }

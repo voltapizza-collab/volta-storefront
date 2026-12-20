@@ -314,9 +314,19 @@ test('changing mode in a closed store never redirects to another open store and 
   expect(mockNavigate).toHaveBeenCalledWith('/test/vigo', expect.objectContaining({ state: expect.objectContaining({ checkoutResume }) }));
 });
 
+test('a paused branch keeps its cart and does not redirect to an open branch', async () => {
+  await show([ourense, { ...vigo, orderStatus: 'paused', operationsPaused: true }], {
+    orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] },
+  });
+  expect(screen.getByText('Pizzería en pausa')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Volver al carrito' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Enviar a casa/ })).toBeNull();
+  expect(mockNavigate).not.toHaveBeenCalled();
+});
+
 test('delivery from an existing cart is scoped to its store and rejects a different branch response', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
-  await show([ourense, { ...vigo, orderStatus: 'paused', operationsPaused: true }], {
+  await show([ourense, { ...vigo, orderStatus: 'outside_hours' }], {
     orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] },
   });
   fireEvent.click(screen.getByRole('button', { name: /Enviar a casa/ }));

@@ -1,3 +1,4 @@
+import { isStorePaused } from "../../utils/storefrontServiceModes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 
@@ -8,7 +9,7 @@ export default function OrderScheduleDialog({
 }) {
   const [draft, setDraft] = useState(confirmed);
   const [date, setDate] = useState("");
-  const enabled = availability?.acceptingOrders && !error;
+  const enabled = !isStorePaused(availability) && availability?.acceptingOrders && !error;
   const days = (availability?.days || []).map(day => ({
     ...day,
     slots: day.slots.filter(slot => Date.parse(slot.scheduledFor) > now.getTime()),
@@ -47,12 +48,12 @@ export default function OrderScheduleDialog({
         <div className="sf-schedule">
           <p>{availability?.status === "hours_missing"
             ? sfText("Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta.")
+            : isStorePaused(availability)
+            ? sfText("Ahora no aceptamos pedidos inmediatos ni programados. Vuelve más tarde.")
             : availability?.acceptingOrders === false
             ? sfText("La tienda ha cerrado los pedidos online temporalmente.")
             : availability?.requiresSchedule
-            ? availability?.operationsPaused
-              ? sfText("El servicio inmediato está en pausa. Puedes comprar seleccionando fecha y hora para tu pedido.")
-              : sfText("Fuera de horario. Elige fecha y hora antes de pagar.")
+            ? sfText("Fuera de horario. Elige fecha y hora antes de pagar.")
             : sfText("Selecciona fecha y hora para tu pedido programado.")}</p>
           {availability?.timeZone && <small>{sfText("Horario de la tienda:")} {availability.timeZone}</small>}
           {error && <p role="alert">{error} <button type="button" onClick={retry}>{sfText("Reintentar")}</button></p>}

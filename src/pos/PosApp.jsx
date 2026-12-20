@@ -1724,7 +1724,7 @@ export default function PosApp() {
       });
       setStoreActive(data.active !== false && data.acceptingOrders === true);
       setOperationsPaused(data.operationsPaused === true);
-      setMessage(nextActive ? data.operationsPaused ? "Pedidos programados abiertos. Se mantiene la pausa." : "Pedidos abiertos según los horarios de la tienda." : "Pedidos online cerrados.");
+      setMessage(nextActive ? data.operationsPaused ? "Se mantiene la pausa. Reanuda operaciones para recibir pedidos." : "Pedidos abiertos según los horarios de la tienda." : "Pedidos online cerrados.");
     } catch (error) {
       console.error(error);
       const blockers = error.response?.data?.blockers;
@@ -1968,7 +1968,7 @@ export default function PosApp() {
 
         <div className="app-toggle pos-storeToggle">
           <span className="app-toggle-label">
-            {storeActive ? operationsPaused ? "En pausa · programados" : storeMeta?.orderStatus === 'outside_hours' ? "Fuera de horario · programados" : "Pedidos abiertos" : "Pedidos cerrados"}
+            {storeActive ? operationsPaused ? "En pausa · sin nuevos pedidos" : storeMeta?.orderStatus === 'outside_hours' ? "Fuera de horario · programados" : "Pedidos abiertos" : "Pedidos cerrados"}
           </span>
           <button
             type="button"
@@ -2049,7 +2049,7 @@ export default function PosApp() {
             <section className={`pos-menuMode ${operationsPaused ? 'is-paused' : ''}`} aria-label="Modo de operaciones">
               <small>{session.storeName}</small>
               <strong>{!storeActive ? 'Tienda cerrada' : 'Operaciones en pausa'}</strong>
-              <p>{!storeActive ? 'La tienda no acepta nuevas compras.' : 'Nuevas compras solo con fecha y hora programadas.'}</p>
+              <p>{!storeActive ? 'La tienda no acepta nuevas compras.' : 'Sin pedidos nuevos. Los pagos ya abiertos en Stripe pueden completarse.'}</p>
             </section>
             )}
             <h3>Operaciones</h3>
@@ -2058,7 +2058,7 @@ export default function PosApp() {
             </button>
             <button type="button" onClick={toggleOperationsPause} disabled={savingPause || !pauseStateKnown || !storeActive}>
               <strong>{savingPause ? "Actualizando pausa…" : operationsPaused ? "Reanudar operaciones" : "Pausar operaciones"}</strong>
-              <small>{operationsPaused ? 'Volver al servicio según el horario habitual' : 'Aceptar solo pedidos programados'}</small>
+              <small>{operationsPaused ? 'Volver al servicio según el horario habitual' : 'Detener pedidos inmediatos y programados'}</small>
             </button>
             {!pauseStateKnown && <small>Esperando el estado de pausa del servidor.</small>}
             <h3>Comprobaciones del terminal</h3>
@@ -2115,7 +2115,7 @@ export default function PosApp() {
       {logoutOpen && <PosLogoutDialog onCancel={() => setLogoutOpen(false)} onConfirm={logoutSession} />}
       {operationsPaused && activePanel !== "dayOrders" && (
         <section className={`pos-pauseBanner ${showPauseScreen ? "pos-pauseBanner--full" : ""}`} aria-label="Estado de operaciones">
-          <div role="status"><strong>Operaciones en pausa</strong><span>Solo pedidos programados. La cola y los tickets volverán a mostrarse al reanudar.</span></div>
+          <div role="status"><strong>Operaciones en pausa</strong><span>Sin pedidos nuevos. Los pagos ya abiertos en Stripe pueden completarse. Consulta Operaciones del día para revisar los pedidos.</span></div>
           <button type="button" onClick={toggleOperationsPause} disabled={savingPause || !pauseStateKnown}>
             {savingPause ? "Reanudando…" : "Reanudar operaciones"}
           </button>

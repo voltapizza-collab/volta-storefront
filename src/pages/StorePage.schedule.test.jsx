@@ -69,12 +69,16 @@ test("the open menu leaves the cutoff in the cart and restores the banner on pau
   expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toBeNull();
   expect(screen.queryByText("Disponible ahora")).not.toBeInTheDocument();
   expect(document.querySelector(".sf-catalogMobileToolbar .sf-deliveryChoice")).toHaveTextContent("Recogida");
-  availability = { ...scheduled, operationsPaused: true };
+  availability = { ...scheduled, status: "paused", operationsPaused: true, acceptingOrders: false, requiresSchedule: false, days: [] };
   fireEvent(window, new Event("focus"));
-  await screen.findByText(/Servicio inmediato en pausa/);
-  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toHaveTextContent("Pedidos para ahora en pausa");
+  await screen.findByText(/Conservamos tu carrito. Podrás pedir/);
+  expect(document.querySelector(".sf-menu > .sf-availabilityNotice")).toHaveTextContent("Pizzería en pausa");
   expect(screen.queryByText(/Pedidos inmediatos hasta/)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Programar y continuar" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Pizzería en pausa" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /Programar/ })).toBeNull();
+  availability = scheduled;
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByRole("button", { name: "Programar y continuar" })).toBeEnabled();
   expect(JSON.parse(localStorage.getItem(draftKey)).items).toHaveLength(1);
   expect(api.post.mock.calls.filter(([path]) => path === "/api/checkout/session")).toHaveLength(0);
 });
@@ -312,4 +316,25 @@ test('a known reception closure disables checkout instead of offering scheduling
   expect(await screen.findByRole('button', { name: 'Pedidos online cerrados' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Programar y continuar' })).not.toBeInTheDocument();
   expect(api.post.mock.calls.filter(([path]) => path === '/api/checkout/session')).toHaveLength(0);
+});
+
+test("a POS pause overrides the open scheduler without deleting the confirmed time or cart", async () => {
+  const draft = JSON.parse(localStorage.getItem(draftKey));
+  localStorage.setItem(draftKey, JSON.stringify({ ...draft, scheduledFor: slot.scheduledFor }));
+  const original = availability;
+  await openCart();
+  fireEvent.click(await screen.findByRole("button", { name: "Cambiar hora" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Programar pedido" }));
+  expect(dialog.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  availability = { ...original, status: "paused", operationsPaused: true, acceptingOrders: false, requiresSchedule: false, days: [] };
+  fireEvent(window, new Event("focus"));
+  await dialog.findByText(/Ahora no aceptamos pedidos/);
+  expect(dialog.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+  fireEvent.click(dialog.getByRole("button", { name: "Volver al carrito" }));
+  expect(await screen.findByRole("button", { name: "Pizzería en pausa" })).toBeDisabled();
+  availability = original;
+  fireEvent(window, new Event("focus"));
+  await screen.findByRole("button", { name: "Cambiar hora" });
+  expect(JSON.parse(localStorage.getItem(draftKey)).scheduledFor).toBe(slot.scheduledFor);
+  expect(api.post.mock.calls.filter(([url]) => url.includes("/checkout/session"))).toHaveLength(0);
 });

@@ -16,7 +16,7 @@ const navigate = jest.fn();
 test.each([
   [{ acceptingOrders: true, serviceOpen: true }, 'Disponible ahora', 'Pedir en línea'],
   [{ acceptingOrders: false, serviceOpen: false }, 'Pedidos online cerrados', 'Ver carta'],
-  [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true, operationsPaused: true }, 'Pedidos para ahora en pausa', 'Ver carta y programar'],
+  [{ acceptingOrders: false, serviceOpen: false, requiresSchedule: false, operationsPaused: true }, 'Pizzería en pausa', 'Ver carta'],
   [{ acceptingOrders: true, serviceOpen: false, requiresSchedule: true }, 'Fuera de horario', 'Ver carta y programar'],
 ])('entrance uses server availability and offers the appropriate action: %s', async (availability, title, action) => {
   const store = { id: 8, slug: 'centro', storeName: 'Centro', deliveryEnabled: false };
@@ -398,4 +398,19 @@ test("ENT-06 a delivery-only store without hours allows browsing without an addr
   expect(state.serviceMode).toBe("delivery");
   expect(state.pickupOrigin).toBeUndefined();
   expect(api.get).toHaveBeenCalledTimes(1);
+});
+
+test("paused branch keeps its menu available, then reopens without a reload", async () => {
+  const store = { id: 8, slug: "centro", active: true, acceptingOrders: true, operationsPaused: true, orderStatus: "paused", deliveryEnabled: false };
+  let live = { status: "paused", operationsPaused: true, acceptingOrders: false, serviceOpen: false };
+  api.get.mockImplementation(async path => path.startsWith("/partners/")
+    ? { ...partner, stores: [store, { id: 9, active: true, acceptingOrders: false }] } : live);
+  render(<PartnerPage />);
+  await screen.findByText("Pizzería en pausa");
+  expect(screen.getByRole("button", { name: `Ver carta - ${partner.name}` })).toBeEnabled();
+  expect(screen.queryByText(/Puedes programar/)).toBeNull();
+  live = { status: "open", operationsPaused: false, acceptingOrders: true, serviceOpen: true };
+  fireEvent(window, new Event("focus"));
+  await screen.findByText("Disponible ahora");
+  expect(screen.getByRole("button", { name: `Pedir en línea - ${partner.name}` })).toBeEnabled();
 });

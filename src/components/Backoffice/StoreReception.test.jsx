@@ -20,7 +20,7 @@ test('enabled store explicitly opens reception, keeps pause and can close all or
   expect(api.patch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Abrir pedidos' }));
   await screen.findByText('En pausa');
-  expect(screen.getByText('Puedes recibir pedidos programados.')).toBeInTheDocument();
+  expect(screen.queryByText('Puedes recibir pedidos programados.')).toBeNull();
   expect(api.patch).toHaveBeenCalledWith('/api/stores/12/order-reception', { acceptingOrders: true });
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar pedidos' }));
   await screen.findByText('Pedidos cerrados');

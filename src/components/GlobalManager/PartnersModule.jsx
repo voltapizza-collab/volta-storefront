@@ -387,7 +387,7 @@ export default function PartnersModule() {
                                     {store.city ? ` - ${store.city}` : ""}
                                     {" · "}
                                     {store.active ? "activa" : "inactiva"}
-                                    {store.acceptingOrders ? " · acepta pedidos" : " · cerrada online"}
+                                    {store.acceptingOrders ? store.operationsPaused ? " · en pausa" : " · acepta pedidos" : " · cerrada online"}
                                     {" · POS "}
                                     {store.posCredentialsConfigured ? "configurado" : "sin PIN"}
                                     <button

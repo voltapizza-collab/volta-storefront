@@ -1,4 +1,4 @@
-import { serviceOptions, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
+import { isStorePaused, serviceOptions, storeAllowsDelivery, takesOnlineOrders } from "../utils/storefrontServiceModes";
 import { MethodIcon } from "./Storefront/DeliveryMethodSelector";
 import { useFunnel, useFunnelStep } from "./Storefront/FunnelConsent";
 import { sfText, storefrontLocale } from "../utils/storefrontLocale";
@@ -28,13 +28,20 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
   const activeStores = (store ? [store] : partner?.stores || []).filter(candidate => candidate.active !== false);
   // orderStatus comes from the partner response. Only the chosen store needs live slot refreshes.
   const configuredStores = activeStores.filter(takesOnlineOrders);
-  const availableStores = configuredStores.filter(candidate =>
-    availabilityByStore[candidate.id]?.acceptingOrders !== false);
+  const pausedStores = activeStores.filter(candidate => isStorePaused(availabilityByStore[candidate.id] || candidate));
+  const availableStores = activeStores.filter(candidate => {
+    const live = availabilityByStore[candidate.id];
+    return live ? live.acceptingOrders && !isStorePaused(live) &&
+      (takesOnlineOrders(candidate) || isStorePaused(candidate)) : takesOnlineOrders(candidate);
+  });
   const openStores = availableStores.filter(candidate =>
-    candidate.orderStatus === "open" && availabilityByStore[candidate.id]?.serviceOpen !== false);
+    availabilityByStore[candidate.id]?.serviceOpen ?? (candidate.orderStatus === "open"));
   const choices = openStores.length ? openStores : availableStores;
   const singleStore = choices.length === 1 ? choices[0] : null;
-  const catalogOnly = !choices.length && activeStores.length === 1 ? activeStores[0] : null;
+  const catalogOnly = !choices.length
+    ? pausedStores.find(candidate => candidate.slug === pickedSlug) || pausedStores[0] ||
+      (activeStores.length === 1 ? activeStores[0] : null) : null;
+  const pausedCatalog = pausedStores.includes(catalogOnly);
   const targetStore = singleStore || choices.find(candidate => candidate.slug === pickedSlug) || catalogOnly;
   const choosing = choices.length > 1 && !targetStore;
   const closed = Array.isArray(partner?.stores) && !store && choices.length === 0;
@@ -97,10 +104,10 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
               setPickedSlug(candidate.slug);
             }} />
         )}
-        {canOrder && targetStore && !catalogOnly && (
+        {canOrder && targetStore && (!catalogOnly || pausedCatalog) && (
           <LiveStoreAvailability key={targetStore.id} store={targetStore} onAvailabilityChange={rememberAvailability} />
         )}
-        {canOrder && closed && <p className="sf-storeGateStatus" role="status">
+        {canOrder && closed && !pausedCatalog && <p className="sf-storeGateStatus" role="status">
           {catalogOnly?.orderStatus === "hours_missing" ? sfText("Horario pendiente de confirmar") : sfText("Pedidos online cerrados")}
         </p>}
         {canOrder && singleModeLabel && <strong className="sf-entrySingleMode">{singleModeLabel}</strong>}

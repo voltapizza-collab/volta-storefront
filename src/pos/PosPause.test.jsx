@@ -110,7 +110,7 @@ test('POS opens reception rather than store activation, retains pause and explai
   fireEvent.click(open);
   await screen.findByRole('button', { name: 'Cerrar pedidos' });
   expect(api.patch).toHaveBeenCalledWith('/api/stores/2/order-reception', { acceptingOrders: true });
-  expect(screen.getByText('En pausa · programados')).toBeInTheDocument();
+  expect(screen.getByText('En pausa · sin nuevos pedidos')).toBeInTheDocument();
   api.patch.mockImplementationOnce(async (_, body) => { store = { ...store, ...body }; return { data: store }; });
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar pedidos' }));
   await screen.findByRole('button', { name: 'Abrir pedidos' });

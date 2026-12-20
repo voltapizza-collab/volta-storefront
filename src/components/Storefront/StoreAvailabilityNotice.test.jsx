@@ -9,7 +9,7 @@ beforeEach(() => jest.clearAllMocks());
 test('server states distinguish closed reception, pause and opening hours without calculating hours locally', () => {
   expect(availabilityCopy(open).title).toBe('Disponible ahora');
   expect(availabilityCopy({ ...open, acceptingOrders: false }).title).toBe('Pedidos online cerrados');
-  expect(availabilityCopy({ ...open, serviceOpen: false, operationsPaused: true }).title).toBe('Pedidos para ahora en pausa');
+  expect(availabilityCopy({ ...open, serviceOpen: false, operationsPaused: true }).title).toBe('Pizzería en pausa');
   expect(availabilityCopy({ ...open, serviceOpen: false }).detail).toContain('No hay horarios disponibles');
   expect(availabilityCopy(open, true).title).toBe('Disponibilidad sin confirmar');
   expect(availabilityCopy({ acceptingOrders:false, serviceOpen:false, status:'hours_missing', days:[] })).toEqual({

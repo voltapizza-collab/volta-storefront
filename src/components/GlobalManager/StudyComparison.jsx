@@ -153,6 +153,87 @@ function IntentDetails({ rows, mode }) {
   </section>;
 }
 
+const minimumLabels = {
+  cart: "Aviso de mínimo", minimum_offer: "Sugerencias mostradas", product: "Ficha desde sugerencia",
+  added: "Añadido desde sugerencia", minimum_met: "Mínimo alcanzado", suggested: "Alcanzado con la sugerencia",
+};
+const timeLabels = {
+  schedule: "Abrir horario", schedule_done: "Confirmar hora", schedule_cancel: "Cerrar sin guardar",
+  schedule_invalid: "Franja invalidada",
+};
+const groups = {
+  minimum: { title:"Pedido mínimo", labels:minimumLabels },
+  cart_first: { title:"Primera programación", labels:timeLabels },
+  cart_edit: { title:"Editar hora", labels:{...timeLabels, schedule_remove:"Quitar programación"} },
+};
+const groupFor = r => ["minimum_notice","suggestion","minimum"].includes(r.cartContext) ? "minimum" : r.cartContext;
+
+export function cartExport(row) {
+  const group = groups[groupFor(row)];
+  if (!group) return null;
+  const resolution = row.cartContext === "suggestion" ? minimumLabels.suggested : "Alcanzado por otra vía";
+  return ["Carrito · " + group.title, row.step === "minimum_met" ? resolution : group.labels[row.step]];
+}
+
+function header(title, columns) {
+  return <thead><tr><th scope="col">{title}</th>
+    {columns.map(k => <th key={k} scope="col">{modes[k]}</th>)}
+  </tr></thead>;
+}
+
+function CartDetails({rows, columns, days}) {
+  const [selection, select] = useState(null);
+  const hits = rows.filter(r => r.cartContext);
+  const available = Object.keys(groups).filter(key => hits.some(r => groupFor(r) === key));
+  const group = selection?.group || available[0];
+  const metric = selection && selection.group === group ? selection.metric :
+    group === "minimum" ? "minimum_met" : "schedule_done";
+  function value(key, step, mode, day) {
+    const events = hits.filter(r => groupFor(r) === key && r.mode === mode && (!day || r.localDay === day));
+    if (!events.length) return "—";
+    const matches = step === "suggested"
+      ? r => r.step === "minimum_met" && r.cartContext === "suggestion"
+      : r => r.step === step;
+    return number(events.filter(matches).reduce((n,r) => n+r.total, 0));
+  }
+  return <section className="study-cart-details" aria-label="Mínimo y horario en el carrito">
+    <h4>Mínimo y horario en el carrito</h4>
+    {!available.length ? <p>Sin actividad del carrito con este desglose en los días seleccionados.</p> : <>
+      <p>Elige una fila para consultar cada día. El guion indica que falta actividad en ese grupo. Un cero indica actividad sin esa acción.</p>
+      <div className="study-compare-grid">
+        <div>
+          {Object.entries(groups).map(([key, {title, labels}]) =>
+            <table key={key} className="study-blocks" aria-label={title}>
+              {header(title,columns)}
+              <tbody>{Object.entries(labels).map(([step,label]) => {
+                const active = group === key && metric === step;
+                return <tr key={step} className={active ? "study-selected" : undefined}>
+                  <th scope="row"><button type="button" aria-pressed={active}
+                    onClick={()=>select({group:key,metric:step})}>{label}</button></th>
+                  {columns.map(k=><td key={k}>{value(key,step,k)}</td>)}
+                </tr>;
+              })}</tbody>
+            </table>)}
+        </div>
+        <div>
+          <div className="study-days" aria-live="polite">
+            <h4>{groups[group].title} · {groups[group].labels[metric]}</h4>
+            <table className="study-blocks" aria-label="Carrito por día">
+              {header("Día",columns)}
+              <tbody>{days.map(day=><tr key={day.key}>
+                <th scope="row">{day.label}{day.partial && <span>Parcial</span>}</th>
+                {columns.map(k=><td key={k}>{value(group,metric,k,day.key)}</td>)}
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <small>El mínimo se mide tras el aviso, con descuentos y sin portes. Los añadidos desde sugerencias ya están incluidos en Añadidos. Alcanzar el mínimo no implica pagar.</small>
+          <small>Una franja puede dejar de estar disponible antes de confirmar o cancelar. Quitar una hora guardada se cuenta aparte. Las acciones anteriores a este desglose quedan fuera.</small>
+        </div>
+      </div>
+    </>}
+  </section>;
+}
+
 export default function StudyComparison({data, mode}) {
   const [selected, select] = useState("minimum");
   const [fullOnly, toggle] = useState(false);
@@ -163,9 +244,6 @@ export default function StudyComparison({data, mode}) {
   const actions = rows.filter(r => !changeLabels[r.step] && !selectorLabels[r.step]);
   const columns = mode ? [mode] : ["pickup","delivery"];
   if (!mode && data.daily.some(r => !r.mode && metrics[metricFor(r)])) columns.push("unknown");
-  const header = title => <thead><tr><th scope="col">{title}</th>
-    {columns.map(k => <th key={k} scope="col">{modes[k]}</th>)}
-  </tr></thead>;
 
   return <section className="study-comparison" aria-label="Comparación por modalidad">
     <div className="studies-head">
@@ -178,7 +256,7 @@ export default function StudyComparison({data, mode}) {
     <div className="study-compare-grid">
       <div>
         <table className="study-blocks" aria-label="Acciones por modalidad">
-          {header(fullOnly ? "Días completos" : "Periodo elegido")}
+          {header(fullOnly ? "Días completos" : "Periodo elegido",columns)}
           <tbody>{Object.entries(metrics).map(([key,title]) =>
             <tr key={key} className={selected === key ? "study-selected" : undefined}>
               <th scope="row"><button type="button" aria-pressed={selected === key}
@@ -191,7 +269,7 @@ export default function StudyComparison({data, mode}) {
       <div className="study-days" aria-live="polite">
         <h4>{metrics[selected]} por día</h4>
         <table className="study-blocks" aria-label="Detalle por día">
-          {header("Día")}
+          {header("Día",columns)}
           <tbody>{visible.map(day => <tr key={day.key}>
             <th scope="row">{day.label}{day.partial && <span>Parcial</span>}</th>
             {columns.map(k => <td key={k}>{count(actions.filter(r => r.localDay === day.key),k,selected)}</td>)}
@@ -199,6 +277,7 @@ export default function StudyComparison({data, mode}) {
         </table>
       </div>
     </div>
+    <CartDetails rows={rows} columns={columns.filter(k=>k!=="unknown")} days={visible} />
     <ModeDetails rows={rows} mode={mode} />
     <IntentDetails rows={rows} mode={mode} />
   </section>;

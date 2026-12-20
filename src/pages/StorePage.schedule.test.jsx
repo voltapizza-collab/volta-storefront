@@ -12,6 +12,20 @@ jest.mock("react-router-dom", () => {
     useNavigate: () => navigate, Link: ({ children }) => children };
 }, { virtual: true });
 
+const originalFetch = global.fetch;
+function measureCart() {
+  localStorage.setItem("volta_storefront_terms_2026-12-platform-identity-v4","accepted");
+  global.fetch = jest.fn().mockResolvedValue({ok:true,json:async()=>({studyId:11,remainingMs:60000})});
+  return () => global.fetch.mock.calls.filter(([url])=>String(url).endsWith("/count"))
+    .map(([,options])=>JSON.parse(options.body));
+}
+afterEach(()=>{ global.fetch=originalFetch; });
+function timeSignals(hits) {
+  const events=hits().filter(r=>r.step.startsWith("schedule"));
+  expect(JSON.stringify(events)).not.toMatch(/scheduledFor|20:30|21:00|timeZone/);
+  return events.map(r=>[r.step,r.reason]);
+}
+
 const draftKey = "volta-repeat-cart-draft:test:centro";
 let availability;
 let slot;
@@ -91,6 +105,7 @@ test("an open store keeps the selected time without showing the availability ban
 });
 
 test("off-hours checkout requires a selected slot; closing the modal cannot submit payment", async () => {
+  const hits=measureCart();
   await openCart();
   fireEvent.click(await screen.findByRole("button", { name: "Programar y continuar" }));
   const modal = await screen.findByRole("dialog", { name: "Programar pedido" });
@@ -103,6 +118,8 @@ test("off-hours checkout requires a selected slot; closing the modal cannot subm
   fireEvent.click(within(reopened).getByRole("button", { name: "Confirmar y continuar" }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/api/checkout/session", expect.objectContaining({ scheduledFor: slot.scheduledFor })));
   expect(JSON.parse(window.localStorage.getItem(draftKey)).scheduledFor).toBe(slot.scheduledFor);
+  expect(timeSignals(hits)).toEqual([["schedule","cart_first"],["schedule_cancel","cart_first"],
+    ["schedule","cart_first"],["schedule_done","cart_first"]]);
 });
 
 const savedCart = () => JSON.parse(localStorage.getItem(draftKey));
@@ -126,6 +143,7 @@ test('HOR-01 selecting then returning never saves or submits an unconfirmed time
 });
 
 test('HOR-01 editing a restored slot only changes it on confirmation and never initiates checkout',async()=>{
+ const hits=measureCart();
  const later={time:'21:00',scheduledFor:new Date(Date.parse(slot.scheduledFor)+1800000).toISOString()};
  availability.days[0].slots.push(later);
  localStorage.setItem(draftKey,JSON.stringify({...savedCart(),scheduledFor:slot.scheduledFor}));
@@ -140,9 +158,12 @@ test('HOR-01 editing a restored slot only changes it on confirmation and never i
    expect(savedCart().scheduledFor).toBe(action==='Confirmar'?later.scheduledFor:slot.scheduledFor);
    expect(checkoutCalls()).toHaveLength(0);
  }
+ expect(timeSignals(hits)).toEqual([['schedule','cart_edit'],['schedule_cancel','cart_edit'],
+   ['schedule','cart_edit'],['schedule_done','cart_edit']]);
 });
 
 test('HOR-01 when a slot disappears the next time is never accepted automatically',async()=>{
+ const hits=measureCart();
  await openCart();
  fireEvent.click(await screen.findByRole('button',{name:'Programar y continuar'}));
  const modal=await scheduler();
@@ -152,6 +173,8 @@ test('HOR-01 when a slot disappears the next time is never accepted automaticall
     slots:[{time:'21:00',scheduledFor:new Date(Date.parse(slot.scheduledFor)+86400000).toISOString()}]}]};
  fireEvent(window,new Event('focus'));
  await within(modal).findByText(/La fecha ya no está disponible/);
+ fireEvent(window,new Event('focus'));
+ await waitFor(()=>expect(timeSignals(hits)).toEqual([['schedule','cart_first'],['schedule_invalid','cart_first']]));
  expect(within(modal).getByRole('button',{name:'21:00'})).toHaveAttribute('aria-pressed','false');
  expect(within(modal).getByRole('button',{name:'Confirmar y continuar'})).toBeDisabled();
  expect(savedCart().scheduledFor).toBeNull();
@@ -159,11 +182,13 @@ test('HOR-01 when a slot disappears the next time is never accepted automaticall
 });
 
 test('HOR-01 closes without payment when the customer explicitly removes a schedule during service',async()=>{
+ const hits=measureCart();
  availability={...availability,serviceOpen:true,requiresSchedule:false};
  localStorage.setItem(draftKey,JSON.stringify({...savedCart(),scheduledFor:slot.scheduledFor}));
  await openCart();
  fireEvent.click(await screen.findByRole('button',{name:'Cambiar hora'}));
  await clickSlot(await scheduler(),'Quitar programación');
+ expect(timeSignals(hits)).toEqual([['schedule','cart_edit'],['schedule_remove','cart_edit']]);
  expect(savedCart().scheduledFor).toBeNull();
  expect(savedCart().items).toHaveLength(1);
  expect(checkoutCalls()).toHaveLength(0);

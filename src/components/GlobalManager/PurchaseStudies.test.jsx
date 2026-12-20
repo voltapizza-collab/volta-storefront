@@ -79,6 +79,11 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     ],
   }}, [
     {localDay:data.from,mode:"pickup",step:"submit",total:9},
+    {localDay:data.from,mode:"pickup",pickupOrigin:"chosen",step:"added",cartContext:"suggestion",total:2},
+    {localDay:data.from,mode:"delivery",step:"minimum_met",cartContext:"suggestion",total:2},
+    {localDay:data.from,mode:"delivery",step:"minimum_met",cartContext:"minimum",total:1},
+    {localDay:data.from,mode:"delivery",step:"schedule_cancel",cartContext:"cart_first",total:2},
+    {localDay:data.from,mode:"pickup",step:"schedule_done",cartContext:"cart_edit",total:1},
     {localDay:data.from,mode:"pickup",step:"submit",reason:"technical",total:7},
     {localDay:data.from,mode:"pickup",step:"return_cart",total:2},
     {localDay:data.from,mode:"pickup",step:"menu",pickupOrigin:"automatic",total:23},
@@ -111,6 +116,11 @@ test("Stripe report separates same session, new attempt, cash and incomplete win
     jest.useRealTimers();click.mockRestore();URL.createObjectURL=create;URL.revokeObjectURL=revoke;
   }
   const csv=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsText(blob);});
+  expect(csv).toContain('"Carrito · Pedido mínimo";"Añadido desde sugerencia";"";"2";"Elegida"');
+  expect(csv).toContain('"Carrito · Pedido mínimo";"Alcanzado con la sugerencia";"";"2"');
+  expect(csv).toContain('"Carrito · Pedido mínimo";"Alcanzado por otra vía";"";"1"');
+  expect(csv).toContain('"Carrito · Primera programación";"Cerrar sin guardar";"";"2"');
+  expect(csv).toContain('"Carrito · Editar hora";"Confirmar hora";"";"1"');
   expect(csv).toContain('"Origen de la recogida";"Acceso al selector";"Disponibilidad al abrir"');
   expect(csv).toContain('"Selector de modalidad";"Abrir selector";"";"7";"Automática";"Carrito";"Recogida y reparto"');
   expect(csv).toContain('"Carta";"";"6";"Automática";"";"Recogida y reparto"');
@@ -251,4 +261,35 @@ test("MET-05 separates availability and selector decisions without adding openin
   fireEvent.click(screen.getByLabelText("Solo días completos (1)"));
   expect(section.queryByText("Carrito · Recogida automática")).toBeNull();
   expect(section.getByText("Carta · Recogida automática")).toBeInTheDocument();
+});
+
+test("MET-06 keeps historical totals, separates missing activity and filters all cart outcomes by full day",async()=>{
+  const counts=[
+    [28,"pickup","cart","minimum_notice",2],[28,"pickup","minimum_offer","minimum",2],
+    [28,"pickup","product","suggestion",2],[28,"pickup","added","suggestion",1],
+    [28,"pickup","minimum_met","suggestion",1],[28,"pickup","minimum_met","minimum",1],
+    [29,"delivery","schedule","cart_first",3],[29,"delivery","schedule_done","cart_first",1],
+    [29,"delivery","schedule","cart_edit",2],[29,"delivery","schedule_invalid","cart_edit",1],
+    [29,"delivery","schedule_cancel","cart_edit",1],[29,"delivery","schedule_remove","cart_edit",1],
+    [29,"delivery","schedule_done",undefined,9],[29,"pickup","cart",undefined,2],
+    [29,"pickup","added",undefined,4],[30,"delivery","schedule_done","cart_edit",2],
+  ];
+  renderCounts({from:"2026-03-28",to:"2026-03-30",start:"2026-03-28T15:00:00Z",cutoff:"2026-03-30T12:00:00Z",
+    steps:["cart","added","product","schedule","schedule_done"],daily:counts.map(([day,mode,step,cartContext,total])=>
+      ({localDay:"2026-03-"+day,mode,step,cartContext,total,reason:step==="cart"?"minimum":""}))});
+  const section=await screen.findByRole("region",{name:"Mínimo y horario en el carrito"});
+  const table=name=>within(section).getByRole("table",{name});
+  expect(screen.getByRole("table",{name:"Acciones por modalidad"})).toHaveTextContent("Avisos de mínimo en carrito40");
+  expect(screen.getByRole("table",{name:"Acciones por modalidad"})).toHaveTextContent("Añadidos50");
+  expect(table("Pedido mínimo")).toHaveTextContent("Mínimo alcanzado2—");
+  expect(table("Pedido mínimo")).toHaveTextContent("Alcanzado con la sugerencia1—");
+  expect(table("Editar hora")).toHaveTextContent("Confirmar hora—2");
+  fireEvent.click(within(table("Editar hora")).getByText("Confirmar hora"));
+  fireEvent.click(screen.getByLabelText("Solo días completos (1)"));
+  expect(table("Pedido mínimo")).toHaveTextContent("Mínimo alcanzado——");
+  expect(table("Primera programación")).toHaveTextContent("Confirmar hora—1");
+  expect(table("Editar hora")).toHaveTextContent("Confirmar hora—0");
+  expect(table("Editar hora")).toHaveTextContent("Franja invalidada—1");
+  expect(table("Carrito por día")).toHaveTextContent(/29 mar.*—0/);
+  expect(within(table("Carrito por día")).queryByText("Parcial")).toBeNull();
 });

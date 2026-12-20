@@ -119,3 +119,12 @@
   .study-retries .study-options { grid-template-columns:1fr 1fr }
   .study-retries .study-selector-table td::before { min-height:2.6em; line-height:1.3 }
 }
+
+.study-cart-details { border-top:1px solid #e6e1ef; margin-top:18px; font-size:14px }
+.study-cart-details h4 { font-size:16px }
+.study-cart-details table + table { margin-top:18px }
+.study-cart-details .study-days { margin-bottom:14px }
+.study-cart-details .study-blocks thead th { overflow-wrap:normal }
+@container (max-width:440px) {
+  .gm-studies .study-cart-details .study-blocks :is(th,td) { font-size:12px; padding:7px 2px }
+}

@@ -76,7 +76,9 @@ export default function useStudy(partnerId, storeId) {
       if (state.stopped || !allowed(partnerId)) return;
       // Opting into MET-01 replays the visible step. A return already counted that menu.
       const signature = JSON.stringify([mode, step.startsWith("return_") ? "menu" : step, reason]);
-      if (signature === state.last && !["added", "submit"].includes(step)) return;
+      // Closing a suggestion returns to the same cart without another screen hit.
+      const reopenedSuggestion = step === "product" && reason === "suggestion";
+      if (signature === state.last && !reopenedSuggestion && !["added", "submit"].includes(step)) return;
       state.last = signature;
       const hit = { mode, step, reason };
       if (Date.now() - state.checked > 60000) void check();

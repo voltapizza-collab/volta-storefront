@@ -1,4 +1,5 @@
 import { storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
+import useCartStudy from "../components/Storefront/useCartStudy";
 import { minimumOptions } from "../utils/minimumOptions";
 import { availableSizes as getAvailableSizes, pricedMenu } from "../utils/catalogPrices";
 import { allowed as studyAllowed } from "../components/Storefront/useStudy";
@@ -4031,7 +4032,7 @@ function StorefrontSession() {
         : null,
     };
 
-    track("added");
+    cartStudy.added();
     setCart((current) => [...current, line]);
     setLastAddedLineId(line.cartLineId);
     closeProductModal();
@@ -4980,7 +4981,7 @@ function StorefrontSession() {
         refreshMenu();
       }
       if (!resume && ["schedule_required", "schedule_invalid"].includes(errorCode)) {
-        setPendingScheduleCheckout({ mode: paymentMode });
+        setPendingScheduleCheckout({ mode: paymentMode, invalid: errorCode === "schedule_invalid" });
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
         setCartOpen(false);
@@ -5043,14 +5044,16 @@ function StorefrontSession() {
     if (scheduledAt === next.scheduledFor) startCheckout(next.mode);
   }, [scheduledAt, scheduleOpen, startCheckout]);
 
-  const dismissSchedule = () => {
+  const dismissSchedule = (remove = false) => {
+    cartStudy.scheduleAction(remove ? "schedule_remove" : "schedule_cancel");
+    if (remove) setScheduledAt(null);
     setScheduleOpen(false);
     setPendingScheduleCheckout(null);
     setCartOpen(true);
   };
 
   const confirmSchedule = scheduledFor => {
-    track("schedule_done");
+    cartStudy.scheduleAction("schedule_done");
     setScheduledAt(scheduledFor);
     setScheduleOpen(false);
     if (pendingScheduleCheckout) {
@@ -5776,11 +5779,16 @@ function StorefrontSession() {
     cartBelowMinimumPayment ? "minimum" : couponBlocksPayment && !couponNeedsValidation ? "coupon" : null;
   const catalogStep = directDeliveryGateRequired ? "destination" : "menu";
   useCatalogStep(catalog, catalogStep, measuring, serviceContext);
-  useFunnelStep(track, "product", measuring && viewingProduct);
-  useFunnelStep(track, "cart", measuring && cartOpen, cartBlock);
+  const cartStudy = useCartStudy(catalog, {
+    measuring, cartOpen, cartBlock, viewingProduct,
+    suggestionOpen: cartOpen && productModalOpen, suggestionsVisible: suggestions.length > 0,
+    minimum: orderMinimum, hasItems: cartCount > 0, validatingCoupon: couponNeedsValidation,
+    scheduleOpen, scheduleError: Boolean(availabilityError),
+    scheduleContext: scheduleOpen && (cartOpen || pendingScheduleCheckout)
+      ? (scheduledAt ? "cart_edit" : "cart_first") : null,
+  });
   useFunnelStep(track, "methods", measuring && paymentMethodModalOpen);
   useFunnelStep(track, "contact", measuring && checkoutProfileOpen);
-  useFunnelStep(track, "schedule", measuring && scheduleOpen, availabilityError ? "technical" : null);
   useFunnelStep(track, "review", measuring && cashConfirmationOpen);
 
   // The catalog stays mounted under the dialogs. Only explicit dismissals return
@@ -8269,8 +8277,10 @@ function StorefrontSession() {
         <OrderScheduleDialog availability={availability} error={availabilityError} now={now}
           confirmed={scheduledAt} continuing={Boolean(pendingScheduleCheckout)}
           retry={() => refreshAvailability().catch(() => {})}
-          onCancel={dismissSchedule} onConfirm={confirmSchedule}
-          onRemove={() => { setScheduledAt(null); dismissSchedule(); }} />
+          rejected={pendingScheduleCheckout?.invalid}
+          onInvalid={() => cartStudy.scheduleAction("schedule_invalid")}
+          onCancel={() => dismissSchedule()} onConfirm={confirmSchedule}
+          onRemove={() => dismissSchedule(true)} />
       )}
 
       {reservationOpen && (

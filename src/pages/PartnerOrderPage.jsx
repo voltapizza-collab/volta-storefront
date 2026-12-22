@@ -137,6 +137,7 @@ function PartnerOrderSession() {
   );
   const [deliveryAddressLine2, setDeliveryAddressLine2] = useState(addressDraft?.deliveryAddressLine2 || "");
   const [deliveryCoords, setDeliveryCoords] = useState(null);
+  const [deliveryPlaceId, setDeliveryPlaceId] = useState("");
   const [deliveryFormattedAddress, setDeliveryFormattedAddress] = useState("");
   const [selectedStoreSlug, setSelectedStoreSlug] = useState("");
   const [deliveryResolution, setDeliveryResolution] = useState(null);
@@ -322,6 +323,7 @@ function PartnerOrderSession() {
     setDeliveryResolution(null);
     setDeliveryError("");
     setDeliveryCoords(null);
+    setDeliveryPlaceId("");
     setDeliveryFormattedAddress("");
     setSelectedStoreSlug("");
   }, []);
@@ -425,7 +427,7 @@ function PartnerOrderSession() {
 
         const country = String(partner?.country || "").trim().toLowerCase();
         const options = {
-          fields: ["formatted_address", "geometry", "name"],
+          fields: ["formatted_address", "geometry", "name", "place_id"],
           types: ["address"],
           ...(country.length === 2 ? { componentRestrictions: { country } } : {}),
         };
@@ -451,6 +453,7 @@ function PartnerOrderSession() {
           setDeliveryAddress(nextAddress);
           resetDelivery();
           setDeliveryCoords(nextCoords);
+          setDeliveryPlaceId(place?.place_id || "");
           setDeliveryFormattedAddress(nextAddress);
         });
 
@@ -500,6 +503,7 @@ function PartnerOrderSession() {
 
     const trimmedAddress = addressSuggestion?.address || deliveryAddress.trim();
     const coords = addressSuggestion?.coords || deliveryCoords;
+    const placeId = addressSuggestion ? addressSuggestion.placeId : deliveryPlaceId;
     if (!trimmedAddress) {
       track("address", "address");
       setDeliveryError(sfText("Escribe una dirección para comprobar la cobertura."));
@@ -514,6 +518,7 @@ function PartnerOrderSession() {
         setDeliveryAddress(trimmedAddress);
         setDeliveryFormattedAddress(trimmedAddress);
         setDeliveryCoords(coords);
+        setDeliveryPlaceId(placeId || "");
         setAddressSuggestion(null);
       }
       const resolution = await api.post(
@@ -521,12 +526,17 @@ function PartnerOrderSession() {
         {
           address: trimmedAddress,
           coords,
+          ...(placeId ? { placeId } : {}),
           formattedAddress: addressSuggestion?.address || deliveryFormattedAddress || trimmedAddress,
           ...(currentStoreSlug ? { storeSlug: currentStoreSlug } : {}),
         }
       );
 
       if (!sessionActiveRef.current) return;
+      if (resolution?.status === "confirm_address" && resolution.formattedAddress) {
+        setAddressSuggestion({ address: resolution.formattedAddress, coords: resolution.coords, placeId });
+        return;
+      }
       setDeliveryResolution(resolution);
 
       if (currentStoreSlug && resolution?.nearestStore?.slug && resolution.nearestStore.slug !== currentStoreSlug) {
@@ -575,8 +585,8 @@ function PartnerOrderSession() {
               return;
             }
           }
-          const addressIssue = !coords && (["ADDRESS_NOT_FOUND", "ADDRESS_NOT_PRECISE"].includes(resolution.geocodingReason)
-            || (!resolution.geocodingReason && placesReady));
+          const addressIssue = ["ADDRESS_NOT_FOUND", "ADDRESS_NOT_PRECISE"].includes(resolution.geocodingReason)
+            || (!coords && !resolution.geocodingReason && placesReady);
           track("address", addressIssue ? "address" : "technical");
           setDeliveryError(!addressIssue
             ? sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde.")

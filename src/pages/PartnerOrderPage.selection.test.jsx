@@ -37,7 +37,7 @@ describe('delivery address autocomplete', () => {
         return { remove: jest.fn() };
       }
       getPlace() {
-        return { formatted_address: 'Calle Mayor 1, Vigo', geometry: { location: { lat: () => 42.24, lng: () => -8.72 } } };
+        return { place_id: 'chosen-1', formatted_address: 'Calle Mayor 1, Vigo', geometry: { location: { lat: () => 42.24, lng: () => -8.72 } } };
       }
     } } } };
     await show([ourense, vigo], { orderTrail: 'change-service', currentStoreSlug: 'vigo', checkoutResume: { items: [] } });
@@ -72,10 +72,27 @@ describe('delivery address autocomplete', () => {
     await act(async () => fireEvent.click(submit()));
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve', {
-      address: 'Calle Mayor 1, Vigo', formattedAddress: 'Calle Mayor 1, Vigo',
+      address: 'Calle Mayor 1, Vigo', formattedAddress: 'Calle Mayor 1, Vigo', placeId: 'chosen-1',
       coords: { lat: 42.24, lng: -8.72 }, storeSlug: 'vigo',
     });
     expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a different server address requires confirmation and only verified coordinates follow the cart', async () => {
+    act(() => placeChanged());
+    const address = 'Calle Mayor 1, 36201 Vigo';
+    const coords = {lat: 42.241, lng: -8.721};
+    const destinationProof = {expires: 12345, signature: 'proof'};
+    api.post.mockResolvedValueOnce({withinRange:false,status:'confirm_address',formattedAddress:address,coords});
+    await act(async () => fireEvent.click(submit()));
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByText(address)).toBeInTheDocument();
+    api.post.mockResolvedValueOnce({withinRange:true,nearestStore:vigo,coords,destinationProof});
+    await act(async () => fireEvent.click(screen.getByRole('button',{name:'Usar esta dirección'})));
+    expect(api.post).toHaveBeenLastCalledWith('/partners/test/delivery/resolve',expect.objectContaining({address,placeId:'chosen-1'}));
+    expect(JSON.parse(sessionStorage.getItem('volta_storefront_delivery_selection'))).toMatchObject({
+      deliveryAddress:address,deliveryResolution:{coords,destinationProof}
+    });
   });
 
   test('editing a selected address clears its coordinates and manual Enter still permits submission', async () => {
@@ -84,6 +101,7 @@ describe('delivery address autocomplete', () => {
     expect(fireEvent.keyDown(street, { key: 'Enter' })).toBe(true);
     api.post.mockResolvedValueOnce({ withinRange: false, coverageDistanceAvailable: false });
     await act(async () => fireEvent.submit(street.form));
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('placeId');
     expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve',
       expect.objectContaining({ address: 'Otra calle 5', formattedAddress: 'Otra calle 5', coords: null, storeSlug: 'vigo' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/Elige una dirección de la lista/);

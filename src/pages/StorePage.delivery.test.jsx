@@ -91,3 +91,26 @@ test('outside coverage keeps the cart and offers the address selection screen',a
  expect(calls()).toHaveLength(1);
  expect(JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro')).items).toHaveLength(1);
 });
+
+test.each([
+ ['ADDRESS_NOT_VERIFIED',/Revisa la calle, el número/],
+ ['ROUTE_UNAVAILABLE',/Vuelve a intentarlo. Tu carrito sigue guardado/],
+])('reuses the verified destination and preserves cart after %s',async(deliveryReason,message)=>{
+ const key='volta_storefront_delivery_selection';
+ const stored=JSON.parse(sessionStorage.getItem(key));
+ const destinationProof={expires:12345,signature:'proof'};
+ stored.deliveryResolution.destinationProof=destinationProof;
+ sessionStorage.setItem(key,JSON.stringify(stored));
+ api.post.mockImplementation(async path=>{
+   if(path==='/api/checkout/session') throw {response:{status:409,data:{error:'delivery_unavailable',deliveryReason}}};
+   return {};
+ });
+ render(<StorePage/>);
+ fireEvent.click((await screen.findAllByRole('button',{name:'Abrir carrito'}))[0]);
+ fireEvent.click(await screen.findByRole('button',{name:'Pagar ahora'}));
+ expect(await screen.findByText(message)).toHaveFocus();
+ expect(calls()[0][1].delivery).toMatchObject({destinationProof,lat:40,lng:-3,address:'Calle de prueba 1'});
+ expect(screen.getByRole('button',{name:'Revisar dirección de entrega'})).toBeEnabled();
+ expect(screen.getByRole('button',{name:'Pagar ahora'})).toBeEnabled();
+ expect(JSON.parse(localStorage.getItem('volta-repeat-cart-draft:test:centro')).items).toHaveLength(1);
+});

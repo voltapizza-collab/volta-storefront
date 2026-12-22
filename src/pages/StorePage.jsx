@@ -4831,6 +4831,8 @@ function StorefrontSession() {
           addressLine2: deliveryAddressLine2,
           lat: deliveryCoords?.lat,
           lng: deliveryCoords?.lng,
+          ...(serviceMode === "delivery" && deliveryResolution.destinationProof
+            ? { destinationProof: deliveryResolution.destinationProof } : {}),
           deliveryFee: deliveryCheckoutFee,
           distanceKm: deliveryResolution?.nearestStore?.distanceKm,
           manualReviewAccepted: confirmedDeliveryQuote?.manualReviewRequired === true,
@@ -4916,10 +4918,12 @@ function StorefrontSession() {
         return;
       }
       if (!resume && attempt) finishPayment(attempt, "validation");
+      const addressUnverified = errorCode === "delivery_unavailable" &&
+        err.response?.data?.deliveryReason === "ADDRESS_NOT_VERIFIED";
       let reason = "technical";
       if (errorCode === "cart_price_changed") reason = "price_changed";
       else if (errorCode === "minimum_payment_not_met") reason = "minimum";
-      else if (errorCode === "delivery_address_required") reason = "address";
+      else if (errorCode === "delivery_address_required" || addressUnverified) reason = "address";
       else if (errorCode === "delivery_outside_area") reason = "coverage";
       else if (errorCode === "delivery_method_not_allowed") reason = "service";
       else if (errorCode?.startsWith?.("coupon_")) reason = "coupon";
@@ -4938,7 +4942,9 @@ function StorefrontSession() {
         delivery_method_not_allowed: sfText("Esta tienda no tiene activo ese método de entrega."),
         delivery_address_required: sfText("Confirma la dirección de entrega antes de pagar."),
         delivery_outside_area: sfText("Esta dirección está fuera del área de reparto."),
-        delivery_unavailable: sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde."),
+        delivery_unavailable: addressUnverified
+          ? sfText("Revisa la calle, el número y la ciudad para localizar tu dirección.")
+          : sfText("No pudimos comprobar la ruta. Vuelve a intentarlo. Tu carrito sigue guardado."),
         delivery_policy_changed: sfText("Las condiciones de reparto han cambiado. Vuelve a confirmar para revisar la tarifa actualizada."),
         delivery_price_changed: err.response?.data?.deliveryQuote?.manualReviewRequired
           ? sfText("No pudimos validar la ruta. Se aplicará la tarifa base y la tienda deberá confirmar el reparto contigo. Revisa el total antes de volver a confirmar.")

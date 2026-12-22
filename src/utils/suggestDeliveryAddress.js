@@ -11,7 +11,7 @@ function preciseSuggestion(results) {
   const lat = location.lat();
   const lng = location.lng();
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
-  return { address, coords: { lat, lng } };
+  return { address, coords: { lat, lng }, ...(result.place_id ? { placeId: result.place_id } : {}) };
 }
 
 export function suggestDeliveryAddress(address, partnerCountry) {

@@ -581,7 +581,7 @@ function PartnerOrderSession() {
             }
             if (!placesReady && !unavailable) {
               track("address", "address");
-              setDeliveryError(sfText("Revisa la calle, el número y la ciudad para localizar tu dirección."));
+              setDeliveryError(sfText("Revisa la calle y la ciudad para localizar tu dirección."));
               return;
             }
           }
@@ -590,9 +590,7 @@ function PartnerOrderSession() {
           track("address", addressIssue ? "address" : "technical");
           setDeliveryError(!addressIssue
             ? sfText("No pudimos comprobar la distancia de reparto. Inténtalo de nuevo más tarde.")
-            : placesReady
-              ? sfText("Elige una dirección de la lista para comprobar el reparto. Si no aparece, añade el número y la ciudad.")
-              : sfText("Revisa la calle, el número y la ciudad para localizar tu dirección."));
+            : sfText("Revisa la calle y la ciudad para localizar tu dirección."));
         } else {
           track("address", "coverage");
           setDeliveryError(sfText("Esta dirección está fuera del área de reparto."));
@@ -959,10 +957,10 @@ function PartnerOrderSession() {
             <form className="sf-deliveryForm" noValidate
               onSubmit={addressSuggestion ? event => event.preventDefault() : resolveDeliveryAddress}>
               <label>
-                <span>{sfText("Calle y número")}</span>
-                {!addressSuggestion && <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
+                <span>{sfText("Calle y ciudad")}</span>
+                {!addressSuggestion && !deliveryError && <em className={`sf-googlePlaceHint ${deliveryCoords ? "is-ready" : ""}`} role="status">
                   {loadingPlace ? sfText("Cargando dirección…") : deliveryCoords ? sfText("Dirección seleccionada")
-                    : placesReady ? sfText("Elige una sugerencia o escribe la dirección completa") : sfText("Incluye también la ciudad")}
+                    : placesReady ? sfText("Escribe la calle y la ciudad o elige una sugerencia") : sfText("Incluye también la ciudad")}
                 </em>}
                 <input
                   ref={addressInputRef}

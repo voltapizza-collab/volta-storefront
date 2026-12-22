@@ -4943,7 +4943,7 @@ function StorefrontSession() {
         delivery_address_required: sfText("Confirma la dirección de entrega antes de pagar."),
         delivery_outside_area: sfText("Esta dirección está fuera del área de reparto."),
         delivery_unavailable: addressUnverified
-          ? sfText("Revisa la calle, el número y la ciudad para localizar tu dirección.")
+          ? sfText("Revisa la calle y la ciudad para localizar tu dirección.")
           : sfText("No pudimos comprobar la ruta. Vuelve a intentarlo. Tu carrito sigue guardado."),
         delivery_policy_changed: sfText("Las condiciones de reparto han cambiado. Vuelve a confirmar para revisar la tarifa actualizada."),
         delivery_price_changed: err.response?.data?.deliveryQuote?.manualReviewRequired

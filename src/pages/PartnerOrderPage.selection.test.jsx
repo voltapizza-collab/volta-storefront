@@ -104,7 +104,7 @@ describe('delivery address autocomplete', () => {
     expect(api.post.mock.calls[0][1]).not.toHaveProperty('placeId');
     expect(api.post).toHaveBeenCalledWith('/partners/test/delivery/resolve',
       expect.objectContaining({ address: 'Otra calle 5', formattedAddress: 'Otra calle 5', coords: null, storeSlug: 'vigo' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/Elige una dirección de la lista/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Revisa la calle y la ciudad/);
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -174,13 +174,13 @@ describe('delivery address autocomplete', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
   });
 
-  test('ENT-05B multiple matches keep the entered text and prompt to choose instead', async () => {
+  test('ENT-05B multiple matches keep the entered text and ask for the street and city', async () => {
     mockLookup([proposal,proposal]);
     api.post.mockResolvedValueOnce(manual);
     await act(async () => fireEvent.click(submit()));
     expect(screen.queryByText('Usar esta dirección')).toBeNull();
     expect(street).toHaveValue('Calle Mayor');
-    expect(screen.getByRole('alert')).toHaveTextContent(/Elige una dirección/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Revisa la calle y la ciudad/);
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -374,7 +374,7 @@ test('delivery from the entry screen attaches fast Places to the first visible i
     const address = screen.getByPlaceholderText('Busca tu dirección');
     expect(Autocomplete).toHaveBeenCalledTimes(1);
     expect(Autocomplete).toHaveBeenCalledWith(address, expect.any(Object));
-    expect(screen.getByText('Elige una sugerencia o escribe la dirección completa')).toBeInTheDocument();
+    expect(screen.getByText('Escribe la calle y la ciudad o elige una sugerencia')).toBeInTheDocument();
   } finally {
     window.google = previous;
     if (previousKey === undefined) delete process.env.REACT_APP_GOOGLE_KEY;

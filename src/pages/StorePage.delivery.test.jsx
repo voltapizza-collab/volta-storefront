@@ -93,7 +93,7 @@ test('outside coverage keeps the cart and offers the address selection screen',a
 });
 
 test.each([
- ['ADDRESS_NOT_VERIFIED',/Revisa la calle, el número/],
+ ['ADDRESS_NOT_VERIFIED',/Revisa la calle y la ciudad/],
  ['ROUTE_UNAVAILABLE',/Vuelve a intentarlo. Tu carrito sigue guardado/],
 ])('reuses the verified destination and preserves cart after %s',async(deliveryReason,message)=>{
  const key='volta_storefront_delivery_selection';

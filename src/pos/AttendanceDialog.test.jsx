@@ -25,25 +25,27 @@ test('opening the modal is offline; one explicit punch, and the PIN is cleared',
   expect(api.post).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('PIN personal'), { target: { value: '125983' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salida' }));
-  expect(await screen.findByText(/Salida registrada/)).toHaveAttribute('role', 'status');
+  await screen.findByText('Salida registrada');
+  expect(screen.getByRole('status')).toHaveTextContent(/Prueba · 0?0:00/);
+  expect(api.post.mock.calls[0][1].action).toBe('out');
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText('PIN personal')).not.toBeInTheDocument();
 });
-test('lost confirmation survives reopening; recovery never stores the PIN or creates a second punch', async () => {
+test.each(['Entrada', 'Salida'])('%s survives lost confirmation without storing the PIN or creating a second punch', async label => {
   api.post
     .mockRejectedValueOnce(new Error('connection lost'))
     .mockResolvedValueOnce({ data: { at: '2026-11-07T23:00:00Z', zone: 'Europe/Madrid' } });
   const { unmount } = render(<AttendanceDialog session={session} onClose={() => {}} />);
   fireEvent.change(screen.getByLabelText('PIN personal'), { target: { value: '125983' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrada' }));
+  fireEvent.click(screen.getByRole('button', { name: label }));
   await screen.findByText(/Fichaje sin confirmar/);
   expect(screen.getByRole('status')).toHaveClass('is-pending');
   expect(sessionStorage.getItem('attendance_pending_4_6')).not.toContain('125983');
   unmount();
   render(<AttendanceDialog session={session} onClose={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: 'Consultar resultado' }));
-  await screen.findByText('Entrada registrada');
-  expect(screen.getByRole('status')).toHaveClass('attendance-entrySuccess');
+  await screen.findByText(label + ' registrada');
+  expect(screen.getByRole('status')).toHaveClass('attendance-punchSuccess');
   expect(screen.queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument();
   expect(api.post.mock.calls.map((c) => c[0])).toEqual([
     '/api/attendance/punches',
@@ -71,15 +73,15 @@ test('missing shift leaves no new pending punch and the worker can still select 
   expect(api.post).toHaveBeenCalledTimes(1);
 });
 
-describe('confirmed entry feedback', () => {
+describe.each([['Entrada', 'in'], ['Salida', 'out']])('%s feedback', (label, action) => {
   const receipt = { name: 'Prueba', at: '2026-11-07T10:15:00Z', zone: 'Europe/Madrid' };
   const key = 'attendance_pending_4_6';
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  function submit(action = 'Entrada') {
+  function submit() {
     fireEvent.change(screen.getByLabelText('PIN personal'), { target: { value: '125983' } });
-    fireEvent.click(screen.getByRole('button', { name: action }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
   }
 
   test('waits for the server, shows a check, then closes once even if the POS refreshes', async () => {
@@ -93,9 +95,10 @@ describe('confirmed entry feedback', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Comprobando fichaje');
     await act(async () => { finish({ data: receipt }); });
     const status = screen.getByRole('status');
-    expect(status).toHaveTextContent('Entrada registrada');
+    expect(status).toHaveTextContent(label + ' registrada');
     expect(status).toHaveTextContent('Prueba · 11:15');
-    expect(status).toHaveClass('attendance-entrySuccess');
+    expect(status).toHaveClass('attendance-punchSuccess');
+    expect(api.post.mock.calls[0][1].action).toBe(action);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(sessionStorage.getItem(key)).toBeNull();
     act(() => jest.advanceTimersByTime(500));
@@ -108,9 +111,9 @@ describe('confirmed entry feedback', () => {
     expect(api.post).toHaveBeenCalledTimes(1);
   });
 
-  test('a recovered entry closes only once its timestamp is confirmed', async () => {
+  test('a recovered punch closes only once its timestamp is confirmed', async () => {
     const onClose = jest.fn();
-    sessionStorage.setItem(key, JSON.stringify({ action: 'in', operationId: 'pending' }));
+    sessionStorage.setItem(key, JSON.stringify({ action, operationId: 'pending' }));
     api.post.mockResolvedValueOnce({ data: { at: null } }).mockResolvedValueOnce({ data: receipt });
     render(<AttendanceDialog session={session} onClose={onClose} />);
     const check = () => fireEvent.click(screen.getByRole('button', { name: 'Consultar resultado' }));
@@ -119,7 +122,8 @@ describe('confirmed entry feedback', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Todavía sin registro');
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { check(); });
-    expect(screen.getByRole('status')).toHaveTextContent('Entrada registrada');
+    expect(screen.getByRole('status')).toHaveTextContent(label + ' registrada');
+    expect(api.post).toHaveBeenLastCalledWith('/api/attendance/operations/check', { operationId: 'pending' }, expect.anything());
     act(() => jest.advanceTimersByTime(800));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(key)).toBeNull();
@@ -130,26 +134,25 @@ describe('confirmed entry feedback', () => {
     api.post.mockResolvedValueOnce({ data: receipt });
     const view = render(<AttendanceDialog session={session} onClose={onClose} />);
     submit();
-    await screen.findByText('Entrada registrada');
-    expect(screen.getByRole('status')).toHaveClass('attendance-entrySuccess');
+    await screen.findByText(label + ' registrada');
+    expect(screen.getByRole('status')).toHaveClass('attendance-punchSuccess');
     view.unmount();
     act(() => jest.advanceTimersByTime(1000));
     expect(onClose).not.toHaveBeenCalled();
   });
 
   test.each([
-    ['Salida', { data: receipt }],
-    ['Entrada', { data: { at: null } }],
-    ['Entrada', { data: { at: 'bad-date' } }],
-    ['Entrada', null],
-  ])('%s without a confirmed entry stays open (%j)', async (action, response) => {
+    { data: { at: null } },
+    { data: { at: 'bad-date' } },
+    null,
+  ])('stays open without a confirmed timestamp (%j)', async response => {
     const onClose = jest.fn();
     if (response) api.post.mockResolvedValueOnce(response);
-    else api.post.mockRejectedValueOnce({ response: { status: 422, data: { error: 'Sin turno' } } });
+    else api.post.mockRejectedValueOnce({ response: { status: 409, data: { error: 'Fichaje no permitido' } } });
     render(<AttendanceDialog session={session} onClose={onClose} />);
-    submit(action);
-    await screen.findByText(!response ? 'Sin turno' : action === 'Salida' ? /Salida registrada/ : /Todavía sin registro/);
-    expect(screen.getByRole(response ? 'status' : 'alert')).not.toHaveClass('attendance-entrySuccess');
+    submit();
+    await screen.findByText(response ? /Todavía sin registro/ : 'Fichaje no permitido');
+    expect(screen.getByRole(response ? 'status' : 'alert')).toHaveClass(response ? 'is-pending' : 'is-error');
     act(() => jest.advanceTimersByTime(1500));
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeEnabled();
     expect(onClose).not.toHaveBeenCalled();

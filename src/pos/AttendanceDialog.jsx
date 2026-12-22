@@ -11,7 +11,7 @@ function operationId() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
-function EntrySuccess({ detail, onClose }) {
+function PunchSuccess({ action, detail, onClose }) {
   // The POS refreshes orders while this dialog is open. Keep the original deadline.
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
@@ -21,13 +21,13 @@ function EntrySuccess({ detail, onClose }) {
   }, []);
 
   return (
-    <p className="attendance-entrySuccess" role="status" aria-atomic="true">
+    <p className="attendance-punchSuccess" role="status" aria-atomic="true">
       <svg aria-hidden="true" width="64" height="64" viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="32" fill="#dcfce7" />
         <path d="M17 33l10 10 20-22" fill="none" stroke="#15803d" strokeWidth="6"
           strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <strong>Entrada registrada</strong>
+      <strong>{action === 'in' ? 'Entrada registrada' : 'Salida registrada'}</strong>
       <span>{detail}</span>
     </p>
   );
@@ -85,11 +85,7 @@ export default function AttendanceDialog({ session, onClose }) {
     keep(null);
     setPin('');
     setConfirmed(action);
-    if (action === 'in') {
-      setMessage(data.name ? `${data.name} · ${time}` : time);
-    } else {
-      setMessage(data.name ? `${data.name} · Salida registrada a las ${time}.` : `Fichaje registrado a las ${time}.`);
-    }
+    setMessage(data.name ? `${data.name} · ${time}` : time);
   }
   async function check() {
     if (busy.current) return;
@@ -141,50 +137,45 @@ export default function AttendanceDialog({ session, onClose }) {
       aria-label="Control horario"
       onCancel={onClose}
     >
-      {confirmed === 'in' ? (
-        <EntrySuccess detail={message} onClose={onClose} />
+      {confirmed ? (
+        <PunchSuccess action={confirmed} detail={message} onClose={onClose} />
       ) : (
         <>
           <h2>Marcar jornada</h2>
-          {!confirmed && (
-            <>
-              {saving ? (
-                <p role="status">Comprobando fichaje…</p>
-              ) : message || pending ? (
-                <PunchNotice pending={pending} message={message} />
-              ) : (
-                <p>La entrada requiere un turno asignado en esta tienda. Puedes fichar hasta dos horas antes de empezar.</p>
-              )}
-              <label>
-                PIN personal{' '}
-                <input
-                  autoFocus
-                  type="password"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={6}
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                />
-              </label>
-              {pending && (
-                <button type="button" disabled={saving} onClick={check}>
-                  Consultar resultado
-                </button>
-              )}
-              <div>
-                {['in', 'out']
-                  .filter((a) => !pending || a === pending.action)
-                  .map((a) => (
-                    <button type="button" key={a} disabled={saving || pin.length !== 6} onClick={() => send(a)}>
-                      {pending ? 'Comprobar ' : ''}
-                      {a === 'in' ? 'Entrada' : 'Salida'}
-                    </button>
-                  ))}
-              </div>
-            </>
+          {saving ? (
+            <p role="status">Comprobando fichaje…</p>
+          ) : message || pending ? (
+            <PunchNotice pending={pending} message={message} />
+          ) : (
+            <p>La entrada requiere un turno asignado en esta tienda. Puedes fichar hasta dos horas antes de empezar.</p>
           )}
-          {confirmed === 'out' && <p role="status">{message}</p>}
+          <label>
+            PIN personal{' '}
+            <input
+              autoFocus
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={6}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          {pending && (
+            <button type="button" disabled={saving} onClick={check}>
+              Consultar resultado
+            </button>
+          )}
+          <div>
+            {['in', 'out']
+              .filter((a) => !pending || a === pending.action)
+              .map((a) => (
+                <button type="button" key={a} disabled={saving || pin.length !== 6} onClick={() => send(a)}>
+                  {pending ? 'Comprobar ' : ''}
+                  {a === 'in' ? 'Entrada' : 'Salida'}
+                </button>
+              ))}
+          </div>
           <button type="button" onClick={onClose}>
             Cerrar
           </button>

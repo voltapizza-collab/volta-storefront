@@ -1,0 +1,86 @@
+.gm-main:has(.gm-fleet) { min-width: 0 }
+.gm-fleet {
+  container-type: inline-size;
+  max-width: 1240px;
+  margin: 8px auto 28px;
+  color: #281e3e;
+  font: 14px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.gm-fleet * { box-sizing: border-box; min-width: 0 }
+.gm-fleet :is(h2,p,dd,dl) { margin: 0 }
+.gm-fleet h2 { font-size: 30px; letter-spacing: -.8px; line-height: 1.2 }
+.gm-fleet p { color: #60596e; margin-top: 6px }
+.gm-fleet small { display: block; font-size: 12px; color: #696377; font-weight: 400; margin-top: 3px }
+.gm-fleet header, .pf-tools, .pf-refresh, .pf-pages, .gm-fleet button {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.gm-fleet header, .pf-tools { justify-content: space-between }
+.pf-refresh small { text-align: right }
+.gm-fleet button, .gm-fleet select, .gm-fleet input {
+  font: inherit; border: 1px solid #dcd7e4; border-radius: 9px; color: inherit; background: white; padding: 9px 12px;
+}
+.gm-fleet :is(button,select) { cursor: pointer }
+.gm-fleet button { gap: 7px; font-weight: 650; justify-content: center }
+.pf-refresh button { border-color: #3b008b; color: white; background: #3b008b }
+.gm-fleet button:hover:enabled { background: #5522a2; color: white }
+.gm-fleet button:disabled { opacity: .6; cursor: default }
+.gm-fleet :focus-visible { outline: 3px solid #9560e4; outline-offset: 2px }
+.gm-fleet dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 16px }
+.gm-fleet dl div, .pf-panel { background: #fff; border: 1px solid #e6e2eb; border-radius: 15px; box-shadow: 0 3px 8px #2c164306 }
+.gm-fleet dl div { position: relative; padding: 17px 18px 14px 74px }
+.gm-fleet dt { color: #625a73; font-weight: 550 }
+.gm-fleet dt span {
+  position: absolute; left: 18px; top: calc(50% - 21px); display: grid; place-items: center;
+  width: 42px; height: 42px; border-radius: 12px; color: #5c16ac; background: #f2eafe;
+}
+.gm-fleet dl div:nth-child(2) span, .pf-pending { color: #895000; background: #fff2d6 }
+.gm-fleet dl div:last-child span { background: #eef1f7; color: #495674 }
+.gm-fleet dd { font-size: 28px; font-weight: 700; line-height: 1.25 }
+.pf-tools { padding: 16px }
+.pf-tools label { position: relative; flex: 1 1 265px; max-width: 390px }
+.pf-tools label svg { position: absolute; left: 12px; top: 11px; color: #70687f }
+.pf-tools input { width: 100%; padding-left: 40px }
+.pf-tools select { max-width: 100% }
+.gm-fleet table { width: 100%; border-collapse: collapse; text-align: left; color: inherit }
+.gm-fleet :is(th,td) { text-align: left; padding: 18px 15px; border-top: 1px solid #ebe8ef; overflow-wrap: anywhere }
+.gm-fleet thead th { background: #f7f5fa; color: #645972; padding-block: 11px; font-size: 13px; font-weight: 600 }
+.gm-fleet tbody th { color: #421381 }
+.gm-fleet time { white-space: nowrap }
+.pf-pending, .pf-current {
+  display: inline-flex; gap: 5px; align-items: center; border-radius: 20px; font-weight: 650; padding: 4px 10px; white-space: nowrap;
+}
+.pf-pending svg { width: 15px; height: 15px }
+.pf-current { background: #e5f7ed; color: #126338 }
+.gm-fleet .pf-recent { color: #157043 }
+.gm-fleet .pf-recent::before { content: ''; display: inline-block; margin-right: 5px; width: 7px; height: 7px; background: #189360; border-radius: 50% }
+.gm-fleet .pf-note { margin: 14px 2px; font-size: 13px }
+.gm-fleet .pf-empty { text-align: center; padding: 28px 12px }
+.pf-pages { justify-content: center; padding: 10px; border-top: 1px solid #ebe8ef }
+.gm-fleet [role=alert] { background: #fff0ef; color: #952b22; padding: 12px; border-radius: 8px }
+@container (max-width: 870px) {
+  .gm-fleet dl div { padding: 12px }
+  .gm-fleet dt span { display: none }
+  .gm-fleet :is(th,td) { padding: 13px 9px }
+}
+@container (max-width: 745px) {
+  .gm-fleet :is(table,tbody,tr,th,td) { display: block }
+  .gm-fleet thead { position: absolute; clip-path: inset(50%); height: 1px; overflow: hidden }
+  .gm-fleet tbody th { padding: 12px 16px; background: #f7f5fa }
+  .gm-fleet td { text-align: right; border: 0; padding: 8px 16px; display: flow-root }
+  .gm-fleet td::before { content: attr(data-label); float: left; color: #645972; margin-right: 10px; font-weight: 550 }
+  .gm-fleet tr td:last-child { padding-bottom: 14px }
+  .gm-fleet dl { gap: 7px; grid-template-columns: 1fr }
+  .gm-fleet dl div { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; border-radius: 10px }
+  .gm-fleet dd { font-size: 21px }
+  .pf-tools label, .pf-tools select { width: 100%; max-width: none }
+  .pf-refresh { width: 100%; justify-content: space-between }
+  .pf-refresh small { text-align: left }
+}
+@media (max-width: 760px) {
+  .gm-container:has(.gm-fleet) .gm-workspace { padding: 12px }
+  .gm-container:has(.gm-fleet) .gm-nav { display: grid; grid-template-columns: repeat(2, 1fr) }
+}
+@media (max-height: 610px) and (min-width: 761px) {
+  .gm-container .gm-sidebar { overflow-y: auto }
+}

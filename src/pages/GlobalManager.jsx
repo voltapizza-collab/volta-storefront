@@ -10,6 +10,7 @@ import IngredientsModule from "../components/GlobalManager/IngredientsModule";
 import FoodPackagesModule from '../components/GlobalManager/FoodPackagesModule';
 import CategoriesModule from "../components/GlobalManager/CategoriesModule";
 import SmsCreditsModule from "../components/GlobalManager/SmsCreditsModule";
+import PosFleet from "../components/GlobalManager/PosFleet";
 import PurchaseStudies from "../components/GlobalManager/PurchaseStudies";
 import MyOrdersModule from "../components/GlobalManager/MyOrdersModule";
 import BoostSettingsModule from "../components/GlobalManager/BoostSettingsModule";
@@ -206,6 +207,10 @@ export default function GlobalManager() {
             Partners
           </button>
 
+          <button className={activeModule === "posFleet" ? "gm-btn active" : "gm-btn"} onClick={() => setActiveModule("posFleet")}>
+            Red de POS
+          </button>
+
           <button className={activeModule === "studies" ? "gm-btn active" : "gm-btn"} onClick={() => setActiveModule("studies")}>
             Estudios de compra
           </button>
@@ -223,6 +228,7 @@ export default function GlobalManager() {
 
         <div className="gm-workspace">
           {activeModule === "myorders" && <MyOrdersModule />}
+          {activeModule === "posFleet" && <PosFleet />}
           {activeModule === "studies" && <PurchaseStudies />}
           {activeModule === "ingredients" && <IngredientsModule />}
           {activeModule === "categories" && <>
@@ -234,7 +240,7 @@ export default function GlobalManager() {
           {activeModule === "onboarding" && <OnboardingModule />}
           {activeModule === "partners" && <PartnersModule />}
 
-          {!["myorders", "studies", "ingredients", "categories", "smsCredits", "boostSettings", "onboarding", "partners"].includes(activeModule) && (
+          {!["myorders", "posFleet", "studies", "ingredients", "categories", "smsCredits", "boostSettings", "onboarding", "partners"].includes(activeModule) && (
             <div style={{ opacity: 0.6 }}>
               Module not implemented yet
             </div>

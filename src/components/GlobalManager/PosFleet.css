@@ -8,7 +8,7 @@
   font-variant-numeric: tabular-nums;
 }
 .gm-fleet * { box-sizing: border-box; min-width: 0 }
-.gm-fleet :is(h2,p,dd,dl) { margin: 0 }
+.gm-fleet :is(h2,p) { margin: 0 }
 .gm-fleet h2 { font-size: 30px; letter-spacing: -.8px; line-height: 1.2 }
 .gm-fleet p { color: #60596e; margin-top: 6px }
 .gm-fleet small { display: block; font-size: 12px; color: #696377; font-weight: 400; margin-top: 3px }
@@ -23,20 +23,31 @@
 .gm-fleet :is(button,select) { cursor: pointer }
 .gm-fleet button { gap: 7px; font-weight: 650; justify-content: center }
 .pf-refresh button { border-color: #3b008b; color: white; background: #3b008b }
-.gm-fleet button:hover:enabled { background: #5522a2; color: white }
+.gm-fleet button:not(.pf-metric):hover:enabled { background: #5522a2; color: white }
 .gm-fleet button:disabled { opacity: .6; cursor: default }
 .gm-fleet :focus-visible { outline: 3px solid #9560e4; outline-offset: 2px }
-.gm-fleet dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 16px }
-.gm-fleet dl div, .pf-panel { background: #fff; border: 1px solid #e6e2eb; border-radius: 15px; box-shadow: 0 3px 8px #2c164306 }
-.gm-fleet dl div { position: relative; padding: 17px 18px 14px 74px }
-.gm-fleet dt { color: #625a73; font-weight: 550 }
-.gm-fleet dt span {
-  position: absolute; left: 18px; top: calc(50% - 21px); display: grid; place-items: center;
-  width: 42px; height: 42px; border-radius: 12px; color: #5c16ac; background: #f2eafe;
+.pf-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0 16px }
+.gm-fleet .pf-metric, .pf-panel { background: white; border: 1px solid #e6e2eb; border-radius: 14px; box-shadow: 0 3px 8px #2c164306 }
+.gm-fleet .pf-metric {
+  display: grid; grid-template-columns: 1fr auto; text-align: left; gap: 5px 9px;
+  align-content: space-between; padding: 14px 16px; font-size: 13px; font-weight: 600; color: #5c536c;
 }
-.gm-fleet dl div:nth-child(2) span, .pf-pending { color: #895000; background: #fff2d6 }
-.gm-fleet dl div:last-child span { background: #eef1f7; color: #495674 }
-.gm-fleet dd { font-size: 28px; font-weight: 700; line-height: 1.25 }
+.gm-fleet .pf-metric:hover { border-color: #9e74ce }
+.gm-fleet .pf-metric[aria-pressed=true] { border-color: #6225af; box-shadow: inset 0 0 0 1px #6225af }
+.pf-metric span {
+  grid-column: 2; grid-row: 1 / 3; display: grid; place-items: center;
+  width: 36px; height: 36px; border-radius: 11px; color: #5c16ac; background: #f2eafe;
+}
+.pf-download span, .pf-pending { color: #895000; background: #fff2d6 }
+.pf-clock span { background: #eef1f7; color: #495674 }
+.pf-alert span { background: #ffebe8; color: #ad302a }
+.pf-metric strong { grid-column: 1; font-size: 27px; color: #281e3e; line-height: 1.15 }
+.gm-fleet .pf-offline { color: #8d481b; font-weight: 600 }
+.gm-fleet .pf-issueRow td { padding: 0 14px 14px; border: 0; text-align: left }
+.pf-issue { display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; background: #fff3ef; color: #962921; border-radius: 10px; font-size: 13px }
+.pf-issue svg { flex: none }
+.pf-issue.pf-action { background: #fff6de; color: #805009 }
+.gm-fleet .pf-issue p { margin: 2px 0 0; color: #493944 }
 .pf-tools { padding: 16px }
 .pf-tools label { position: relative; flex: 1 1 265px; max-width: 390px }
 .pf-tools label svg { position: absolute; left: 12px; top: 11px; color: #70687f }
@@ -59,8 +70,8 @@
 .pf-pages { justify-content: center; padding: 10px; border-top: 1px solid #ebe8ef }
 .gm-fleet [role=alert] { background: #fff0ef; color: #952b22; padding: 12px; border-radius: 8px }
 @container (max-width: 870px) {
-  .gm-fleet dl div { padding: 12px }
-  .gm-fleet dt span { display: none }
+  .gm-fleet .pf-metric { grid-template-columns: 1fr; padding: 12px }
+  .pf-metric span { display: none }
   .gm-fleet :is(th,td) { padding: 13px 9px }
 }
 @container (max-width: 745px) {
@@ -70,9 +81,10 @@
   .gm-fleet td { text-align: right; border: 0; padding: 8px 16px; display: flow-root }
   .gm-fleet td::before { content: attr(data-label); float: left; color: #645972; margin-right: 10px; font-weight: 550 }
   .gm-fleet tr td:last-child { padding-bottom: 14px }
-  .gm-fleet dl { gap: 7px; grid-template-columns: 1fr }
-  .gm-fleet dl div { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; border-radius: 10px }
-  .gm-fleet dd { font-size: 21px }
+  .pf-metrics { grid-template-columns: repeat(2, 1fr); gap: 8px }
+  .gm-fleet .pf-metric { padding: 9px 12px }
+  .pf-metric strong { font-size: 21px }
+  .gm-fleet .pf-issueRow td { padding: 0 10px 12px }
   .pf-tools label, .pf-tools select { width: 100%; max-width: none }
   .pf-refresh { width: 100%; justify-content: space-between }
   .pf-refresh small { text-align: left }

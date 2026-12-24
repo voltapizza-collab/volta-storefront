@@ -67,17 +67,15 @@ function Fulfilment({ data }) {
   const courier = delivery === "COURIER";
   const method = courier ? t("A domicilio") : delivery === "PICKUP" ? t("Recogida en tienda") : t("En tienda");
   const scheduled = orderTime(receipt?.scheduledFor, receipt?.timeZone);
-  const placed = orderTime(receipt?.placedAt, receipt?.timeZone);
   return <section className="ot-panel ot-details">
     <div className="ot-detail"><Icon name="pin" /><div>
       <h2>{method}</h2>
       {receipt && <p>{receipt.address || t("Confirma la dirección con la tienda.")}</p>}
       {receipt?.manualReview && <p>{t("Reparto pendiente de confirmación por la tienda. El total incluye la tarifa base.")}</p>}
     </div></div>
-    {receipt && <div className="ot-detail"><Icon name="clock" /><div>
-      <h2>{scheduled ? t("Hora programada") : t("Pedido inmediato")}</h2>
-      {scheduled && <p><time dateTime={receipt.scheduledFor}>{scheduled}</time></p>}
-      {placed && <small>{t("Pedido realizado · {}", placed)}</small>}
+    {scheduled && <div className="ot-detail"><Icon name="clock" /><div>
+      <h2>{t("Hora programada")}</h2>
+      <p><time dateTime={receipt.scheduledFor}>{scheduled}</time></p>
     </div></div>}
   </section>;
 }

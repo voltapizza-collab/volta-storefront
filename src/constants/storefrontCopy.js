@@ -19,8 +19,6 @@ export const storefrontCopy = {
   "Listo": ["Ready","Pronto","Prête","Pronto"],
   "Confirma la dirección con la tienda.": ["Check the address with the store.","Conferma l’indirizzo con il negozio.","Confirmez l’adresse avec l’établissement.","Confirme a morada com a loja."],
   "Hora programada": ["Scheduled time","Orario programmato","Heure prévue","Hora agendada"],
-  "Pedido inmediato": ["As soon as possible","Appena possibile","Dès que possible","Assim que possível"],
-  "Pedido realizado · {}": ["Ordered · {}","Ordinato · {}","Commande passée · {}","Pedido feito · {}"],
   "Efectivo pendiente": ["Cash due","Da pagare in contanti","Espèces à régler","A pagar em dinheiro"],
   "Pagado en efectivo": ["Paid in cash","Pagato in contanti","Payé en espèces","Pago em dinheiro"],
   "Tu pedido": ["Your order","Il tuo ordine","Votre commande","O seu pedido"],

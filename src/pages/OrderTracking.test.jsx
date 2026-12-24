@@ -1,0 +1,88 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import OrderTracking from "./OrderTracking";
+import api from "../setupAxios";
+
+jest.mock("../setupAxios", () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
+jest.mock("react-router-dom", () => ({
+  useParams: () => ({ code: "WEB-" + "A".repeat(32) }),
+  useLocation: () => ({ search: "" }),
+  Link: ({ children, to }) => <a href={to}>{children}</a>,
+}), { virtual: true });
+jest.mock("../utils/storefrontLocale", () => ({
+  storefrontLocale: "es",
+  sfText: (key, value) => key.replace("{}", value),
+}));
+
+const order = {
+  status: "PAID", stage: "PREPARING", displayCode: "WEB-12", queuePosition: 2,
+  delivery: "PICKUP", currency: "EUR", total: 14, partnerSlug: "brand", storeSlug: "centre",
+  boost: { available: true, active: false, maxOptions: 3 },
+  receipt: { address: "Calle Central 1", timeZone: "Europe/Madrid", paymentStatus: "cash_pending",
+    items: [{ name: "Pizza", size: "M", quantity: 2, subtotal: 14 }] },
+};
+
+async function show(changes = {}) {
+  api.get.mockResolvedValueOnce({ data: { ...order, ...changes } });
+  render(<OrderTracking />);
+  await screen.findByText("Pedido WEB-12");
+}
+afterEach(() => jest.resetAllMocks());
+
+test("a scheduled delivery shows local time, address, receipt and chat without exposing the private code", async () => {
+  await show({ stage: "SCHEDULED", delivery: "COURIER", receipt: {
+    ...order.receipt, scheduledFor: "2026-12-24T19:30:00Z", paymentStatus: "card_paid",
+  } });
+  expect(screen.getByText("Pedido programado")).toBeInTheDocument();
+  expect(screen.getByText(/20:30/)).toBeInTheDocument();
+  expect(screen.getByText("Calle Central 1")).toBeInTheDocument();
+  expect(screen.getByText("Pizza · M")).toBeInTheDocument();
+  expect(screen.getByText("Pago recibido")).toBeInTheDocument();
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/brand/centre");
+  expect(screen.queryByText(/Boost/)).toBeNull();
+  expect(document.body.textContent).not.toContain("A".repeat(32));
+  fireEvent.click(screen.getByText("Escribir a la tienda"));
+  expect(screen.getByRole("textbox")).toBeInTheDocument();
+});
+
+test("checking positions and price never initiates a payment", async () => {
+  const proto = Object.getPrototypeOf(document.createElement("dialog"));
+  const original = proto.showModal;
+  proto.showModal = function () { this.setAttribute("open", ""); };
+  try {
+    await show();
+    expect(screen.getByText("Efectivo pendiente")).toBeInTheDocument();
+    api.get.mockResolvedValueOnce({ data: { quote: {
+      currentPosition: 2, targetPosition: 1, positionsToJump: 1, currency: "EUR", amount: 1.75,
+    } } });
+    fireEvent.click(screen.getByText("Avanzar con Boost"));
+    expect(await screen.findByText("#1")).toBeInTheDocument();
+    expect(screen.getByText("#2")).toBeInTheDocument();
+    expect(screen.getByText(/Activar Boost.*1,75/)).toBeEnabled();
+    fireEvent.click(screen.getByLabelText("Cerrar"));
+    expect(screen.queryByText("#1")).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  } finally {
+    if (original) proto.showModal = original;
+    else delete proto.showModal;
+  }
+});
+
+test.each([
+  { queuePosition: 1 }, { boost: { available: false } }, { stage: "READY" }, { stage: "CANCELED", status: "CANCELED" },
+])("Boost is hidden when ineligible %j", async changes => {
+  await show(changes);
+  expect(screen.queryByText(/Boost/)).toBeNull();
+  expect(api.get).toHaveBeenCalledTimes(1);
+});
+
+test("priority is informational and disappears once ready", async () => {
+  const boost = { active: true, available: false };
+  await show({ boost });
+  expect(screen.getByText(/Prioridad activa/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Boost/ })).toBeNull();
+  api.get.mockResolvedValueOnce({ data: { ...order, boost, stage: "READY" } });
+  fireEvent.click(screen.getByLabelText("Actualizar estado"));
+  expect(await screen.findByText("Listo para recoger")).toBeInTheDocument();
+  expect(screen.queryByText(/Boost/)).toBeNull();
+});

@@ -4,7 +4,7 @@ public class Receipt58Test {
         for (String input : new String[] { "  FULL", "  DERECHA", "  IZQUIERDA", "  LADO 1: Barbacoa con nombre largo", "  SIN UBICACIÓN" }) {
             if (!Receipt58.isDetailHeading(input)) throw new AssertionError(input);
         }
-        java.util.List<String> inputs = new java.util.ArrayList<>(java.util.Arrays.asList("  - SIN CEBOLLA", "  - Mozzarella di bufala de nombre largo: Doble", "  - Extra: Champiñones frescos y jamón: Simple", "Nota: Cortar en ocho por favor", "中文中文中文中文中文中文中文中文", "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"));
+        java.util.List<String> inputs = new java.util.ArrayList<>(java.util.Arrays.asList("Cliente: Ana (p)", "Cliente: Marco (2)", "Cliente: Alexandra Fernández de la Torre (+99)", "  - SIN CEBOLLA", "  - Mozzarella di bufala de nombre largo: Doble", "  - Extra: Champiñones frescos y jamón: Simple", "Nota: Cortar en ocho por favor", "中文中文中文中文中文中文中文中文", "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"));
         if (args.length > 0) inputs.addAll(java.nio.file.Files.readAllLines(java.nio.file.Paths.get(args[0]), java.nio.charset.StandardCharsets.UTF_8));
         for (String input : inputs) {
             StringBuilder joined = new StringBuilder();

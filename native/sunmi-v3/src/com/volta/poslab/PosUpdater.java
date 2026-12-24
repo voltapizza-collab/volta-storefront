@@ -33,11 +33,14 @@ public final class PosUpdater {
     private volatile boolean checkOnOpen = true, noticeOnOpen = true;
     private volatile long lastOrdersRead, lastPrinterRead;
     private long lastHealthReport;
-    private final Object decisionLock = new Object();
+    private final Object decisionLock = UpdateJournal.LOCK;
+    private final UpdateJournal journal;
 
     private PosUpdater(Context value) {
         context = value.getApplicationContext(); prefs = preferences(context);
+        journal = new UpdateJournal(prefs);
         if (configured()) {
+            if (journal.installing()) GATE.beginMaintenance();
             worker.execute(() -> {
                 // Sessions interrupted before commit must not accumulate on disk.
                 if (Build.VERSION.SDK_INT >= 31) try {
@@ -94,7 +97,12 @@ public final class PosUpdater {
             .put("blocked", available && target.optString("sha256").equals(prefs.getString("blockedSha", "")))
             .put("decision", prefs.getString("decision", "pending")).put("scheduledAt", prefs.getLong("scheduledAt", 0))
             .put("authorizedUntil", prefs.getLong("authorizedUntil", 0))
-            .put("stateAt", prefs.getLong("stateAt", 0)).put("retryAt", nextAttempt).put("operations", GATE.operationCount());
+            .put("firstError", journal.firstError()).put("attempts", journal.attempts())
+            .put("stateAt", prefs.getLong("stateAt", 0)).put("retryAt", retryTime()).put("operations", GATE.operationCount());
+    }
+    private long retryTime() {
+        long retry = Math.max(nextAttempt, journal.retryAt());
+        return retry < prefs.getLong("authorizedUntil", 0) ? retry : 0;
     }
     public JSONObject noticeSeen(String sha) throws Exception {
         synchronized (decisionLock) {
@@ -116,6 +124,7 @@ public final class PosUpdater {
             String sha = body.getString("sha256");
             if (!sha.equals(target.optString("sha256")) || target.optLong("versionCode") <= version(context))
                 throw new IOException("update_target_changed");
+            if (journal.installing() || journal.blocked(sha)) throw new IOException("terminal_updating");
             String decision = body.getString("decision");
             long now = System.currentTimeMillis();
             long at = "scheduled".equals(decision) ? body.getLong("scheduledAt") : now;
@@ -148,11 +157,22 @@ public final class PosUpdater {
             .put("foreground", foreground).put("printerReady", printerReady).put("storeId", storeId == null ? JSONObject.NULL : storeId)
             .put("decision",prefs.getString("decision","pending")).put("scheduledAt",prefs.getLong("scheduledAt",0))
             .put("authorizedUntil",prefs.getLong("authorizedUntil",0)).put("approvedSha",prefs.getString("approvedSha", ""))
-            .put("stateAt", prefs.getLong("stateAt", 0)).put("retryAt", nextAttempt).put("operations", GATE.operationCount())); }
+            .put("stateAt", prefs.getLong("stateAt", 0)).put("retryAt", retryTime()).put("operations", GATE.operationCount())); }
         catch (Exception e) { android.util.Log.w("VoltaUpdate", "report_pending"); }
     }
-    static void sendReport(Context context, JSONObject body) throws Exception {
-        body.put("versionCode", version(context)).put("targetVersionCode", preferences(context).getLong("targetVersion", 0));
+    static synchronized void sendReport(Context context, JSONObject body) throws Exception {
+        SharedPreferences p = preferences(context);
+        synchronized (UpdateJournal.LOCK) {
+            // A delayed receiver must never attribute its old result to a new attempt.
+            String error = p.getString("error", "");
+            body.put("state", p.getString("state", "idle")).put("error", error.isEmpty() ? JSONObject.NULL : error)
+                .put("stateAt", p.getLong("stateAt", 0)).put("versionCode", version(context))
+                .put("targetVersionCode", p.getLong("targetVersion", 0))
+                .put("attempts", p.getInt("installAttempts", 0))
+                .put("firstError", p.getString("firstInstallError", ""))
+                .put("firstErrorAt", p.getLong("firstInstallAt", 0));
+            if (!body.has("retryAt")) body.put("retryAt", p.getLong("installRetryAt", 0));
+        }
         // BroadcastReceiver.goAsync has a short execution budget. Reports are
         // best effort; normal catalogue/download requests use longer timeouts.
         new PosClient(context).updateRequest("POST", "/report", body, 4000);
@@ -167,6 +187,40 @@ public final class PosUpdater {
         PosActivity current = activity.get();
         if (current != null) current.showUpdateMaintenance(false);
     }
+    // Even an inactive session can still be sealed and waiting for Android.
+    private UpdateRecovery.Session sessions(int wanted) {
+        try {
+            for (PackageInstaller.SessionInfo info : context.getPackageManager().getPackageInstaller().getMySessions())
+                if (wanted < 0 || info.getSessionId() == wanted) return UpdateRecovery.Session.PRESENT;
+            return UpdateRecovery.Session.ABSENT;
+        } catch (Exception unavailable) { return UpdateRecovery.Session.UNKNOWN; }
+    }
+    private boolean reconcile() throws Exception {
+        boolean changed = false;
+        synchronized (decisionLock) {
+            long target = prefs.getLong("targetVersion", 0);
+            if (!journal.installing() && journal.session() < 0) return false;
+            long now = System.currentTimeMillis();
+            long elapsed = now - prefs.getLong("stateAt", 0);
+            long actual = version(context);
+            if (target > 0 && actual >= target) {
+                journal.installed(now);
+                changed = true;
+            } else if (journal.installing()) {
+                if (elapsed >= 0 && elapsed < UpdateRecovery.INSPECT_AFTER) return true;
+                UpdateRecovery.Session status = sessions(journal.session());
+                if (UpdateRecovery.inspect(actual, target, elapsed, status) == UpdateRecovery.Outcome.WAIT) return true;
+                journal.review("installation_timeout", now);
+                changed = true;
+            }
+        }
+        if (changed) {
+            releaseMaintenance();
+            report(prefs.getString("state", ""), prefs.getString("error", ""));
+            return true;
+        }
+        return false;
+    }
     private void tick() {
         if (busy || !configured() || Build.VERSION.SDK_INT < 31) return;
         busy = true;
@@ -175,6 +229,7 @@ public final class PosUpdater {
                 report(prefs.getString("state", "idle"), prefs.getString("error", ""));
                 lastHealthReport = System.currentTimeMillis();
             }
+            if (reconcile()) return;
             if (System.currentTimeMillis() < nextAttempt) return;
             long installed = version(context);
             long previousTarget = prefs.getLong("targetVersion", 0);
@@ -186,26 +241,27 @@ public final class PosUpdater {
                 // A lost report must not permanently hide a successful update.
                 if (System.currentTimeMillis() - lastHealthReport > 300000) { report("healthy", ""); lastHealthReport = System.currentTimeMillis(); }
             }
-            if ("installing".equals(state) && installed < previousTarget) {
-                if (System.currentTimeMillis() - prefs.getLong("stateAt", 0) < 180000) return;
-                int sessionId = prefs.getInt("sessionId", -1);
-                if (sessionId >= 0) try { context.getPackageManager().getPackageInstaller().abandonSession(sessionId); } catch (Exception ignored) { }
-                prefs.edit().putString("blockedSha",prefs.getString("targetSha", "")).commit();
-                transition("failed", "installation_timeout"); releaseMaintenance(); return;
-            }
             if (!foreground || !restored || !ordersRead || !uiReady) return;
+            boolean expiredApproval = false;
             synchronized (decisionLock) {
                 long until = prefs.getLong("authorizedUntil", 0);
                 if (until > 0 && System.currentTimeMillis() >= until) {
                     prefs.edit().putString("decision", "pending").remove("approvedSha").putLong("authorizedUntil", 0).commit();
-                    transition("pending", "authorization_expired");
+                    save("pending", "authorization_expired");
+                    expiredApproval = true;
                 }
+            }
+            if (expiredApproval) {
+                report("pending", "authorization_expired");
+                lastHealthReport = System.currentTimeMillis();
             }
             // Discover on opening or once per local day from 15:00. Explicit
             // approvals remain evaluated every tick, independently of discovery.
             boolean due = ("now".equals(prefs.getString("decision", "")) || "scheduled".equals(prefs.getString("decision", ""))) &&
                 System.currentTimeMillis() >= prefs.getLong("scheduledAt", 0) &&
                 System.currentTimeMillis() < prefs.getLong("authorizedUntil", 0);
+            if (due && !checkOnOpen && (journal.retryAt() > System.currentTimeMillis() ||
+                journal.blocked(prefs.getString("targetSha", "")))) return;
             if (!due && !UpdateCadence.discoveryDue(checkOnOpen, prefs.getString("lastDiscoveryDay", ""), java.util.Calendar.getInstance())) return;
             checkOnOpen = false;
             PosClient client = new PosClient(context);
@@ -229,6 +285,7 @@ public final class PosUpdater {
             String sha = target.getString("sha256");
             if (!sha.matches("[a-f0-9]{64}") || !context.getPackageName().equals(target.getString("packageName"))) throw new IOException("invalid_target");
             synchronized (decisionLock) {
+                journal.select(sha, target.getLong("versionCode"));
                 SharedPreferences.Editor edit = prefs.edit().putString("availableTarget", target.toString());
                 if (!sha.equals(new JSONObject(prefs.getString("availableTarget", "{}")).optString("sha256")))
                     edit.putString("error", "").putString("state", "pending");
@@ -246,12 +303,13 @@ public final class PosUpdater {
                     return;
                 }
             }
-            if (sha.equals(prefs.getString("blockedSha", ""))) return;
+            if (journal.blocked(sha) || journal.retryAt() > System.currentTimeMillis()) return;
+            if (!journal.canStart(sha, System.currentTimeMillis(), sessions(-1))) {
+                transition("waiting_safe", "installer_session_unresolved"); return;
+            }
             if (response.isNull("maintenance")) { transition("waiting_safe", "maintenance_not_authorized"); return; }
             if (!context.getPackageManager().canRequestPackageInstalls()) { transition("waiting_permission", "install_permission_required"); return; }
             if (batteryPercent() < 30) { transition("waiting_safe", "battery_below_30"); return; }
-            if (!prefs.edit().putLong("targetVersion", target.getLong("versionCode")).putString("targetSha", sha).commit())
-                throw new IOException("update_state_not_saved");
             File directory = new File(context.getFilesDir(), "updates");
             if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("update_storage_unavailable");
             File apk = new File(directory, sha + ".apk");
@@ -285,11 +343,18 @@ public final class PosUpdater {
                 Integer actualStore = session == null ? null : session.getJSONObject("store").getInt("id");
                 install(apk, target, client, actualStore);
                 failures = 0;
-            } catch (Exception e) { releaseMaintenance(); throw e; }
+            } catch (Exception e) { if (!journal.installing()) releaseMaintenance(); throw e; }
         } catch (Exception e) {
             checkOnOpen = true; // Preserve retries after a failed daily check or validation.
             String code = e instanceof PosClient.ApiException ? ((PosClient.ApiException)e).code : e.getMessage();
             if (code == null || !code.matches("[a-zA-Z0-9_:-]{1,100}")) code = "update_connection_or_validation_failed";
+            if (journal.installing()) return; // A commit exception can still have a live session.
+            if (UpdateRecovery.unsafePackage(code)) {
+                synchronized (decisionLock) { journal.review(code, System.currentTimeMillis()); }
+                checkOnOpen = false;
+                report("failed", code);
+                return;
+            }
             failures++;
             nextAttempt = System.currentTimeMillis() + Math.min(15 * 60_000, 30000L * (1L << Math.min(failures, 5)));
             transition("failed", code);
@@ -329,8 +394,11 @@ public final class PosUpdater {
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(context.getPackageName()); params.setSize(apk.length());
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        if (version(context) >= target.getLong("versionCode") ||
+            !journal.canStart(target.getString("sha256"), System.currentTimeMillis(), sessions(-1)))
+            throw new IOException("installer_session_unresolved");
         int id = installer.createSession(params);
-        boolean committed = false;
+        boolean commitStarted = false;
         try (PackageInstaller.Session session = installer.openSession(id)) {
             try (InputStream input = new FileInputStream(apk); OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
                 byte[] buffer = new byte[32768]; int size;
@@ -348,20 +416,30 @@ public final class PosUpdater {
             if (!permit.optBoolean("allowed") || validForMs <= 0 || validForMs > 10000 ||
                 SystemClock.elapsedRealtime() - prepareStarted >= validForMs)
                 throw new IOException("maintenance_expired");
-            if (!foreground || batteryPercent() < 30) throw new IOException("terminal_not_safe");
             synchronized (decisionLock) {
-            if (!consentAllows(target.getString("sha256"),actualStore)) throw new IOException("update_consent_required");
-            if (!prefs.edit().putInt("sessionId", id).putLong("targetVersion", target.getLong("versionCode"))
-                .putString("state", "installing").putString("error", "").putLong("stateAt", System.currentTimeMillis()).commit())
-                throw new IOException("update_state_not_saved");
-            Intent result = new Intent(context, UpdateResultReceiver.class).setAction(RESULT_ACTION)
-                .setData(Uri.parse("volta-update:" + id));
-            PendingIntent callback = PendingIntent.getBroadcast(context, id, result, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-            if (SystemClock.elapsedRealtime() - prepareStarted >= validForMs) throw new IOException("maintenance_expired");
-            session.commit(callback.getIntentSender()); committed = true;
+                String sha = target.getString("sha256");
+                if (!foreground || !restored || !ordersRead || !uiReady || batteryPercent() < 30 ||
+                    !GATE.isMaintenance() || GATE.operationCount() != 0 ||
+                    !context.getPackageManager().canRequestPackageInstalls() ||
+                    !java.util.Objects.equals(storeId, actualStore) || !consentAllows(sha, actualStore))
+                    throw new IOException("terminal_not_safe");
+                if (version(context) >= target.getLong("versionCode")) throw new IOException("update_target_changed");
+                Intent result = new Intent(context, UpdateResultReceiver.class).setAction(RESULT_ACTION)
+                    .setData(Uri.parse("volta-update:" + id));
+                PendingIntent callback = PendingIntent.getBroadcast(context, id, result, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                if (SystemClock.elapsedRealtime() - prepareStarted >= validForMs) throw new IOException("maintenance_expired");
+                long previousRetry = journal.retryAt();
+                journal.begin(id, System.currentTimeMillis());
+                if (SystemClock.elapsedRealtime() - prepareStarted >= validForMs || !foreground || !consentAllows(sha, actualStore)) {
+                    journal.beforeCommitExpired(previousRetry, System.currentTimeMillis());
+                    throw new IOException("maintenance_expired");
+                }
+                // After calling commit a binder error cannot prove Android stopped.
+                commitStarted = true;
+                session.commit(callback.getIntentSender());
             }
             android.util.Log.i("VoltaUpdate", "install_committed session=" + id);
-        } finally { if (!committed) installer.abandonSession(id); }
+        } finally { if (!commitStarted) installer.abandonSession(id); }
     }
     static String fileHash(File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -376,21 +454,31 @@ public final class PosUpdater {
         for (byte value : data) result.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
         return result.toString();
     }
-    static void result(Context context, Intent intent) {
-        SharedPreferences prefs = preferences(context);
-        int id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
-        if (!RESULT_ACTION.equals(intent.getAction()) || id < 0 || id != prefs.getInt("sessionId", -2)) return;
-        int result = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-        String state = result == PackageInstaller.STATUS_SUCCESS ? ("healthy".equals(prefs.getString("state", "")) ? "healthy" : "installed") :
-            result == PackageInstaller.STATUS_PENDING_USER_ACTION ? "confirmation_required" : "failed";
-        String error = result == PackageInstaller.STATUS_SUCCESS ? "" : "installer_status_" + result;
-        SharedPreferences.Editor edit = prefs.edit().putString("state", state).putString("error", error);
-        if (result != PackageInstaller.STATUS_SUCCESS) {
-            edit.putString("blockedSha", prefs.getString("targetSha", ""));
-            try { context.getPackageManager().getPackageInstaller().abandonSession(id); } catch (Exception ignored) { }
+    static boolean replaced(Context context) throws Exception {
+        synchronized (UpdateJournal.LOCK) {
+            SharedPreferences p = preferences(context);
+            if (p.getLong("targetVersion", 0) != version(context)) return false;
+            new UpdateJournal(p).installed(System.currentTimeMillis());
+            if (instance != null) instance.releaseMaintenance();
+            return true;
         }
-        edit.commit();
-        android.util.Log.i("VoltaUpdate", state + " session=" + id + " status=" + result);
-        if (instance != null) instance.releaseMaintenance();
+    }
+    static boolean result(Context context, Intent intent) {
+        int id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
+        if (!RESULT_ACTION.equals(intent.getAction()) || id < 0 ||
+            !("volta-update:" + id).equals(intent.getDataString())) return false;
+        int result = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        synchronized (UpdateJournal.LOCK) {
+            UpdateJournal journal = new UpdateJournal(preferences(context));
+            if (!journal.result(id, result, System.currentTimeMillis())) return false;
+            // Keep the original confirmation request. Its cancellation callback
+            // is ignored because this attempt's id has already been retired.
+            if (result == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                try { context.getPackageManager().getPackageInstaller().abandonSession(id); } catch (Exception ignored) { }
+            }
+            if (instance != null) instance.releaseMaintenance();
+        }
+        android.util.Log.i("VoltaUpdate", "result session=" + id + " status=" + result);
+        return true;
     }
 }

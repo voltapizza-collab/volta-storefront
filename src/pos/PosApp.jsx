@@ -17,7 +17,7 @@ import { ReactComponent as PizzaBg } from "../assets/logo/pizza.svg";
 import pizzaIcon from "../assets/logo/pizza.svg";
 import EngineBackground from "../components/Backoffice/EngineBackground";
 import { mockPrinter } from "./printers/mockPrinter";
-import { buildOrderLines } from './printers/mockPrinter';
+import { buildOrderLines, ticketCustomer } from './printers/mockPrinter';
 import { isNativePos, nativeCall } from './nativeBridge';
 import PosNotice, { usePosNotice } from './PosNotice';
 import PosPrintStatus, { usePosPrinting } from './PosPrintStatus';
@@ -298,7 +298,7 @@ export const buildWindowsPrintTicketHtml = (order) => {
         }
       </section>
       <section class="block">
-        <div>Cliente: ${escapeHtml(customer.name || "-")}</div>
+        <div>Cliente: ${escapeHtml(ticketCustomer(order))}</div>
         <div>Telefono: ${escapeHtml(customer.phone || "-")}</div>
         <div>Pago: ${escapeHtml(getPaymentLabel(order))}</div>
         ${isCashPaymentPending(order) ? `<div class="cashAlert">PENDIENTE DE PAGO EN EFECTIVO</div>` : ""}
@@ -808,7 +808,7 @@ export function TicketPreview({ order }) {
       </div>
       <div className="pos-ticketBlock">
         <span>Cliente</span>
-        <strong>{order.customerData?.name || "-"}</strong>
+        <strong>{ticketCustomer(order)}</strong>
         <small>{order.customerData?.phone || ""}</small>
       </div>
       <div className={`pos-ticketBlock ${cashPayment ? "pos-ticketBlock--cashPayment" : ""}`}>

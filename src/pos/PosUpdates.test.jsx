@@ -34,7 +34,7 @@ test('details are plain text and update now authorizes the exact APK', async () 
   current.target.releaseNotes = '<script>bad()</script>\nUna mejora';
   const close=jest.fn(); render(<PosUpdates open onOpen={()=>{}} onClose={close} />);
   expect(await screen.findByText(/<script>bad/)).toBeVisible();
-  expect(document.querySelector('script')).toBeNull();
+  expect(screen.getByText(/<script>bad/)).toContainHTML('&lt;script&gt;bad()&lt;/script&gt;');
   fireEvent.click(screen.getByText('Actualizar ahora'));
   await waitFor(()=>expect(nativeCall).toHaveBeenCalledWith('updateDecision',{sha256:sha,decision:'now'}));
   await waitFor(()=>expect(close).toHaveBeenCalledTimes(1));
@@ -71,7 +71,7 @@ test('new version resets an open schedule form instead of authorizing unseen cha
   jest.useFakeTimers();
   try {
     render(<PosUpdates open onOpen={()=>{}} onClose={()=>{}} />);
-    await act(async()=>{});
+    await screen.findByText('Ahora no');
     fireEvent.click(screen.getByText('Ahora no')); fireEvent.click(screen.getByText('Programar fecha y hora'));
     current={...current,target:{...current.target,sha256:'b'.repeat(64),title:'Otra versión'}};
     await act(async()=>{jest.advanceTimersByTime(10000);});
@@ -137,3 +137,22 @@ test('daily reminder waits while another operation dialog is open', async () => 
    await waitFor(()=>expect(onStatusChange).toHaveBeenCalledWith(current));
    expect(container).toBeEmptyDOMElement();
  });
+
+test('shows a bounded automatic retry, allows cancellation and prevents duplicate approvals', async () => {
+  current={...base(),decision:'now',state:'failed',error:'installer_status_8',retryAt:Date.now()+60000,authorizedUntil:Date.now()+900000};
+  render(<PosUpdates open onOpen={()=>{}} onClose={()=>{}} />);
+  expect(await screen.findByText(/Próximo intento automático/)).toBeVisible();
+  expect(screen.getByText('Esperando reintento')).toBeDisabled();
+  fireEvent.click(screen.getByText('Ahora no'));
+  await waitFor(()=>expect(nativeCall).toHaveBeenCalledWith('updateDecision',{sha256:sha,decision:'pending'}));
+  expect(screen.queryByText(/Próximo intento automático/)).toBeNull();
+});
+test('blocked package keeps original error and never advertises an expired retry', async () => {
+  current={...base(),state:'pending',error:'authorization_expired',blocked:true,firstError:'installer_status_8',retryAt:Date.now()+60000};
+  render(<PosUpdates open onOpen={()=>{}} onClose={()=>{}} />);
+  expect(await screen.findByText(/Motivo inicial.*agotó el tiempo/)).toBeVisible();
+  expect(screen.getByText(/también ha caducado/)).toBeVisible();
+  expect(screen.getByText('Instalación detenida')).toBeDisabled();
+  expect(screen.getByText('Ahora no')).toBeDisabled();
+  expect(screen.queryByText(/Próximo intento automático/)).toBeNull();
+});

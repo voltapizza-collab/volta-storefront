@@ -139,6 +139,13 @@ export const mockPrinter = {
   },
 };
 
+export function ticketCustomer(order) {
+  const name = String(order?.customerData?.name || '').trim();
+  const number = order?.ticketPurchase;
+  if (!name || !Number.isSafeInteger(number) || number < 1) return name || '-';
+  return `${name} (${number === 1 ? 'p' : number > 99 ? '+99' : number})`;
+}
+
 export function buildOrderLines(order) {
     const items = readOrderItems(order);
     const scheduledFor = formatScheduledFor(getScheduledFor(order));
@@ -150,7 +157,7 @@ export function buildOrderLines(order) {
       `Pedido: ${getPosOrderCode(order)}`,
       ...(formatScheduledFor(order?.date || order?.createdAt) ? [`Realizado: ${formatScheduledFor(order?.date || order?.createdAt)}`] : []),
       ...(scheduledFor ? [`PROGRAMADO: ${scheduledFor}`] : []),
-      `Cliente: ${order?.customerData?.name || "-"}`,
+      `Cliente: ${ticketCustomer(order)}`,
       `Telefono: ${order?.customerData?.phone || "-"}`,
       ...(isDeliveryOrder(order)
         ? [`Direccion: ${deliveryAddress || "FALTA - CONFIRMAR CON CLIENTE"}`]

@@ -9,6 +9,12 @@ const reasons = {
   operations_in_progress: 'Esperando que terminen las operaciones y la impresión.',
   install_permission_required: 'Android necesita la autorización inicial de Volta para instalar actualizaciones.',
   authorization_expired: 'No se pudo actualizar en el plazo elegido. Sigue pendiente: puedes actualizar ahora o programar otra hora.',
+  installer_session_unresolved: 'Android aún tiene una instalación pendiente. Esperamos a que termine antes de abrir otra.',
+  installer_status_8: 'Android agotó el tiempo de instalación.',
+  installer_status_3: 'Se canceló la instalación. Revisa el terminal antes de continuar.',
+  'installer_status_-1': 'Android solicitó confirmación. Consulta con Volta antes de continuar.',
+  update_hash_mismatch: 'El archivo no supera la comprobación de integridad.',
+  update_signer_mismatch: 'La firma de la actualización no coincide.',
   installation_timeout: 'Android no confirmó la instalación. Contacta con Volta antes de volver a intentarlo.',
   update_consent_required: 'La autorización cambió. Elige cuándo quieres actualizar.',
 };
@@ -81,8 +87,9 @@ export default function PosUpdates({ open, onOpen, onClose, onVersionChange, onS
     if (!open) return undefined;
     const previous = document.activeElement;
     setStep('details'); setError(''); refresh();
-    dialog.current?.showModal();
-    return () => { dialog.current?.close(); previous?.focus?.(); };
+    const modal = dialog.current;
+    modal?.showModal();
+    return () => { modal?.close(); previous?.focus?.(); };
   }, [open, refresh]);
   useEffect(() => { setStep('details'); setError(''); }, [status?.target?.sha256]);
   useEffect(() => {
@@ -124,8 +131,10 @@ export default function PosUpdates({ open, onOpen, onClose, onVersionChange, onS
   const scheduled = available && status.decision === 'scheduled';
   const active = ['downloading', 'ready', 'installing'].includes(status?.state);
   const expired = status?.authorizedUntil > 0 && status.authorizedUntil <= Date.now();
-  const accepted = available && status.decision === 'now' && !expired;
-  const description = expired ? reasons.authorization_expired : reasons[status?.error] || labels[status?.state] || 'Consultando el terminal…';
+  const retrying = available && !status.blocked && status.retryAt > Date.now() &&
+    status.retryAt < status.authorizedUntil && !expired && status.decision !== 'pending';
+  const accepted = available && status.decision === 'now' && !expired && !status.blocked && !retrying;
+  const description = status?.blocked && status.error === 'authorization_expired' ? 'La autorización también ha caducado.' : expired ? reasons.authorization_expired : reasons[status?.error] || labels[status?.state] || 'Consultando el terminal…';
   return <>
     {open && <dialog className="pos-updateDialog" ref={dialog} aria-labelledby="pos-update-title" onCancel={event => { event.preventDefault(); onClose(); }}>
       <header><div><small>VOLTA POS · ACTUALIZACIONES</small><h2 id="pos-update-title">{available ? status.target.title : 'Actualizaciones del terminal'}</h2></div>
@@ -141,8 +150,8 @@ export default function PosUpdates({ open, onOpen, onClose, onVersionChange, onS
             <p className="pos-updateHelp">La tienda seguirá abierta y recibiendo pedidos. Necesita batería ≥30 % y que terminen las operaciones e impresiones del terminal. «Actualizar ahora» autoriza el intento durante 15 minutos. Si Android vuelve al escritorio, abre Volta desde su icono.</p>
             {accepted && <div ref={feedback} className="pos-updateFeedback" role="status"><strong>Actualización autorizada</strong><p>{description}</p><small>No tienes que pulsar de nuevo. Esperará hasta las {new Date(status.authorizedUntil).toLocaleTimeString('es-ES')}.</small></div>}
             <div className="pos-updateActions">
-              <button type="button" className="pos-updatePrimary" disabled={busy || active || status.blocked || accepted} onClick={() => choose('now')}>{busy ? 'Guardando…' : status.blocked ? 'Instalación detenida' : active ? labels[status.state] : accepted ? 'Solicitud aceptada' : 'Actualizar ahora'}</button>
-              <button type="button" disabled={busy || status.state === 'installing'} onClick={async () => {
+              <button type="button" className="pos-updatePrimary" disabled={busy || active || status.blocked || accepted || retrying} onClick={() => choose('now')}>{busy ? 'Guardando…' : status.blocked ? 'Instalación detenida' : active ? labels[status.state] : retrying ? 'Esperando reintento' : accepted ? 'Solicitud aceptada' : 'Actualizar ahora'}</button>
+              <button type="button" disabled={busy || status.blocked || status.state === 'installing'} onClick={async () => {
                 // Revoke an earlier approval before offering another date.
                 if (status.decision !== 'pending') {
                   setBusy(true); setError('');
@@ -153,8 +162,10 @@ export default function PosUpdates({ open, onOpen, onClose, onVersionChange, onS
               }}>{scheduled ? 'Cambiar o cancelar programación' : 'Ahora no'}</button>
             </div>
           </>}
-          {status.blocked && <p role="status">Esta versión está detenida por un error de instalación. El POS comunica el estado a Volta para revisar la distribución de la red. Código: {status.error || 'installation_blocked'}.</p>}
-          {status.retryAt > Date.now() && <p>Próximo intento automático: {new Date(status.retryAt).toLocaleTimeString('es-ES')}.</p>}
+          {status.firstError && status.firstError !== status.error &&
+            <p>Motivo inicial · {reasons[status.firstError] || 'Android no pudo instalar el paquete.'}</p>}
+          {status.blocked && <p role="status">Instalación detenida. Contacta con Volta para revisar el terminal. Código {status.firstError || status.error || 'installation_blocked'}.</p>}
+          {retrying && <p role="status">Próximo intento automático a partir de las {new Date(status.retryAt).toLocaleTimeString('es-ES')}. Puedes cancelarlo con «Ahora no».</p>}
           {step === 'later' && <section aria-label="Opciones para más tarde"><h3>¿Quieres programar la actualización?</h3>
             <div className="pos-updateActions"><button type="button" disabled={busy} onClick={() => { setWhen(localInput(new Date(Date.now() + 3600000))); setStep('schedule'); }}>Programar fecha y hora</button>
               <button type="button" disabled={busy} onClick={() => choose('pending')}>Dejar pendiente</button></div></section>}

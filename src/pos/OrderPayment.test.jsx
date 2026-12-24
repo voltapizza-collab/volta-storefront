@@ -36,3 +36,18 @@ test.each([
   expect(html.includes('PENDIENTE DE PAGO EN EFECTIVO</div>')).toBe(cashPending);
   expect(isCashPaymentPending(order)).toBe(cashPending);
 });
+
+test.each([[1,'p'],[2,'2'],[3,'3'],[9,'9'],[10,'10'],[99,'99'],[100,'+99'],[152,'+99']])('the receipt keeps purchase %i on both printers', (ticketPurchase,label)=>{
+  const order={id:1,code:'WEB-1',total:13,delivery:'PICKUP',products:[],ticketPurchase,
+    customerData:{name:'Ana',orderCount:580}};
+  render(<TicketPreview order={order} />);
+  expect(screen.getByText(`Ana (${label})`)).toBeVisible();
+  expect(buildOrderLines(order)).toContain(`Cliente: Ana (${label})`);
+  expect(buildWindowsPrintTicketHtml(order)).toContain(`Cliente: Ana (${label})`);
+});
+test('unknown purchases never label a regular customer as new and Windows escapes names',()=>{
+  const order={id:1,code:'WEB-1',products:[],customerData:{name:'Ana & Luis',orderCount:1}};
+  expect(buildOrderLines(order)).toContain('Cliente: Ana & Luis');
+  expect(buildWindowsPrintTicketHtml(order)).toContain('Cliente: Ana &amp; Luis</div>');
+  expect(buildOrderLines({...order,ticketPurchase:1,customerData:{}})).toContain('Cliente: -');
+});

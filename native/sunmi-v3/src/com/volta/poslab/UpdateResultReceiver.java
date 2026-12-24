@@ -5,12 +5,10 @@ import org.json.JSONObject;
 
 public final class UpdateResultReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        PosUpdater.result(context, intent);
+        if (!PosUpdater.result(context, intent)) return;
         PendingResult pending = goAsync();
         new Thread(() -> {
-            try { PosUpdater.sendReport(context, new JSONObject()
-                .put("state", PosUpdater.preferences(context).getString("state", "failed"))
-                .put("error", PosUpdater.preferences(context).getString("error", "").isEmpty() ? JSONObject.NULL : PosUpdater.preferences(context).getString("error", ""))); }
+            try { PosUpdater.sendReport(context, new JSONObject()); }
             catch (Exception ignored) { } finally { pending.finish(); }
         }, "VoltaUpdateResult").start();
     }

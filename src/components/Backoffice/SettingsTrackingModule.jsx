@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import { createBackofficeTranslator } from "../../constants/i18n";
 import api from "../../setupAxios";
 
 const SMS_SERVICES = [
   {
     id: "customerPaymentSuccess",
     group: "Cliente",
-    title: "Pago exitoso",
-    description: "El cliente recibe confirmacion del pago y link de seguimiento.",
-    trigger: "Checkout pagado",
+    titleKey: "notices.orderTrackingSms",
+    descriptionKey: "notices.orderTrackingSmsHelp",
   },
   {
     id: "customerOrderReady",
@@ -221,7 +221,8 @@ const normalizeSettings = (value) => {
   };
 };
 
-export default function SettingsTrackingModule({ partner }) {
+export default function SettingsTrackingModule({ partner, language = "es" }) {
+  const t = createBackofficeTranslator(language);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -580,8 +581,8 @@ export default function SettingsTrackingModule({ partner }) {
                         <article key={service.id} className={`bo-smsSwitchRow ${checked ? "is-active" : ""}`}>
                           <div>
                             <span>{service.internal ? "Reporte interno" : "SMS cliente"}</span>
-                            <strong>{service.title}</strong>
-                            <p>{service.description}</p>
+                            <strong>{service.titleKey ? t(service.titleKey) : service.title}</strong>
+                            <p>{service.descriptionKey ? t(service.descriptionKey) : service.description}</p>
                           </div>
                           <label className="bo-toggleControl">
                             <input

@@ -1,5 +1,7 @@
 // Source Spanish → English, Italian, French, Portuguese. {} marks a runtime value.
 export const storefrontCopy = {
+  "Mi pedido": ["My order", "Il mio ordine", "Ma commande", "O meu pedido"],
+  "Quitar el acceso a {} de este dispositivo": ["Remove access to {} from this device", "Rimuovi l’accesso a {} da questo dispositivo", "Supprimer l’accès à {} sur cet appareil", "Remover o acesso a {} deste dispositivo"],
   "El último intento de pago falló. Conservamos tu carrito.": ["Your last payment attempt failed. We saved your cart.", "L’ultimo tentativo di pagamento non è riuscito. Abbiamo salvato il carrello.", "La dernière tentative de paiement a échoué. Votre panier est conservé.", "A última tentativa de pagamento falhou. Guardámos o seu carrinho."],
   "Probar otra tarjeta": ["Try another card", "Prova un’altra carta", "Essayer une autre carte", "Experimentar outro cartão"],
   "Si cambias de método, cerraremos el pago anterior y podrás revisar el pedido.": ["Switching methods closes the previous payment session. You can then review your order.", "Se cambi metodo, chiuderemo la sessione di pagamento precedente e potrai rivedere l’ordine.", "Si vous changez de moyen de paiement, la session précédente sera fermée et vous pourrez vérifier votre commande.", "Se mudar de método, encerraremos a sessão de pagamento anterior e poderá rever o pedido."],

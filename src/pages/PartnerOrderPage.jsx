@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import OrderPortalTransition from "../components/Storefront/OrderPortalTransition";
 import { ReactComponent as PizzaBg } from "../assets/logo/pizza.svg";
+import RecentOrders from "../components/Storefront/RecentOrders";
 import PartnerLogo from "../components/PartnerLogo";
 import LiveStoreAvailability from "../components/Storefront/StoreAvailabilityNotice";
 import api from "../services/api";
@@ -670,6 +671,9 @@ function PartnerOrderSession() {
     );
   }
 
+  const showServiceGate = singleServiceCopy && !serviceMode;
+  const recentOrders = partner.slug === partnerSlug && <RecentOrders partnerId={partner.id} />;
+
   return (
     <div className="sf-shell" lang={storefrontLocale} style={buildBrandThemeStyle(partner)}>
       <div className="sf-wrap sf-entry">
@@ -695,6 +699,7 @@ function PartnerOrderSession() {
             )}
           </div>
 
+          {!showServiceGate && recentOrders}
           {isStorefrontClosed ? (
             <div className="sf-closedNotice" role="status">
               <div className="sf-closedNotice__pizzaWrap" aria-hidden="true">
@@ -810,12 +815,13 @@ function PartnerOrderSession() {
         </section>
       </div>
 
-      {singleServiceCopy && !serviceMode && (
+      {showServiceGate && (
         <div className="sf-modalOverlay sf-serviceGateOverlay">
           <div className="sf-modalCard sf-serviceGateModal">
             <span>{singleServiceCopy.eyebrow}</span>
             <h3>{singleServiceCopy.title}</h3>
             <p>{singleServiceCopy.body}</p>
+            {recentOrders}
             <div className="sf-serviceGateActions">
               <button
                 type="button"

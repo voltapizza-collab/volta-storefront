@@ -9,7 +9,7 @@ jest.mock("react-router-dom", () => {
   const location = { pathname: "/test/centro/menu", search: "", state: null };
   const navigate = jest.fn();
   return { useParams: () => ({ partnerSlug: "test", storeSlug: "centro" }), useLocation: () => location,
-    useNavigate: () => navigate, Link: ({ children }) => children };
+    useNavigate: () => navigate, Link: ({ children, to }) => <a href={to}>{children}</a> };
 }, { virtual: true });
 
 let availability;
@@ -167,7 +167,10 @@ test.each([
   expect(JSON.stringify(events())).not.toMatch(/private-line|12\.34|612345678/);
 });
 
+const receipt = () => ({ saleId: 123, orderCode: "WEB-" + "A".repeat(32), trackingUntil: Date.now() + 86400000 });
+
 test("cash still requires confirmation and submits no online payment method", async () => {
+  api.post.mockResolvedValue({ ok: true, paymentMode: "cash", ...receipt() });
   await openCart();
   fireEvent.click(screen.getByRole("radio", { name: /Efectivo/ }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar pedido" }));
@@ -175,6 +178,9 @@ test("cash still requires confirmation and submits no online payment method", as
   expect(checkoutCalls()).toHaveLength(0);
   fireEvent.click(within(confirmation).getByRole("button", { name: "Confirmar pedido en efectivo" }));
   await waitFor(() => expect(checkoutCalls()).toHaveLength(1));
+  await screen.findByText(/Pedido confirmado. Pagarás en efectivo/);
+  fireEvent.click(screen.getByRole("button", { name: "Volver a la tienda" }));
+  expect(await screen.findByRole("link", { name: /Mi pedido/ })).toHaveAttribute("href", "/seguimiento/" + receipt().orderCode);
   expect(checkoutCalls()[0][1].paymentMode).toBe("cash");
   expect(checkoutCalls()[0][1]).not.toHaveProperty("paymentMethod");
 });
@@ -242,6 +248,21 @@ test.each([
 
 const recoveryKey = "volta-payment:test:centro";
 const status = (state, extra = {}) => ({ ok: true, partnerId: 1, storeId: 1, status: state, ...extra });
+test.each(["PAID", "CASH"])("verified %s recovery restores tracking after a reload without another checkout", async state => {
+  localStorage.setItem(recoveryKey, JSON.stringify({ active: true, attemptKey: "b".repeat(64), basket: '[["one",1,10]]' }));
+  api.post.mockImplementation(async path => {
+    if (path.endsWith("/status")) return status(state, state === "CASH" ? receipt() : { sessionId: "cs_test" });
+    if (path.endsWith("/confirm")) return status("PAID", receipt());
+    return {};
+  });
+  const first = render(<StorePage />);
+  await screen.findByText(/Pago recibido\. Tu pedido|Pedido confirmado\. Pagarás/);
+  first.unmount();
+  render(<StorePage />);
+  expect(await screen.findByRole("link", { name: /Mi pedido/ })).toHaveAttribute("href", "/seguimiento/" + receipt().orderCode);
+  expect(checkoutCalls()).toHaveLength(0);
+});
+
 const getAttempt = () => JSON.parse(localStorage.getItem(recoveryKey));
 const button = name => screen.findByRole("button", { name }, { timeout: 5000 });
 

@@ -3,6 +3,7 @@ import { allowed as studyAllowed } from "../components/Storefront/useStudy";
 import api from "../services/api";
 import { sfText } from "../utils/storefrontLocale";
 import { finishJourney } from "../utils/storefrontFunnel";
+import { rememberOrder } from "../auth/recentOrders";
 import { rememberRepeatReceipt } from "../auth/repeatReceipts";
 
 const pending = () => sfText("Pago pendiente de confirmación. Conservamos tu carrito. Comprueba el cobro antes de volver a pagar.");
@@ -61,6 +62,7 @@ export default function useCheckoutRecovery({
     if (record) localStorage.removeItem(storageKey);
     cleanReturn();
     update(null);
+    rememberOrder(partnerId, storeId, response);
     setCheckoutTrackingCode(response.orderCode);
     finishJourney(partnerId);
     setCheckoutResult(cash ? "cash" : "paid");
@@ -71,7 +73,7 @@ export default function useCheckoutRecovery({
       setCart([]);
       try { localStorage.removeItem(cartDraftStorageKey); } catch { /* private browsing */ }
     }
-  }, [cartDraftStorageKey, partnerId, partnerSlug, setCart, setCheckoutMessage, setCheckoutResult,
+  }, [cartDraftStorageKey, partnerId, storeId, partnerSlug, setCart, setCheckoutMessage, setCheckoutResult,
     setCheckoutTrackingCode, storageKey, storeSlug, update]);
 
   const check = useCallback(async (close = false) => {

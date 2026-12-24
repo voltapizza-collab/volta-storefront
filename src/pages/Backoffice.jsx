@@ -1088,7 +1088,7 @@ export default function Backoffice() {
           )}
 
           {activeModule === "settingsTracking" && auth.partnerId && (
-            <SettingsTrackingModule partner={auth} />
+            <SettingsTrackingModule partner={auth} language={language} />
           )}
 
           {activeModule === "offers" && auth.partnerId && (

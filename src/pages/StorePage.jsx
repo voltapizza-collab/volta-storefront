@@ -11,7 +11,9 @@ import { sfText, storefrontLocale } from "../utils/storefrontLocale";
 import { usesPizzaBuilder, foodButtonVisible } from '../utils/foodCapabilities';
 import { sortIngredientsForBuilding } from '../utils/ingredientPresentationOrder';
 import { scaleIngredientPriceForSize, buildCustomIngredientDetail, getCustomIngredientPrice, buildCustomPizzaLine } from '../utils/customPizza';
-import { rememberRepeatReceipt, readRepeatReceipts } from '../auth/repeatReceipts';
+import RecentOrders from "../components/Storefront/RecentOrders";
+import { rememberOrder } from "../auth/recentOrders";
+import { readRepeatReceipts } from '../auth/repeatReceipts';
 import { getPosOrderCode as getOrderDisplayCode } from '../pos/orderDisplayCode';
 import { getIngredientTaxonomyKey, getTaxonomyCategoryLabel, getTaxonomyCategories } from '../utils/ingredientTaxonomy';
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -4874,6 +4876,7 @@ function StorefrontSession() {
       }
 
       if (normalizedPaymentMode === "cash" && checkoutData?.orderCode) {
+        rememberOrder(partner?.id || store?.partnerId, store?.id, checkoutData);
         finishPayment(attempt, "cash");
         const nextProfile = {
           id: checkoutData?.customerId || checkoutProfile.id || null,
@@ -5999,6 +6002,7 @@ function StorefrontSession() {
           <div className="sf-modalCard sf-serviceGateModal">
             <span>{sfText("Solo reparto")}</span>
             <h3>{sfText("Esta pizzería solo ofrece reparto")}</h3>
+            <RecentOrders partnerId={partner?.id || store.partnerId} storeId={store.id} />
             <p>{sfText("Confirma tu dirección para comprobar el reparto antes de ver la carta.")}</p>
             <div className="sf-serviceGateActions">
               <button
@@ -6031,6 +6035,7 @@ function StorefrontSession() {
       )}
 
       <div className="sf-wrap sf-menu">
+        {!directDeliveryGateRequired && <RecentOrders partnerId={partner?.id || store.partnerId} storeId={store.id} />}
         {immediateServiceAvailable ? (
           scheduledOrderLabel && <span className="sf-availabilityNotice__schedule" role="status">{scheduledOrderLabel}</span>
         ) : (

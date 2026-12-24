@@ -1,5 +1,7 @@
 export const NOTIFICATION_TRANSLATIONS = {
   es: {
+    "notices.orderTrackingSms": "Confirmación y seguimiento",
+    "notices.orderTrackingSmsHelp": "Envía un SMS con el enlace al confirmar el pago online o el pedido en efectivo. Consume un crédito por pedido.",
     "notices.inbox": "Pendientes",
     "notices.history": "Historial",
     "notices.folders": "Bandejas de avisos",
@@ -51,6 +53,8 @@ export const NOTIFICATION_TRANSLATIONS = {
     "notices.recharge": "Recargar ahora",
   },
   en: {
+    "notices.orderTrackingSms": "Confirmation and tracking",
+    "notices.orderTrackingSmsHelp": "Send a tracking link by SMS when an online payment or a cash order is confirmed. Uses one credit per order.",
     "notices.inbox": "Inbox",
     "notices.history": "History",
     "notices.folders": "Notification folders",
@@ -102,6 +106,8 @@ export const NOTIFICATION_TRANSLATIONS = {
     "notices.recharge": "Top up now",
   },
   it: {
+    "notices.orderTrackingSms": "Conferma e tracciamento",
+    "notices.orderTrackingSmsHelp": "Invia un SMS con il link al tracciamento alla conferma del pagamento online o dell’ordine in contanti. Usa un credito per ordine.",
     "notices.inbox": "Da leggere",
     "notices.history": "Cronologia",
     "notices.folders": "Cartelle delle notifiche",
@@ -153,6 +159,8 @@ export const NOTIFICATION_TRANSLATIONS = {
     "notices.recharge": "Ricarica ora",
   },
   fr: {
+    "notices.orderTrackingSms": "Confirmation et suivi",
+    "notices.orderTrackingSmsHelp": "Envoyez un lien de suivi par SMS à la confirmation du paiement en ligne ou de la commande en espèces. Un crédit par commande.",
     "notices.inbox": "À lire",
     "notices.history": "Historique",
     "notices.folders": "Dossiers des notifications",
@@ -204,6 +212,8 @@ export const NOTIFICATION_TRANSLATIONS = {
     "notices.recharge": "Recharger maintenant",
   },
   pt: {
+    "notices.orderTrackingSms": "Confirmação e acompanhamento",
+    "notices.orderTrackingSmsHelp": "Envie um SMS com o link ao confirmar o pagamento online ou o pedido em dinheiro. Consome um crédito por pedido.",
     "notices.inbox": "Pendentes",
     "notices.history": "Histórico",
     "notices.folders": "Pastas de notificações",

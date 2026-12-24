@@ -6,6 +6,7 @@ import { readRecentStores, rememberStore } from "../utils/recentStores";
 import { useNavigate } from "react-router-dom";
 import { useCallback, useState } from "react";
 import PartnerLogo from "./PartnerLogo";
+import RecentOrders from "./Storefront/RecentOrders";
 import StorePicker from "./Storefront/StorePicker";
 import LiveStoreAvailability from "./Storefront/StoreAvailabilityNotice";
 import { buildBrandThemeStyle } from "../constants/branding";
@@ -97,6 +98,7 @@ function BusinessEntrance({ partner, store, loading = false, error = "" }) {
             />
           )}
         </div>
+        {canOrder && <RecentOrders partnerId={partner.id} storeId={store?.id} />}
         {canOrder && choosing && (
           <StorePicker key={JSON.stringify(choices.map(candidate => candidate.slug))} stores={choices}
             onSelect={candidate => {

@@ -225,3 +225,62 @@ test.each(["accept", "reject"])("kitchen can %s a requested time without changin
   expect(container.querySelector(".pos-ticketBlock--scheduled") !== null).toBe(decision === "accept");
   expect(screen.queryByText("Aceptar horario")).toBeNull();
 });
+
+function incoming(id=42, offset=0) {
+  return {...pendingOrder, id, code:'VOL-'+id, reception:{state:'WAITING', startsAt:new Date(Date.now()-10000).toISOString(),
+    deadline:new Date(Date.now()+290000+offset).toISOString()}};
+}
+
+test('reception is per order, local storage cannot accept it, ticket keeps the incident menu', async () => {
+  store.operationsPaused=false;
+  const first=incoming(), second=incoming(43,5000);
+  mockPos([second,first]);
+  api.patch.mockResolvedValue({data:{state:'ACCEPTED'}});
+  const {container}=render(<PosApp/>);
+  const notice=await screen.findByRole('alertdialog');
+  expect(notice).toHaveTextContent('VOL-42');
+  expect(notice).toHaveTextContent('04:50');
+  fireEvent.click(notice.querySelector('.pos-newOrderAcceptBtn'));
+  await waitFor(()=>expect(screen.getByRole('alertdialog')).toHaveTextContent('VOL-43'));
+  expect(api.patch).toHaveBeenCalledWith('/api/myorders/42/reception',{action:'accept'});
+  fireEvent.click(screen.getByRole('alertdialog').querySelector('.pos-newOrderAcceptBtn'));
+  await waitFor(()=>expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(container.querySelector('.pos-ticketTools .pos-receptionDots')).toBeInTheDocument();
+});
+
+test.each(['WAITING','ACCEPTED'])('incident menu for %s requires a reason, confirmation and detail for Other', async state=>{
+  store.operationsPaused=false;
+  const order=incoming();
+  order.reception.state=state;
+  mockPos([order]);
+  api.patch.mockResolvedValue({data:{state:'CANCELED'}});
+  const {container}=render(<PosApp/>);
+  if(state==='ACCEPTED'){
+    await waitFor(()=>expect(container.querySelector('.pos-orderCard')).toBeInTheDocument());
+    fireEvent.click(container.querySelector('.pos-orderCard'));
+  }
+  fireEvent.click(await screen.findByRole('button',{name:'Opciones del pedido'}));
+  fireEvent.click(screen.getByRole('button',{name:'Rechazar pedido'}));
+  const confirm=screen.getByRole('button',{name:'Confirmar rechazo'});
+  expect(confirm).toBeDisabled();
+  fireEvent.click(screen.getByLabelText('Otro motivo'));
+  expect(confirm).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Describe el motivo'),{target:{value:'Sin suministro'}});
+  fireEvent.click(confirm);
+  await waitFor(()=>expect(api.patch).toHaveBeenCalledWith('/api/myorders/42/reception',{
+    action:'reject',reason:'other',expectedState:state,note:'Sin suministro',
+  }));
+  await waitFor(()=>expect(screen.queryByRole('alertdialog')).toBeNull());
+});
+
+test('manual rejection stays available during rollout without displaying a deadline', async () => {
+  store.operationsPaused=false;
+  const order=incoming();
+  order.reception.deadline=null;
+  mockPos([order]);
+  render(<PosApp/>);
+  await screen.findByRole('alertdialog');
+  expect(screen.queryByRole('timer')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Opciones del pedido'}));
+  expect(screen.getByRole('button',{name:'Rechazar pedido'})).toBeInTheDocument();
+});

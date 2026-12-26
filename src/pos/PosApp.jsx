@@ -1,3 +1,4 @@
+import ReceptionMenu, { nextReception, ReceptionTimer } from "./ReceptionMenu";
 import useWebSession from '../auth/useWebSession';
 import { lazy, Suspense } from 'react';
 import { attendanceEnabled } from '../utils/attendanceFeature';
@@ -1026,8 +1027,10 @@ export default function PosApp() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [printStatus, printNative] = usePosPrinting();
   const [message, setMessage, dismissMessage] = usePosNotice();
-  const [newOrderNotice, setNewOrderNotice] = useState(null);
-  useEffect(() => { if (newOrderNotice) setMenuOpen(false); }, [newOrderNotice]);
+  const [legacyNotice, setNewOrderNotice] = useState(null);
+  const [receiving, setReceiving] = useState(false);
+  const [receiveError, setReceiveError] = useState("");
+  const receivingRef = useRef(false);
   const [readyConfirmOrder, setReadyConfirmOrder] = useState(null);
   const readyWrites = useRef(new Set());
   const completedOrderIds = useRef(new Set());
@@ -1058,10 +1061,21 @@ export default function PosApp() {
     consecutiveFailures: 0,
   });
   const [clockTick, setClockTick] = useState(Date.now());
+  const serverOffset = useRef(0);
+  const receptionNow = Date.now() + serverOffset.current;
+  const waiting = nextReception(orders, receptionNow);
+  const newOrderNotice = waiting ? {
+    order: waiting, id: waiting.id, count: 1, boosted: orderHasBoost(waiting),
+  } : legacyNotice;
+  const noticeId = newOrderNotice?.id;
+  const noticeBoost = newOrderNotice?.boosted;
+  useEffect(() => {
+    if (noticeId) setMenuOpen(false);
+    setReceiveError("");
+  }, [noticeId]);
   const seenIdsRef = useRef(new Set());
   const ordersRef = useRef([]);
   const acceptedNoticeIdsRef = useRef(new Set());
-  const boostStateRef = useRef(new Map());
   const audioCtxRef = useRef(null);
   const audioUnlockedRef = useRef(false);
   const audioPrimedRef = useRef(false);
@@ -1086,7 +1100,7 @@ export default function PosApp() {
   const selectedOrderSchedule = selectedOrder
     ? getScheduledOrderState(selectedOrder, clockTick)
     : null;
-  const otherRequest = orders.find(item => pendingChange(item) && item.id !== selectedOrder?.id);
+  const otherRequest = orders.find(item => item.reception?.state !== "WAITING" && pendingChange(item) && item.id !== selectedOrder?.id);
   const customerHelpOrder = useMemo(
     () => orders.find((order) => String(order.id) === String(customerHelpOrderId)) || null,
     [customerHelpOrderId, orders]
@@ -1132,7 +1146,7 @@ export default function PosApp() {
   const hasVisitors = Number(presence.activeVisitors || 0) > 0;
   const showCheckoutAlert = shouldShowCheckoutAlert({ presence, online: trustState === "online", incomingOrder: newOrderNotice, now: clockTick });
   const showVisitorAlert = orders.length === 0 && showCheckoutAlert;
-  const showPauseScreen = operationsPaused && activePanel === "orders";
+  const showPauseScreen = operationsPaused && activePanel === "orders" && !orders.some(o => o.reception);
   const showOrderUtilityFabs =
     activePanel !== "dayOrders" &&
     !reservationsOpen &&
@@ -1225,9 +1239,9 @@ export default function PosApp() {
     .join(" ");
 
   useEffect(() => {
-    const timer = window.setInterval(() => setClockTick(Date.now()), selectedOrderSchedule?.hasSchedule ? 1000 : 5000);
+    const timer = window.setInterval(() => setClockTick(Date.now()), selectedOrderSchedule?.hasSchedule || waiting ? 1000 : 5000);
     return () => window.clearInterval(timer);
-  }, [selectedOrderSchedule?.hasSchedule]);
+  }, [selectedOrderSchedule?.hasSchedule, waiting?.id]);
 
   useEffect(() => {
     ordersRef.current = orders;
@@ -1365,6 +1379,11 @@ export default function PosApp() {
     };
   }, [orders, startNewOrderSoundLoop, unlockAudioContext]);
 
+  useEffect(() => {
+    if (noticeId) startNewOrderSoundLoop(noticeBoost);
+    return stopNewOrderSoundLoop;
+  }, [noticeId, noticeBoost, startNewOrderSoundLoop, stopNewOrderSoundLoop]);
+
   const playAlertPulse = useCallback(() => {
     const ctx = getUnlockedAudioContext();
     if (!ctx) return;
@@ -1392,29 +1411,22 @@ export default function PosApp() {
       }));
 
       const ordersResponse = await api.get("/api/myorders/pending", {
-        params: { partnerId: session.partnerId, storeId: session.storeId },
+        params: { partnerId: session.partnerId, storeId: session.storeId, ...(!isNativePos && { reception: 1 }) },
         timeout: POS_REQUEST_TIMEOUT_MS,
       });
       if (requestId !== loadOrdersRequestRef.current) return;
 
+      const serverTime = Date.parse(ordersResponse.data?.serverTime);
+      if (Number.isFinite(serverTime)) serverOffset.current = serverTime - Date.now();
       const received = Array.isArray(ordersResponse.data?.items) ? ordersResponse.data.items : [];
       const items = received.filter(item => !completedOrderIds.current.has(item.id));
       for (const id of completedOrderIds.current) if (!received.some(item => item.id === id)) completedOrderIds.current.delete(id);
       const previousSeen = seenIdsRef.current;
-      const previousBoostState = boostStateRef.current;
       const acceptedNoticeIds = acceptedNoticeIdsRef.current;
       const incoming = items.filter(
-        (item) => !previousSeen.has(item.id) && !acceptedNoticeIds.has(String(item.id))
+        (item) => !item.reception && !previousSeen.has(item.id) && !acceptedNoticeIds.has(String(item.id))
       );
       const incomingBoosted = incoming.filter(orderHasBoost);
-      const newlyBoosted = items.filter(
-        (item) =>
-          previousSeen.has(item.id) &&
-          !acceptedNoticeIds.has(String(item.id)) &&
-          orderHasBoost(item) &&
-          !previousBoostState.get(item.id)
-      );
-
       if (incoming.length > 0) {
         const primaryIncoming = incomingBoosted[0] || incoming[0];
         setNewOrderNotice({
@@ -1424,12 +1436,6 @@ export default function PosApp() {
           count: incoming.length,
           boosted: incomingBoosted.length > 0,
         });
-      }
-
-      if (incomingBoosted.length > 0 || (previousSeen.size > 0 && newlyBoosted.length > 0)) {
-        startNewOrderSoundLoop(true);
-      } else if (incoming.length > 0) {
-        startNewOrderSoundLoop(false);
       }
 
       const pendingChanges = items.filter(pendingChange);
@@ -1461,7 +1467,6 @@ export default function PosApp() {
         consecutiveFailures: 0,
       });
       seenIdsRef.current = new Set(items.map((item) => item.id));
-      boostStateRef.current = new Map(items.map((item) => [item.id, orderHasBoost(item)]));
       setOrders(current => JSON.stringify(current) === JSON.stringify(items) ? current : items);
       setSelectedOrderId((current) =>
         current && items.some((item) => item.id === current) ? current : null
@@ -1540,7 +1545,7 @@ export default function PosApp() {
     seenIdsRef.current = new Set();
     completedOrderIds.current.clear();
     acceptedNoticeIdsRef.current = readAcceptedNoticeIds(session.storeId);
-    boostStateRef.current = new Map();
+    setNewOrderNotice(null);
     chatUnreadIdsRef.current = new Set();
     chatUnreadInitializedRef.current = false;
     loadOrders();
@@ -1970,7 +1975,44 @@ export default function PosApp() {
     }
   };
 
+  const receive = async (order, decision) => {
+    if (receivingRef.current || readyWrites.current.has(order.id)) return "Hay una operación en curso.";
+    receivingRef.current = true;
+    setReceiving(true);
+    setReceiveError("");
+    try {
+      const { data } = await api.patch("/api/myorders/" + order.id + "/reception", decision);
+      if (!["ACCEPTED", "CANCELED"].includes(data?.state)) throw new Error("invalid_response");
+      loadOrdersRequestRef.current++;
+      loadingOrdersRef.current = false;
+      setLoadingOrders(false);
+      if (data.state === "CANCELED") {
+        completedOrderIds.current.add(order.id);
+        setOrders(rows => rows.filter(row => row.id !== order.id));
+        setSelectedOrderId(null);
+        setMessage(data.reason === "timeout" ? "Pedido cancelado por falta de respuesta." : "Pedido rechazado. Incidencia registrada.");
+      } else {
+        setOrders(rows => rows.map(row => row.id === order.id ? { ...row, reception: data } : row));
+        setActivePanel("orders");
+        setSelectedOrderId(order.id);
+        // The ticket or the next alert is the confirmation. Do not block it with a dialog.
+      }
+    } catch (error) {
+      const message = error.response?.status === 409
+        ? "El pedido ha cambiado. Revisa la cola."
+        : "Sin confirmación del servidor. Comprueba el pedido antes de repetir.";
+      setReceiveError(message);
+      if (!waiting) setMessage(message);
+      loadOrders();
+      return message;
+    } finally {
+      receivingRef.current = false;
+      setReceiving(false);
+    }
+  };
+
   const acceptNewOrderNotice = () => {
+    if (waiting) return receive(waiting, { action: "accept" });
     const acceptedIds = newOrderNotice?.orderIds?.length
       ? newOrderNotice.orderIds
       : newOrderNotice?.order?.id
@@ -2182,7 +2224,7 @@ export default function PosApp() {
 
       {isNativePos && <PosUpdates open={updatesOpen} onOpen={() => setUpdatesOpen(true)} onClose={() => setUpdatesOpen(false)} onVersionChange={setInstalledVersion} onStatusChange={setUpdateStatus} />}
       {storeMeta && activePanel === "orders" && !menuOpen && !updatesOpen && <PosDayInfo city={storeMeta.city || session.storeCity || ""} zipCode={storeMeta.zipCode} latitude={storeMeta.latitude} longitude={storeMeta.longitude} />}
-      <PosNotice message={message} onDismiss={dismissMessage} />
+      <PosNotice message={waiting ? "" : message} onDismiss={dismissMessage} />
       {isNativePos && printStatus?.orderId === null && <PosPrintStatus status={printStatus} />}
       {logoutOpen && <PosLogoutDialog onCancel={() => setLogoutOpen(false)} onConfirm={logoutSession} />}
       {operationsPaused && activePanel !== "dayOrders" && (
@@ -2220,12 +2262,19 @@ export default function PosApp() {
                   <span>Ticket</span>
                   <h2>{getPosOrderCode(selectedOrder)}</h2>
                 </div>
-                <button type="button" onClick={() => setSelectedOrderId(null)}>
-                  Cola
-                </button>
+                <div className="pos-ticketTools">
+                  <button type="button" onClick={() => setSelectedOrderId(null)}>Cola</button>
+                  {!waiting && <ReceptionMenu key={selectedOrder.id + selectedOrder.reception?.state}
+                    order={selectedOrder} code={getPosOrderCode(selectedOrder)}
+                    busy={receiving || savingReady || savingSchedule} onDecision={receive} />}
+                </div>
               </div>
 
-              <ScheduleDecision order={selectedOrder} saving={savingSchedule || savingReady} onDecision={decideTime} />
+              {selectedOrder.reception?.state === "WAITING" &&
+                <button type="button" disabled={receiving} onClick={() => receive(selectedOrder, { action: "accept" })}>
+                  Aceptar pedido
+                </button>}
+              {selectedOrder.reception?.state !== "WAITING" && <ScheduleDecision order={selectedOrder} saving={savingSchedule || savingReady} onDecision={decideTime} />}
               <TicketPreview order={selectedOrder} />
 
               <div className="pos-actionGrid pos-actionGrid--ticket">
@@ -2236,7 +2285,7 @@ export default function PosApp() {
                   <button
                     type="button"
                     className={selectedOrderSchedule?.locked ? "is-scheduledLocked" : ""}
-                    disabled={savingSchedule}
+                    disabled={savingSchedule || receiving || selectedOrder.reception?.state === "WAITING"}
                     aria-disabled={selectedOrderSchedule?.locked || undefined}
                     onClick={() => requestMarkReady(selectedOrder)}
                   >
@@ -2593,7 +2642,7 @@ export default function PosApp() {
         </div>
       )}
 
-      {newOrderNotice && !operationsPaused && (
+      {newOrderNotice && (waiting || !operationsPaused) && (
         <div className="pos-newOrderNoticeBack" role="presentation">
           <section
             className="pos-newOrderNotice"
@@ -2602,6 +2651,11 @@ export default function PosApp() {
             aria-labelledby="pos-new-order-title"
             aria-describedby="pos-new-order-copy"
           >
+            {waiting && <>
+              <ReceptionTimer deadline={waiting.reception.deadline} now={receptionNow} />
+              <ReceptionMenu key={waiting.id} order={waiting} code={getPosOrderCode(waiting)}
+                busy={receiving} onDecision={receive} alert />
+            </>}
             <div className="pos-newOrderNoticeSignal" aria-hidden="true">
               <span />
               <span />
@@ -2626,7 +2680,8 @@ export default function PosApp() {
               </small>
             </div>
 
-            <button type="button" className="pos-newOrderAcceptBtn" onClick={acceptNewOrderNotice}>
+            {waiting && receiveError && <p role="alert">{receiveError}</p>}
+            <button key={noticeId} type="button" className="pos-newOrderAcceptBtn" disabled={receiving} onClick={acceptNewOrderNotice}>
               <span>Aceptar</span>
               <small>pedido</small>
             </button>

@@ -62,12 +62,18 @@ export default function useCheckoutRecovery({
     if (record) localStorage.removeItem(storageKey);
     cleanReturn();
     update(null);
+    if (response.status === "CANCELED") {
+      setCheckoutTrackingCode(response.orderCode);
+      setCheckoutResult("canceled");
+      setCheckoutMessage(sfText("Pedido cancelado"));
+      return;
+    }
     rememberOrder(partnerId, storeId, response);
     setCheckoutTrackingCode(response.orderCode);
     finishJourney(partnerId);
-    setCheckoutResult(cash ? "cash" : "paid");
+    setCheckoutResult(response.awaitingAcceptance ? (cash ? "waitingCash" : "waitingCard") : cash ? "cash" : "paid");
     if (response.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, response.repeatReceipt);
-    setCheckoutMessage(cash ? sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger.")
+    setCheckoutMessage(response.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : cash ? sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger.")
       : sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento."));
     if (!record || record.basket === currentBasket.current) {
       setCart([]);
@@ -112,6 +118,7 @@ export default function useCheckoutRecovery({
         });
         if (stale() || read(storageKey)?.attemptKey !== record.attemptKey) return;
         if (!matches(result, partnerId, storeId)) return wait(unknown());
+        if (result.status === "CANCELED" && result.orderCode) return complete(record, result, false);
         if (result.status === "CASH" && result.orderCode) return complete(record, result, true);
         if (result.status === "OPEN" && !close) {
           const method = result.paymentMethod === "klarna" ? "klarna" : "card";
@@ -157,6 +164,7 @@ export default function useCheckoutRecovery({
         setCheckoutMessage(sfText("El pago no se completó. Revisa tu carrito antes de continuar."));
         return;
       }
+      if (confirmation.status === "CANCELED" && confirmation.orderCode) return complete(record, confirmation, false);
       if (confirmation.status !== "PAID" || !confirmation.orderCode) return wait(unknown());
       complete(record?.active ? record : null, confirmation, false);
     } catch (error) {

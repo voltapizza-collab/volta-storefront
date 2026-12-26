@@ -38,6 +38,7 @@ function Status({ data, refresh, refreshing, onBoost }) {
   const title = {
     SCHEDULED: t("Pedido programado"), PREPARING: t("En cocina"),
     READY: courier ? t("Listo para reparto") : delivery === "PICKUP" ? t("Listo para recoger") : t("Pedido listo"),
+    AWAITING_ACCEPTANCE: t("Esperando confirmación de la tienda"),
     AWAITING_PAYMENT: t("Pago pendiente"), CANCELED: t("Pedido cancelado"),
   }[stage] || t("Pendiente de confirmación");
   return <section className="ot-status" aria-live="polite">
@@ -47,6 +48,12 @@ function Status({ data, refresh, refreshing, onBoost }) {
         aria-label={t("Actualizar estado")} title={t("Actualizar estado")}><Icon name="refresh" /></button>
     </div>
     <h1>{title}</h1>
+    {stage === "CANCELED" && data.refundStatus && <p>{{
+      NONE: t("No se cobrará el pedido."),
+      PENDING: t("La devolución está pendiente."),
+      SUCCEEDED: t("Reembolso realizado al método de pago original."),
+      REVIEW: t("La tienda debe revisar tu reembolso."),
+    }[data.refundStatus]}</p>}
     {stage === "PREPARING" && queuePosition > 0 && <p>{t("Posición en la cola · {}", queuePosition)}</p>}
     {stage === "READY" && delivery === "PICKUP" && displayCode && <p>{t("Muestra {} al recoger.", displayCode)}</p>}
     {progress >= 0 && <ol className="ot-steps" aria-label={t("Estado del pedido")}>
@@ -245,7 +252,7 @@ function TrackingView({ code }) {
 
   useEffect(() => {
     const stage = data?.stage;
-    if (!stage || stage === "CANCELED" || (stage === "READY" && !chatOpen)) return undefined;
+    if (!stage || (stage === "CANCELED" && data.refundStatus !== "PENDING") || (stage === "READY" && !chatOpen)) return undefined;
     const poll = () => {
       if (!document.hidden) fetchStatus({ quiet: true });
     };
@@ -255,7 +262,7 @@ function TrackingView({ code }) {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [data?.stage, chatOpen, fetchStatus]);
+  }, [data?.stage, data?.refundStatus, chatOpen, fetchStatus]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -267,9 +274,9 @@ function TrackingView({ code }) {
     let cancelled = false;
     api
       .post("/api/checkout/session/confirm", { sessionId })
-      .then(() => {
+      .then(({ data: confirmation }) => {
         if (!cancelled) {
-          setBoostMessage(t("Boost pagado y aplicado."));
+          if (confirmation?.status !== "CANCELED") setBoostMessage(t("Boost pagado y aplicado."));
           fetchStatus({ quiet: true });
         }
       })
@@ -418,8 +425,8 @@ function TrackingView({ code }) {
       <div className="ot-layout">
         <div className="ot-main">
           <Status data={data} refreshing={refreshing} refresh={refresh} onBoost={showBoost ? openBoostModal : null} />
-          <Fulfilment data={data} code={code} refresh={refresh}
-            onRequested={scheduleChange => setData(current => current?.canRequestSchedule ? { ...current, scheduleChange } : current)} />
+          {data.stage !== "CANCELED" && <Fulfilment data={data} code={code} refresh={refresh}
+            onRequested={scheduleChange => setData(current => current?.canRequestSchedule ? { ...current, scheduleChange } : current)} />}
           {canChat && <section className="ot-panel ot-chat" id="chat">
             <button type="button" className="ot-row ot-chatToggle" aria-expanded={chatOpen}
               onClick={() => setChatOpen(open => !open)}>
@@ -442,9 +449,9 @@ function TrackingView({ code }) {
               </form>
             </div>}
           </section>}
-          {!boostOpen && boostMessage && <p role="status">{boostMessage}</p>}
+          {data.stage !== "CANCELED" && !boostOpen && boostMessage && <p role="status">{boostMessage}</p>}
         </div>
-        <Receipt data={data} />
+        {data.stage !== "CANCELED" && <Receipt data={data} />}
       </div>
     </div>
     {boostOpen && showBoost && <dialog className="ot-panel ot-boostModal" ref={element => {

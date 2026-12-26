@@ -3762,3 +3762,44 @@
   background:var(--pos-brand-2); color:#171717; width:100%; min-height:44px;
   padding:10px; font-size:16px; font-weight:750; border:0; border-radius:10px;
 }
+
+/* Reception controls stay secondary to the main kitchen action. */
+.pos-ticketTools { display:flex; align-items:center; gap:4px; }
+.pos-receptionActions { position:relative; z-index:5; }
+.pos-receptionActions.in-notice { position:absolute; top:14px; right:14px; }
+.pos-receptionActions button.pos-receptionDots {
+  display:grid; place-items:center; width:44px; height:44px; min-height:44px;
+  padding:0; border:0; color:inherit; font:700 23px/1 system-ui;
+  background:transparent; box-shadow:none; border-radius:12px;
+}
+.pos-receptionActions .pos-receptionDots[aria-expanded=true] { background:#8882; }
+.pos-receptionActions button.pos-receptionOption {
+  position:absolute; top:100%; right:0; width:max-content; padding:14px 18px;
+  border:1px solid #e8dee6; border-radius:12px; background:white;
+  box-shadow:0 6px 26px #12032633; color:#852537; font:bold 15px/1.3 system-ui;
+}
+.pos-receptionClock {
+  position:absolute; top:23px; left:22px; display:flex; gap:6px; align-items:baseline;
+  font-variant-numeric:tabular-nums; font-size:17px; font-weight:800;
+}
+.pos-receptionClock small { font-size:12px; font-weight:500; }
+.pos-receptionClock.urgent { color:#ffdf86; }
+.pos-rejectDialog {
+  width:min(390px,calc(100vw - 28px)); max-height:92dvh; overflow:auto;
+  padding:20px; margin:auto; border:0; border-radius:20px; background:#fff;
+  box-sizing:border-box; color:#251438; font:15px/1.4 system-ui;
+}
+.pos-rejectDialog::backdrop { background:#140828a8; }
+.pos-rejectDialog small { color:#603793; font-weight:700; }
+.pos-rejectDialog h2 { margin:2px 0 16px; font-size:21px; }
+.pos-rejectDialog fieldset { border:0; padding:0; margin:0; }
+.pos-rejectDialog legend { font-weight:650; padding:0 0 4px; }
+.pos-rejectDialog label { display:flex; align-items:center; min-height:44px; gap:10px; }
+.pos-rejectDialog input { width:20px; height:20px; accent-color:#570ea0; }
+.pos-rejectDialog .pos-rejectNote { display:grid; gap:5px; margin-top:10px; }
+.pos-rejectDialog textarea { padding:8px; border:1px solid #d5ccdf; border-radius:10px; font:inherit; resize:vertical; }
+.pos-rejectDialog p { color:#61566f; font-size:14px; }
+.pos-rejectDialog p[role=alert] { color:#982331; }
+.pos-rejectDialog button { width:100%; min-height:46px; border-radius:12px; border:0; font:600 15px system-ui; color:#422263; background:white; }
+.pos-rejectDialog button[type=submit] { background:#982331; color:white; }
+.pos-rejectDialog button:disabled { opacity:.5; }

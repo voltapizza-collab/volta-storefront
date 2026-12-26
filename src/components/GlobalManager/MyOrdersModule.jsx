@@ -781,6 +781,26 @@ export default function MyOrdersModule({ partner = null, language }) {
   );
 }
 
+const incidentLabels = {
+  kitchen: "Incidencia en cocina", delivery: "Problema con el reparto", other: "Otro motivo",
+  timeout: "Sin aceptación en cinco minutos",
+};
+const refundLabels = { NONE: "Sin cobro", PENDING: "Pendiente", SUCCEEDED: "Reembolsado", REVIEW: "Requiere revisión" };
+function IncidentDetails({ incident }) {
+  const { reason, canceledAt, acceptedAt, acceptedBy, canceledBy, note, refunds, refundStatus } = incident;
+  return <section className="gmo-incident" aria-label="Incidencia del pedido">
+    <strong>{incidentLabels[reason] || "Rechazo"}</strong>
+    {note && <p>{note}</p>}
+    {acceptedAt && <div>Aceptado · {formatMovementDateTime(acceptedAt)} · {acceptedBy}</div>}
+    <div>Cancelado · {formatMovementDateTime(canceledAt)} · {reason === "timeout" ? "Sistema" : canceledBy}</div>
+    {!refunds.length && <div>{refundLabels[refundStatus]}</div>}
+    {refunds.map((row,i) => <div key={i}>
+      {row.source === "BOOST" ? "Boost" : "Pedido"} · {refundLabels[row.state] || "Reembolso pendiente"}
+      {row.amountMinor != null && row.currency && " · " + formatMoney(row.amountMinor / 100, row.currency.toUpperCase())}
+    </div>)}
+  </section>;
+}
+
 export function OrdersMovementsModule({ partner = null }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -789,6 +809,7 @@ export function OrdersMovementsModule({ partner = null }) {
   const [storeName, setStoreName] = useState("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [incidentsOnly, setIncidentsOnly] = useState(false);
   const [selectedMovement, setSelectedMovement] = useState(null);
 
   const partnerId = partner?.partnerId || partner?.id;
@@ -815,7 +836,8 @@ export function OrdersMovementsModule({ partner = null }) {
   }, [load]);
 
   const movements = useMemo(() => {
-    return (data?.recentSales || []).filter((sale) => sale.status === "PAID").map((sale) => {
+    return [...(data?.recentSales || []).filter(s => s.status === "PAID"), ...(data?.incidents || [])]
+      .sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).map((sale) => {
       const customerData = asObject(sale.customerData);
       const paymentChannel = normalizePaymentChannel(sale, customerData);
 
@@ -823,7 +845,8 @@ export function OrdersMovementsModule({ partner = null }) {
         ...sale,
         customerData,
         dateValue: toDateInputValue(sale.date),
-        statusLabel: sale.status || "REGISTRADO",
+        statusLabel: sale.incident ? (sale.incident.reason === "timeout" ? "Cancelación automática" :
+          sale.incident.acceptedAt ? "Rechazado tras aceptar" : "Rechazado al recibir") : sale.status || "REGISTRADO",
         storeLabel: sale.storeName || "Sin tienda",
         partnerLabel: sale.partnerName || data?.partner?.name || "Sin partner",
         customerLabel: sale.customerName || customerData.name || "Sin cliente",
@@ -837,7 +860,7 @@ export function OrdersMovementsModule({ partner = null }) {
         paymentChannelLabel: paymentChannelLabel(paymentChannel, sale.paymentChannelLabel),
       };
     });
-  }, [data?.partner?.name, data?.recentSales]);
+  }, [data?.partner?.name, data?.recentSales, data?.incidents]);
 
   const stores = useMemo(
     () => [...new Set(movements.map((sale) => sale.storeLabel).filter(Boolean))],
@@ -848,6 +871,7 @@ export function OrdersMovementsModule({ partner = null }) {
     const search = normalizeSearchText(customerQuery);
 
     return movements.filter((sale) => {
+      if (incidentsOnly && !sale.incident) return false;
       if (storeName !== "all" && sale.storeLabel !== storeName) return false;
       if (fromDate && sale.dateValue < fromDate) return false;
       if (toDate && sale.dateValue > toDate) return false;
@@ -862,6 +886,10 @@ export function OrdersMovementsModule({ partner = null }) {
             sale.code,
             getOrderDisplayCode(sale),
             sale.paymentChannelLabel,
+            sale.statusLabel,
+            incidentLabels[sale.incident?.reason],
+            sale.incident?.note,
+            sale.incident?.canceledBy,
           ]
             .filter(Boolean)
             .join(" ")
@@ -870,7 +898,7 @@ export function OrdersMovementsModule({ partner = null }) {
       }
       return true;
     });
-  }, [customerQuery, fromDate, movements, storeName, toDate]);
+  }, [customerQuery, fromDate, movements, storeName, toDate, incidentsOnly]);
 
   return (
     <div className="gmo-shell">
@@ -930,6 +958,7 @@ export function OrdersMovementsModule({ partner = null }) {
           type="button"
           onClick={() => {
             setCustomerQuery("");
+            setIncidentsOnly(false);
             setStoreName("all");
             setFromDate("");
             setToDate("");
@@ -945,6 +974,7 @@ export function OrdersMovementsModule({ partner = null }) {
         <div className="gmo-panelHead">
           <div>
             <h3>Movimientos</h3>
+            <label><input type="checkbox" checked={incidentsOnly} onChange={e => setIncidentsOnly(e.target.checked)} /> Solo incidencias</label>
           </div>
           <small>{data?.updatedAt ? `Ultima lectura ${formatDateTime(data.updatedAt)}` : ""}</small>
         </div>
@@ -985,7 +1015,8 @@ export function OrdersMovementsModule({ partner = null }) {
                     </span>
                   </td>
                   <td>
-                    <span className="gmo-statusPill">{sale.statusLabel}</span>
+                    <span className={sale.incident ? "gmo-statusPill is-declined" : "gmo-statusPill"}>{sale.statusLabel}</span>
+                    {sale.incident && <small>{refundLabels[sale.incident.refundStatus]}</small>}
                   </td>
                   <td>{formatMoney(sale.total, sale.currency || currency)}</td>
                   <td>
@@ -994,7 +1025,7 @@ export function OrdersMovementsModule({ partner = null }) {
                       type="button"
                       onClick={() => setSelectedMovement(sale)}
                     >
-                      Ver ticket
+                      {sale.incident ? "Ver incidencia" : "Ver ticket"}
                     </button>
                   </td>
                 </tr>
@@ -1023,6 +1054,7 @@ export function OrdersMovementsModule({ partner = null }) {
             </header>
 
             <div className="gmo-ticket">
+              {selectedMovement.incident && <IncidentDetails incident={selectedMovement.incident} />}
               <div className="gmo-ticketLine">
                 <span>Cliente</span>
                 <strong>{selectedMovement.customerDisplayLabel}</strong>
@@ -1090,8 +1122,8 @@ export function OrdersMovementsModule({ partner = null }) {
                   <strong>{selectedMovement.notes}</strong>
                 </div>
               )}
-              <div className="gmo-ticketTotal">
-                <span>Total</span>
+              <div className={selectedMovement.incident ? "gmo-ticketTotal is-declined" : "gmo-ticketTotal"}>
+                <span>{selectedMovement.incident ? "Importe original cancelado" : "Total"}</span>
                 <strong>
                   {formatMoney(selectedMovement.total, selectedMovement.currency || currency)}
                 </strong>

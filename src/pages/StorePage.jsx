@@ -2437,7 +2437,8 @@ function StorefrontSession() {
     : "");
   const [checkoutTrackingCode, setCheckoutTrackingCode] = useState("");
   const [checkoutResult, setCheckoutResult] = useState(null);
-  const checkoutConfirmed = checkoutResult === "cash" || checkoutResult === "paid";
+  const awaitingStore = checkoutResult === "waitingCash" || checkoutResult === "waitingCard";
+  const checkoutConfirmed = awaitingStore || checkoutResult === "cash" || checkoutResult === "paid";
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   useEffect(() => {
     if (cartOpen && deliveryNeedsReview && checkoutMessage && !checkoutLoading) {
@@ -4892,11 +4893,11 @@ function StorefrontSession() {
         setSavedCustomerProfile(nextProfile);
         setCheckoutTrackingCode(checkoutData.orderCode);
         finishJourney(partner?.id || store?.partnerId);
-        setCheckoutResult("cash");
+        setCheckoutResult(checkoutData.awaitingAcceptance ? "waitingCash" : "cash");
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
         setPendingCashProfile(null);
-        setCheckoutMessage(sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger."));
+        setCheckoutMessage(checkoutData.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger."));
         setCart([]);
         try {
           window.localStorage.removeItem(cartDraftStorageKey);
@@ -7001,10 +7002,10 @@ function StorefrontSession() {
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>{cart.length === 0 && checkoutConfirmed ? sfText("Pedido confirmado") : sfText("Carrito")}</span>
+                <span>{cart.length === 0 && checkoutConfirmed ? (awaitingStore ? sfText("Pedido") : sfText("Pedido confirmado")) : sfText("Carrito")}</span>
                 <h3>
                   {cart.length === 0 && checkoutConfirmed
-                    ? checkoutResult === "cash"
+                    ? checkoutResult === "waitingCash" ? sfText("Efectivo pendiente") : checkoutResult === "cash"
                       ? sfText("Pedido confirmado")
                       : sfText("Pago recibido")
                     : cart.length === 0 && checkoutMessage ? sfText("Revisa tu pedido") : `${formatMoney(cartTotal, currency)}`}

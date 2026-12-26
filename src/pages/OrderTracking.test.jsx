@@ -141,3 +141,14 @@ test("canceling a reschedule keeps the old time and excludes the confirmed slot"
   expect(screen.getByText(/20:30/)).toBeInTheDocument();
   expect(api.post).not.toHaveBeenCalled();
 });
+
+test("espera confirmación antes de mostrar la cola", async () => {
+  await show({ stage: "AWAITING_ACCEPTANCE" });
+  expect(screen.getByRole("heading", { name: "Esperando confirmación de la tienda" })).toBeVisible();
+  expect(screen.queryByText(/Posición en la cola/)).toBeNull();
+});
+test("cancelación con reembolso pendiente no promete dinero ya devuelto", async () => {
+  await show({ stage: "CANCELED", status: "CANCELED", receipt: null, refundStatus: "PENDING" });
+  expect(screen.getByText("La devolución está pendiente.")).toBeVisible();
+  expect(screen.queryByText("Escribir a la tienda")).toBeNull();
+});

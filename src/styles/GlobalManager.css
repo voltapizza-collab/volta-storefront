@@ -1883,8 +1883,14 @@
 }
 
 .gmo-table--movements {
-  min-width: 1180px;
+  min-width: 940px;
 }
+
+.gmo-table--movements .gmo-codeBtn { font-size:14px; white-space:nowrap; }
+.gmo-table--movements td:nth-child(8) { white-space:nowrap; }
+.gmo-movementToolbar .gmo-filter, .gmo-movementToolbar .gmo-filter select,
+.gmo-movementToolbar .gmo-filter input { min-width:0; max-width:100%; box-sizing:border-box; }
+.gmo-ticketTotal.is-declined strong { color:#624e60; }
 
 .gmo-table th,
 .gmo-table td {
@@ -2561,3 +2567,7 @@
     width: fit-content;
   }
 }
+
+.gmo-incident { padding:14px; background:#fff6ee; border-radius:12px; color:#632f1c; line-height:1.55; overflow-wrap:anywhere; }
+.gmo-statusPill.is-declined { background:#ffebeb; color:#932736; }
+.gmo-statusPill.is-declined + small { display:block; margin-top:5px; }

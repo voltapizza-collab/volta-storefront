@@ -24,6 +24,14 @@ const priceNotice = {
   pt: "Selecione pelo menos um tamanho e introduza um preço superior a zero para cada tamanho selecionado.",
 };
 
+const missingSizePrice = {
+  es: "Introduce un precio mayor que cero para",
+  en: "Enter a price greater than zero for",
+  it: "Inserisci un prezzo maggiore di zero per",
+  fr: "Indiquez un prix supérieur à zéro pour",
+  pt: "Introduza um preço superior a zero para",
+};
+
 const detailLabel = {
   es: "Detalle opcional", en: "Optional detail", it: "Dettaglio facoltativo",
   fr: "Détail facultatif", pt: "Detalhe opcional",
@@ -1015,6 +1023,7 @@ export default function PizzaCreator({ partner, language = "es" }) {
   };
 
   const selectedSizes = form.sizes;
+  const missingPrices = selectedSizes.filter(size => !validPrice(form.priceBySize[size]));
 
   const selectableCategories = useMemo(
     () => categories.filter((category) => category.enabled !== false),
@@ -1216,10 +1225,11 @@ export default function PizzaCreator({ partner, language = "es" }) {
               <div className="pc-block">
                 <div className="pc-sectionTitle">{t("section.sizesPrices")}</div>
 
-                {!pricesReady && form.sizes.length > 0 && (
-                  <p role="status">{priceNotice[activeLocale]}</p>
-                )}
-                {form.sizes.length > 0 && <p className="pc-hint">{detailHint[activeLocale]}</p>}
+                <div id="pc-sizeHelp" role="status" className={missingPrices.length ? "pc-sizeHelp pc-sizeHelp--warning" : "pc-sizeHelp"}>
+                  {missingPrices.length
+                    ? `${missingSizePrice[activeLocale]} ${missingPrices.join(", ")}.`
+                    : detailHint[activeLocale]}
+                </div>
                 <div className="pc-sizesRow">
                   {sizeList.map((sz) => {
                     const checked = form.sizes.includes(sz);
@@ -1240,7 +1250,8 @@ export default function PizzaCreator({ partner, language = "es" }) {
                           min="0.01"
                           step="0.01"
                           aria-label={sz + " · " + currency}
-                          aria-invalid={checked && !validPrice(form.priceBySize[sz])}
+                          aria-invalid={missingPrices.includes(sz)}
+                          aria-describedby={missingPrices.includes(sz) ? "pc-sizeHelp" : undefined}
                           placeholder={currency}
                           value={form.priceBySize[sz] ?? ""}
                           onChange={(e) => onPriceChange(e, sz)}

@@ -26,3 +26,21 @@ test('edit only the enabled variant, submit descriptions separately from prices'
   expect(JSON.parse(data.get('descriptionBySize'))).toEqual({S:'4 unidades',M:'9 unidades'});
   expect(JSON.parse(data.get('priceBySize'))).toEqual({S:3.5,M:7.5});
 });
+
+test('one help line switches between detail guidance and missing prices', async () => {
+  api.get.mockResolvedValue({data:[]});
+  render(<PizzaCreator partner={{partnerId:1,storeId:1}}/>);
+  await screen.findByText(/El detalle se muestra en la carta/);
+  const help = screen.getByText(/El detalle se muestra en la carta/);
+  const extraSize = screen.getByRole('checkbox', {name:'L'});
+  fireEvent.click(extraSize);
+  const price = screen.getByLabelText('L · EUR');
+  expect(help).toHaveTextContent('Introduce un precio mayor que cero para L.');
+  expect(price).toHaveAccessibleDescription(help.textContent);
+  fireEvent.change(price,{target:{value:'12'}});
+  expect(help).toHaveTextContent(/El detalle se muestra en la carta/);
+  fireEvent.change(price,{target:{value:''}});
+  expect(help).toHaveTextContent(/para L\./);
+  fireEvent.click(extraSize);
+  expect(help).toHaveTextContent(/El detalle se muestra en la carta/);
+});

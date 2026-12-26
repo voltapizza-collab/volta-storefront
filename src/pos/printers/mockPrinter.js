@@ -55,12 +55,13 @@ const getScheduledFor = (order) =>
   order?.customerData?.delivery?.scheduledFor ||
   null;
 
-const formatScheduledFor = (value) => {
+const formatScheduledFor = (value, timeZone) => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
   return new Intl.DateTimeFormat("es-ES", {
+    timeZone,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -148,7 +149,7 @@ export function ticketCustomer(order) {
 
 export function buildOrderLines(order) {
     const items = readOrderItems(order);
-    const scheduledFor = formatScheduledFor(getScheduledFor(order));
+    const scheduledFor = formatScheduledFor(getScheduledFor(order), order.scheduleChange?.timeZone);
     const deliveryAddress = getDeliveryAddress(order);
     const lines = [
       "VOLTA POS",

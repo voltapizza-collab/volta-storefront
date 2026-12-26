@@ -3,8 +3,8 @@ param(
     [string]$Jdk = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$BuildTools = '36.0.0',
     [ValidateSet('usb', 'https')][string]$Connection = 'usb',
-    [string]$VersionName = '0.3.31',
-    [int]$VersionCode = 34,
+    [string]$VersionName = '0.3.32',
+    [int]$VersionCode = 35,
     [string]$UpdateServerUrl = '',
     [switch]$AllowTemporaryUpdateChannel
 )

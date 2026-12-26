@@ -5,6 +5,9 @@ import { buildBrandThemeStyle } from "../constants/branding";
 import PartnerLogo from "../components/PartnerLogo";
 import { sfText as t, storefrontLocale } from "../utils/storefrontLocale";
 import { formatMoney } from "../utils/storefrontMoney";
+import OrderScheduleDialog from "../components/Storefront/OrderScheduleDialog";
+import { recentOrders, rememberOrder } from "../auth/recentOrders";
+import "../styles/Storefront.css";
 import "../styles/OrderTracking.css";
 
 const paths = {
@@ -52,7 +55,7 @@ function Status({ data, refresh, refreshing, onBoost }) {
           <div>{index <= progress && <Icon name="tick" />}</div>{step}
         </li>)}
     </ol>}
-    {data.boost?.active && stage === "PREPARING"
+    {data.boost?.active && (stage === "PREPARING" || stage === "SCHEDULED")
       ? <div className="ot-boostActive"><Icon name="bolt" />Boost · {t("Prioridad activa")}<Icon name="tick" /></div>
       : onBoost && <button type="button" className="ot-boost" onClick={onBoost}>
           <Icon name="bolt" />
@@ -62,7 +65,82 @@ function Status({ data, refresh, refreshing, onBoost }) {
   </section>;
 }
 
-function Fulfilment({ data }) {
+function ChangeTime({ data, code, refresh, onRequested }) {
+  const change = data.scheduleChange;
+  const previous = data.receipt?.scheduledFor || null;
+  const title = previous ? t("Solicitar cambio de hora") : t("Solicitar programación");
+  const pending = change?.state === "pending";
+  const canAsk = data.canRequestSchedule && !pending;
+  const [open, setOpen] = useState(false);
+  const [availability, setAvailability] = useState(null);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const busy = useRef(false);
+  const dialog = useRef(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt(n => n + 1);
+  const active = open && canAsk;
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    if (!dialog.current?.open) dialog.current?.showModal?.();
+    setAvailability(null);
+    setError("");
+    api.get("/api/checkout/availability/" + data.storeId).then(({ data: slots }) => {
+      if (!live) return;
+      setAvailability({ ...slots, days: slots.days.map(day => ({
+        ...day, slots: day.slots.filter(slot => slot.scheduledFor !== previous),
+      })) });
+    }).catch(() => { if (live) setError(t("No pudimos consultar los horarios.")); });
+    return () => { live = false; };
+  }, [active, attempt, data.storeId, previous]);
+
+  const submit = async requestedFor => {
+    if (busy.current) return;
+    busy.current = true;
+    setSending(true);
+    try {
+      const { data: result } = await api.post("/api/sales/seguimiento/" + encodeURIComponent(code) + "/schedule-request",
+        { requestedFor, previous });
+      setOpen(false);
+      onRequested(result.scheduleChange);
+      await refresh();
+    } catch {
+      setError(t("No pudimos confirmar la solicitud. Revisa el pedido y las franjas disponibles."));
+      await refresh();
+    } finally {
+      busy.current = false;
+      setSending(false);
+    }
+  };
+
+  if (!canAsk && !change) return null;
+  const requested = orderTime(change?.requestedFor, change?.timeZone);
+  const message = {
+    pending: t("Has solicitado {}. El pedido sigue igual hasta que la tienda acepte.", requested),
+    rejected: t("La tienda no pudo aceptar el cambio. Tu pedido sigue igual."),
+    accepted: t("La tienda aceptó el cambio de hora."),
+    expired: t("La hora solicitada ya pasó. Tu pedido sigue igual."),
+    closed: t("El pedido está listo. No se aplicó el cambio solicitado."),
+  }[change?.state];
+
+  return <>
+    {message && <div role="status" className={"ot-change " + change.state}>
+      {pending && <strong>{t("Pendiente de la tienda")}</strong>}{message}
+    </div>}
+    {canAsk && <button className="ot-request" type="button" onClick={() => setOpen(true)}>{title}</button>}
+    {active && <dialog ref={dialog} className="ot-picker" aria-label={title} onCancel={event => {
+      if (busy.current) event.preventDefault();
+      else setOpen(false);
+    }}>
+      <OrderScheduleDialog key={attempt} requestTitle={title} submitting={sending}
+        availability={availability} error={error} retry={retry} now={new Date()} confirmed={null}
+        onInvalid={retry} onCancel={() => { if (!busy.current) setOpen(false); }} onConfirm={submit} />
+    </dialog>}
+  </>;
+}
+
+function Fulfilment({ data, code, refresh, onRequested }) {
   const { receipt, delivery } = data;
   const courier = delivery === "COURIER";
   const method = courier ? t("A domicilio") : delivery === "PICKUP" ? t("Recogida en tienda") : t("En tienda");
@@ -77,6 +155,7 @@ function Fulfilment({ data }) {
       <h2>{t("Hora programada")}</h2>
       <p><time dateTime={receipt.scheduledFor}>{scheduled}</time></p>
     </div></div>}
+    <ChangeTime onRequested={onRequested} key={data.scheduleChange?.id || "new"} code={code} data={data} refresh={refresh} />
   </section>;
 }
 
@@ -141,6 +220,11 @@ function TrackingView({ code }) {
       const res = await api.get("/api/sales/seguimiento/" + encodeURIComponent(code));
       if (current !== latest.current) return;
       setData(res.data);
+      const { partnerId, storeId, trackingUntil } = res.data;
+      if (res.data.scheduleChange?.state === "accepted" && trackingUntil) {
+        const saved = recentOrders(partnerId).find(item => item.storeId === storeId && item.orderCode === code);
+        if (saved && saved.trackingUntil !== trackingUntil) rememberOrder(partnerId, storeId, { ...saved, trackingUntil });
+      }
       setError(false);
     } catch (e) {
       if (current !== latest.current) return;
@@ -334,7 +418,8 @@ function TrackingView({ code }) {
       <div className="ot-layout">
         <div className="ot-main">
           <Status data={data} refreshing={refreshing} refresh={refresh} onBoost={showBoost ? openBoostModal : null} />
-          <Fulfilment data={data} />
+          <Fulfilment data={data} code={code} refresh={refresh}
+            onRequested={scheduleChange => setData(current => current?.canRequestSchedule ? { ...current, scheduleChange } : current)} />
           {canChat && <section className="ot-panel ot-chat" id="chat">
             <button type="button" className="ot-row ot-chatToggle" aria-expanded={chatOpen}
               onClick={() => setChatOpen(open => !open)}>

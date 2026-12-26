@@ -87,12 +87,13 @@ const getOrderScheduledFor = (order) =>
   order?.customerData?.delivery?.scheduledFor ||
   null;
 
-const formatScheduledTime = (value) => {
+const formatScheduledTime = (value, timeZone) => {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
   return new Intl.DateTimeFormat("es-ES", {
+    timeZone,
     weekday: "short",
     day: "2-digit",
     month: "2-digit",
@@ -126,27 +127,24 @@ const getScheduledOrderState = (order, nowMs = Date.now()) => {
     hasSchedule,
     locked: hasSchedule && remainingMs > 0,
     scheduledFor,
-    label: hasSchedule ? formatScheduledTime(scheduledFor) : "",
+    label: hasSchedule ? formatScheduledTime(scheduledFor, order?.scheduleChange?.timeZone) : "",
     countdown: hasSchedule ? formatCountdown(remainingMs) : "",
     remainingMs,
   };
 };
 
-const isSameLocalDay = (left, right) =>
-  left instanceof Date &&
-  right instanceof Date &&
-  !Number.isNaN(left.getTime()) &&
-  !Number.isNaN(right.getTime()) &&
-  left.getFullYear() === right.getFullYear() &&
-  left.getMonth() === right.getMonth() &&
-  left.getDate() === right.getDate();
+const isSameLocalDay = (left, right, timeZone) => {
+  const local = new Intl.DateTimeFormat("es-ES", { timeZone });
+  return local.format(left) === local.format(right);
+};
 
-const formatClockTime = (value) => {
+const formatClockTime = (value, timeZone) => {
   if (!value) return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
   return new Intl.DateTimeFormat("es-ES", {
+    timeZone,
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
@@ -462,6 +460,31 @@ const playOrderCommandAlert = (ctx, startAt, boosted = false) => {
     attack: 0.012,
   });
 };
+
+const pendingChange = order => order?.scheduleChange?.state === "pending";
+
+function ScheduleDecision({ order, onDecision, saving }) {
+  const change = order.scheduleChange;
+  if (!change || order.processed) return null;
+  if (change.state !== "pending") {
+    const result = {
+      accepted: "Hora actualizada. Si imprimiste el ticket anterior, vuelve a imprimirlo.",
+      rejected: "Cambio rechazado. El pedido sigue igual.",
+      expired: "La hora solicitada ya pasó. El pedido sigue igual.",
+    }[change.state];
+    return result ? <p className="pos-scheduleResult" role="status">{result}</p> : null;
+  }
+  return <section aria-label="Solicitud de horario" className="pos-scheduleRequest">
+    <strong>Solicitud de cambio de hora</strong>
+    <div>Actual · {getScheduledOrderState(order).label || "Sin programar"}</div>
+    <div>Solicitada · <b>{formatScheduledTime(change.requestedFor, change.timeZone)}</b></div>
+    {orderHasBoost(order) && <small>Boost pagado · Se conserva la prioridad</small>}
+    <div className="pos-scheduleActions">
+      <button type="button" className="pos-button--secondary" disabled={saving} onClick={() => onDecision(order, "reject")}>Rechazar</button>
+      <button type="button" disabled={saving} onClick={() => onDecision(order, "accept")}>Aceptar horario</button>
+    </div>
+  </section>;
+}
 
 const orderHasBoost = (order) => Boolean(order?.boost?.active);
 
@@ -865,10 +888,11 @@ const OrderCard = memo(function OrderCard({ order, locked, onSelect }) {
                     >
                       {boosted && (
                         <div className={`pos-boostSeal pos-boostSeal--${getBoostSealTone(order)}`}>
-                          <span>BOOTS</span>
+                          <span>BOOST</span>
                         </div>
                       )}
 
+                      {pendingChange(order) && <strong className="pos-scheduleBadge">Cambio de hora pendiente</strong>}
                       <div className="pos-orderIdRow">
                         <div>
                           <span>Pedido</span>
@@ -1044,6 +1068,9 @@ export default function PosApp() {
   const audioPendingOrderAlertRef = useRef(false);
   const alertSoundRef = useRef(null);
   const newOrderSoundRef = useRef(null);
+  const changeIds = useRef(new Set());
+  const deciding = useRef(false);
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const chatUnreadIdsRef = useRef(new Set());
   const chatUnreadInitializedRef = useRef(false);
   const loadOrdersRequestRef = useRef(0);
@@ -1059,6 +1086,7 @@ export default function PosApp() {
   const selectedOrderSchedule = selectedOrder
     ? getScheduledOrderState(selectedOrder, clockTick)
     : null;
+  const otherRequest = orders.find(item => pendingChange(item) && item.id !== selectedOrder?.id);
   const customerHelpOrder = useMemo(
     () => orders.find((order) => String(order.id) === String(customerHelpOrderId)) || null,
     [customerHelpOrderId, orders]
@@ -1154,7 +1182,7 @@ export default function PosApp() {
         if (!schedule.hasSchedule) return null;
 
         const scheduledDate = new Date(schedule.scheduledFor);
-        if (!isSameLocalDay(scheduledDate, today)) return null;
+        if (!isSameLocalDay(scheduledDate, today, order.scheduleChange?.timeZone)) return null;
 
         const items = asArray(order.products);
 
@@ -1162,7 +1190,7 @@ export default function PosApp() {
           id: `scheduled-${order.id}`,
           type: "scheduled",
           tone: "scheduled",
-          time: formatClockTime(scheduledDate),
+          time: formatClockTime(scheduledDate, order.scheduleChange?.timeZone),
           sortAt: scheduledDate.getTime(),
           title: getCustomerName(order),
           subtitle: `${getPosOrderCode(order)} - ${formatMoney(order.total, order.currency || "EUR")}`,
@@ -1403,6 +1431,12 @@ export default function PosApp() {
       } else if (incoming.length > 0) {
         startNewOrderSoundLoop(false);
       }
+
+      const pendingChanges = items.filter(pendingChange);
+      const nextChanges = new Set(pendingChanges.map(order => order.scheduleChange.id));
+      const newChange = pendingChanges.find(order => !changeIds.current.has(order.scheduleChange.id));
+      changeIds.current = nextChanges;
+      if (newChange) playCustomerMessageSound();
 
       const previousUnreadIds = chatUnreadIdsRef.current;
       const nextUnreadIds = new Set(getUnreadCustomerChatIds(items));
@@ -1765,6 +1799,37 @@ export default function PosApp() {
 
   const showReadyBlockedToast = () => {
     setMessage("Este pedido está programado. Espera a la hora indicada para marcarlo como listo.");
+  };
+
+  const decideTime = async (order, decision) => {
+    if (deciding.current || !pendingChange(order) || readyWrites.current.has(order.id)) return;
+    deciding.current = true;
+    setSavingSchedule(true);
+    try {
+      const { data } = await api.patch("/api/myorders/" + order.id + "/schedule-request", {
+        requestId: order.scheduleChange.id, decision,
+      });
+      const change = data.scheduleChange;
+      // Discard polls started before the decision.
+      loadOrdersRequestRef.current++;
+      loadingOrdersRef.current = false;
+      setLoadingOrders(false);
+      setOrders(rows => rows.map(row => {
+        if (row.id !== order.id || row.scheduleChange?.id !== change.id) return row;
+        if (change.state !== "accepted") return { ...row, scheduleChange: change };
+        return { ...row, scheduleChange: change, isScheduled: true, scheduledFor: change.requestedFor,
+          customerData: { ...row.customerData, scheduledFor: change.requestedFor } };
+      }));
+    } catch (error) {
+      const reason = error.response?.data?.error;
+      setMessage(["store_closed", "store_paused", "store_hours_not_configured", "schedule_invalid"].includes(reason)
+        ? "La franja ya no está disponible. Conserva el horario anterior o rechaza la solicitud."
+        : "No se pudo confirmar el cambio. Revisa el estado del pedido.");
+      loadOrders();
+    } finally {
+      deciding.current = false;
+      setSavingSchedule(false);
+    }
   };
 
   const markReady = async (order) => {
@@ -2132,6 +2197,11 @@ export default function PosApp() {
         <div className="pos-checkoutBanner" role="status">Cliente finalizando pedido</div>
       )}
 
+      {activePanel === "orders" && !showPauseScreen && otherRequest && (
+        <button type="button" className="pos-scheduleJump" onClick={() => setSelectedOrderId(otherRequest.id)}>
+          Cambio de hora · {getPosOrderCode(otherRequest)} · Revisar
+        </button>
+      )}
       {activePanel === "orders" && !showPauseScreen && (
       <div
         className={`pos-workspace ${
@@ -2155,6 +2225,7 @@ export default function PosApp() {
                 </button>
               </div>
 
+              <ScheduleDecision order={selectedOrder} saving={savingSchedule || savingReady} onDecision={decideTime} />
               <TicketPreview order={selectedOrder} />
 
               <div className="pos-actionGrid pos-actionGrid--ticket">
@@ -2165,6 +2236,7 @@ export default function PosApp() {
                   <button
                     type="button"
                     className={selectedOrderSchedule?.locked ? "is-scheduledLocked" : ""}
+                    disabled={savingSchedule}
                     aria-disabled={selectedOrderSchedule?.locked || undefined}
                     onClick={() => requestMarkReady(selectedOrder)}
                   >
@@ -2499,6 +2571,8 @@ export default function PosApp() {
               </div>
             </div>
 
+            {pendingChange(orders.find(row => row.id === readyConfirmOrder.id)) &&
+              <p className="pos-scheduleBadge">Al marcar listo se cerrará la solicitud de horario sin aplicarla.</p>}
             <div className="pos-readyConfirmCopy">
               {readyCashReminderOrder?.id === readyConfirmOrder.id
                 ? "Recuerda que este pago es en efectivo. Cobra el importe antes de entregar el pedido."

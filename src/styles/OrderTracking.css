@@ -149,3 +149,22 @@
   .ot-steps li { font-size: .74rem; }
   .ot-header { gap: 8px; }
 }
+
+
+.ot-page .ot-request {
+  display:block; width:100%; min-height:44px; margin-top:14px; padding:10px 12px;
+  color:var(--ink); font-weight:650; border:1px solid currentColor; border-radius:12px;
+}
+.ot-change { padding:12px; margin-top:14px; font-size:.92rem; color:#56370a; background:#fff3d4; border-radius:12px; }
+.ot-change strong { display:block; margin-bottom:4px; }
+.ot-change.accepted { color:#165a38; background:#e2f6ec; }
+.ot-picker { padding:0; border:0; background:none; color:#171717; width:100%; height:100%; max-height:100%; max-width:100%; }
+.ot-picker::backdrop { background:rgba(15,9,20,.32); }
+.ot-picker .sf-modalOverlay { grid-template-columns:minmax(0,1fr); }
+.ot-picker .sf-orderSchedule { max-height:min(90dvh,780px); }
+.ot-picker .sf-scheduleHead h3 { margin:2px 0; }
+.ot-picker button { color:#171717; border:1px solid #ddd; border-radius:12px; font-size:.9rem; font-weight:650; min-height:40px; }
+.ot-picker .sf-primaryBtn, .ot-picker button.is-selected { color:var(--contrast); background:var(--brand); }
+.ot-picker .sf-scheduleDaysGrid { gap:4px; }
+.ot-picker .sf-scheduleDayChip { white-space:normal; line-height:1.15; font-size:.79rem; }
+.ot-picker button:disabled { opacity:.45; }

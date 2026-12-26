@@ -5,7 +5,7 @@ import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 // The server supplies the local calendar days and the exact instants, including
 // the store's time zone, holidays, lead time and operating windows.
 export default function OrderScheduleDialog({
-  availability, error, now, confirmed, continuing, retry, onCancel, onConfirm, onRemove, rejected, onInvalid,
+  availability, error, now, confirmed, continuing, retry, onCancel, onConfirm, onRemove, rejected, onInvalid, requestTitle, submitting,
 }) {
   const [draft, setDraft] = useState(confirmed);
   const [date, setDate] = useState("");
@@ -34,19 +34,23 @@ export default function OrderScheduleDialog({
   const dateLabel = day => new Intl.DateTimeFormat(storefrontLocale, {
     day: "numeric", month: "short", timeZone: "UTC",
   }).format(new Date(day.date + "T12:00:00Z"));
-  const canRemove = confirmed && enabled && availability.serviceOpen && !availability.requiresSchedule;
+  const canRemove = !requestTitle && confirmed && enabled && availability.serviceOpen && !availability.requiresSchedule;
 
   return (
     <div className="sf-modalOverlay" onClick={onCancel}>
       <div className="sf-modalCard sf-scheduleModal sf-orderSchedule" role="dialog" aria-modal="true"
-        aria-label={sfText("Programar pedido")} onClick={event => event.stopPropagation()}
+        aria-label={requestTitle || sfText("Programar pedido")} onClick={event => event.stopPropagation()}
         onKeyDown={event => { if (event.key === "Escape") onCancel(); }}>
         <div className="sf-scheduleHead">
-          <div><span>{sfText("Entrega o recogida")}</span><h3>{sfText("Programar pedido")}</h3></div>
+          <div><span>{sfText("Entrega o recogida")}</span><h3>{requestTitle || sfText("Programar pedido")}</h3></div>
           <button type="button" className="sf-modalCloseBtn" autoFocus aria-label={sfText("Cerrar programación")} onClick={onCancel}>×</button>
         </div>
         <div className="sf-schedule">
-          <p>{availability?.status === "hours_missing"
+          <p>{requestTitle
+            ? (availability && !availability.acceptingOrders
+              ? sfText("La tienda no admite cambios de hora en este momento.")
+              : sfText("La hora solo cambiará si la tienda acepta tu solicitud."))
+            : availability?.status === "hours_missing"
             ? sfText("Esta tienda aún no tiene horarios disponibles. No se pueden programar pedidos; puedes volver al carrito o consultar la carta.")
             : isStorePaused(availability)
             ? sfText("Ahora no aceptamos pedidos inmediatos ni programados. Vuelve más tarde.")
@@ -90,14 +94,14 @@ export default function OrderScheduleDialog({
           {enabled && draft && !selected && active && <p role="alert">{sfText("La fecha ya no está disponible. Elige otra franja.")}</p>}
           {enabled && selected && <strong role="status">{sfText("Hora elegida · {} · {}", dateLabel(active), selected.time)}</strong>}
           {canRemove && <button type="button" className="sf-removeSchedule" onClick={onRemove}>{sfText("Quitar programación")}</button>}
-          <button type="button" className="sf-secondaryBtn" onClick={onCancel}>{sfText("Volver al carrito")}</button>
-          <button type="button" className="sf-primaryBtn" disabled={!enabled || !selected}
+          <button type="button" className="sf-secondaryBtn" onClick={onCancel}>{requestTitle ? sfText("Cancelar") : sfText("Volver al carrito")}</button>
+          <button type="button" className="sf-primaryBtn" disabled={submitting || !enabled || !selected}
             onClick={() => {
               if (!enabled || !selected) return;
               if (Date.parse(draft) > Date.now()) onConfirm(draft);
               else reportInvalid();
             }}>
-            {sfText("Confirmar")}{continuing ? sfText(" y continuar") : ""}
+            {requestTitle ? (submitting ? sfText("Enviando…") : sfText("Enviar solicitud")) : sfText("Confirmar")}{continuing ? sfText(" y continuar") : ""}
           </button>
         </div>
       </div>

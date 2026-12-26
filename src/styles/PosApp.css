@@ -3740,3 +3740,25 @@
   .pos-dayOutlook { padding: 8px; }
   .pos-dayOutlook summary { font-size: 11px; gap: 4px; }
 }
+
+
+.pos-scheduleBadge, .pos-scheduleRequest, .pos-scheduleResult {
+  display:block; padding:10px 12px; color:#502b04; background:#fff1ce;
+  border:1px solid #edbd52; border-radius:10px; font-size:15px; line-height:1.35;
+}
+.pos-scheduleRequest, .pos-scheduleResult { margin-bottom:12px; }
+.pos-scheduleRequest > strong { display:block; margin-bottom:6px; font-size:17px; }
+.pos-scheduleActions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.pos-scheduleActions button {
+  min-height:46px; padding:8px; border-radius:10px; border:1px solid var(--pos-brand-1);
+  background:var(--pos-brand-1); color:#fff; font:inherit; font-weight:700; cursor:pointer;
+}
+.pos-scheduleActions .pos-button--secondary { background:white; color:var(--pos-brand-1); }
+.pos-scheduleActions button:disabled { opacity:.55; cursor:wait; }
+.pos-scheduleResult { background:#f6f2fd; border-color:#d6cbeb; color:#321a4e; }
+
+
+.pos-shell .pos-scheduleJump {
+  background:var(--pos-brand-2); color:#171717; width:100%; min-height:44px;
+  padding:10px; font-size:16px; font-weight:750; border:0; border-radius:10px;
+}

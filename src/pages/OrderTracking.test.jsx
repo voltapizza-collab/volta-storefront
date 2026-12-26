@@ -98,3 +98,46 @@ test("priority is informational and disappears once ready", async () => {
   expect(await screen.findByText("Listo para recoger")).toBeInTheDocument();
   expect(screen.queryByText(/Boost/)).toBeNull();
 });
+
+
+const slot = "2099-12-24T19:30:00.000Z";
+const slots = { acceptingOrders: true, serviceOpen: true, timeZone: "Europe/Madrid",
+  days: [{date: "2099-12-24", slots: [{ time: "20:30", scheduledFor: slot }]}] };
+
+test("a request leaves the order in the queue until approved and retains Boost", async () => {
+  const active = { ...order, boost: { active: true }, canRequestSchedule: true, storeId: 7 };
+  await show(active);
+  api.get.mockResolvedValueOnce({ data: slots });
+  fireEvent.click(screen.getByText("Solicitar programación"));
+  expect(api.get).toHaveBeenLastCalledWith("/api/checkout/availability/7");
+  fireEvent.click(await screen.findByText("20:30"));
+  const request = { id: "request", requestedFor: slot, state: "pending" };
+  api.post.mockResolvedValueOnce({data: { scheduleChange: request }});
+  api.get.mockResolvedValueOnce({data: { ...active, scheduleChange: request }});
+  fireEvent.click(screen.getByText("Enviar solicitud"));
+  expect(await screen.findByText("Pendiente de la tienda")).toBeInTheDocument();
+  expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/schedule-request$/), {previous:null, requestedFor:slot});
+  expect(screen.queryByText("Hora programada")).toBeNull();
+  expect(screen.getByText(/Posición en la cola/)).toBeInTheDocument();
+  expect(screen.getByText(/Prioridad activa/)).toBeInTheDocument();
+  expect(screen.queryByText("Solicitar programación")).toBeNull();
+  api.get.mockResolvedValueOnce({data:{...active, stage:"SCHEDULED", scheduleChange: {...request,state:"accepted"},
+    receipt:{...order.receipt,scheduledFor:slot}}});
+  fireEvent.click(screen.getByLabelText("Actualizar estado"));
+  expect(await screen.findByText("La tienda aceptó el cambio de hora.")).toBeInTheDocument();
+  expect(screen.getByText("Hora programada")).toBeInTheDocument();
+  expect(screen.getByText("Solicitar cambio de hora")).toBeInTheDocument();
+  expect(screen.getByText(/Prioridad activa/)).toBeInTheDocument();
+  expect(screen.queryByText(/Avanzar con Boost/)).toBeNull();
+});
+
+test("canceling a reschedule keeps the old time and excludes the confirmed slot", async () => {
+  await show({ canRequestSchedule:true, storeId:7, stage:"SCHEDULED", receipt:{...order.receipt,scheduledFor:slot} });
+  api.get.mockResolvedValueOnce({data:slots});
+  fireEvent.click(screen.getByText("Solicitar cambio de hora"));
+  await screen.findByText(/No hay franjas disponibles/);
+  expect(screen.getByText("Enviar solicitud")).toBeDisabled();
+  fireEvent.click(screen.getByText("Cancelar"));
+  expect(screen.getByText(/20:30/)).toBeInTheDocument();
+  expect(api.post).not.toHaveBeenCalled();
+});

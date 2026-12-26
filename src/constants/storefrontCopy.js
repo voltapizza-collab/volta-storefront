@@ -1,5 +1,18 @@
 // Source Spanish → English, Italian, French, Portuguese. {} marks a runtime value.
 export const storefrontCopy = {
+  "Solicitar cambio de hora": ["Request a time change","Richiedi cambio orario","Demander un changement d’heure","Pedir alteração da hora"],
+  "Solicitar programación": ["Request a time","Richiedi un orario","Demander un créneau","Pedir agendamento"],
+  "La tienda no admite cambios de hora en este momento.": ["The store isn’t accepting time changes right now.","Al momento il negozio non accetta cambi di orario.","L’établissement n’accepte pas de changement d’heure pour le moment.","A loja não aceita alterações de horário neste momento."],
+  "La hora solo cambiará si la tienda acepta tu solicitud.": ["The time will only change if the store accepts your request.","L’orario cambierà solo se il negozio accetta la richiesta.","L’heure ne changera que si l’établissement accepte votre demande.","A hora só muda se a loja aceitar o pedido."],
+  "Enviar solicitud": ["Send request","Invia richiesta","Envoyer la demande","Enviar pedido"],
+  "No pudimos consultar los horarios.": ["We couldn’t load the available times.","Impossibile caricare gli orari.","Impossible de charger les horaires.","Não foi possível consultar os horários."],
+  "No pudimos confirmar la solicitud. Revisa el pedido y las franjas disponibles.": ["We couldn’t confirm the request. Check the order and available times.","Richiesta non confermata. Controlla l’ordine e gli orari disponibili.","Demande non confirmée. Vérifiez la commande et les créneaux disponibles.","Não foi possível confirmar o pedido. Verifique a encomenda e os horários disponíveis."],
+  "Has solicitado {}. El pedido sigue igual hasta que la tienda acepte.": ["You requested {}. Your order stays unchanged until the store accepts.","Hai richiesto {}. L’ordine resta invariato finché il negozio non accetta.","Créneau demandé pour le {}. La commande reste inchangée en attendant l’accord de l’établissement.","Hora pedida para {}. A encomenda mantém-se até a loja aceitar."],
+  "La tienda no pudo aceptar el cambio. Tu pedido sigue igual.": ["The store couldn’t accept the change. Your order stays unchanged.","Il negozio non ha accettato la modifica. L’ordine resta invariato.","L’établissement n’a pas accepté le changement. Votre commande reste inchangée.","A loja não pôde aceitar a alteração. A encomenda mantém-se."],
+  "La tienda aceptó el cambio de hora.": ["The store accepted your time change.","Il negozio ha accettato il nuovo orario.","L’établissement a accepté le changement d’heure.","A loja aceitou a alteração da hora."],
+  "La hora solicitada ya pasó. Tu pedido sigue igual.": ["The requested time has passed. Your order stays unchanged.","L’orario richiesto è passato. L’ordine resta invariato.","Le créneau demandé est passé. Votre commande reste inchangée.","A hora pedida já passou. A encomenda mantém-se."],
+  "El pedido está listo. No se aplicó el cambio solicitado.": ["Your order is ready. The requested change wasn’t applied.","L’ordine è pronto. Il cambio richiesto non è stato applicato.","La commande est prête. Le changement demandé n’a pas été appliqué.","A encomenda está pronta. A alteração pedida não foi aplicada."],
+  "Pendiente de la tienda": ["Waiting for the store","In attesa del negozio","En attente de l’établissement","A aguardar a loja"],
   "Avanzar con Boost": ["Move up with Boost","Avanza con Boost","Avancer avec Boost","Avançar com Boost"],
   "Ver posiciones y precios": ["View positions and prices","Vedi posizioni e prezzi","Voir les places et les tarifs","Ver posições e preços"],
   "Nueva posición": ["New position","Nuova posizione","Nouvelle place","Nova posição"],

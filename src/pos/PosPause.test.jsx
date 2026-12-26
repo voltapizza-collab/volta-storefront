@@ -207,3 +207,21 @@ test('paused POS opens read-only history from the operations menu', async () => 
   await screen.findByText('Todavía no hay pausas registradas.');
   expect(api.patch).not.toHaveBeenCalled();
 });
+
+
+test.each(["accept", "reject"])("kitchen can %s a requested time without changing Boost", async decision => {
+  store.operationsPaused = false;
+  const change = { id:"case-1", state:"pending", requestedFor:"2099-12-24T19:30:00Z", timeZone:"Europe/Madrid" };
+  mockPos([{ ...pendingOrder, scheduleChange:change, boost:{active:true} }]);
+  const {container} = render(<PosApp />);
+  await screen.findByText("Cambio de hora pendiente");
+  fireEvent.click(container.querySelector(".pos-orderCard"));
+  expect(screen.getByText(/Boost pagado/)).toBeInTheDocument();
+  expect(screen.getByText(/20:30/)).toBeInTheDocument();
+  api.patch.mockResolvedValueOnce({data:{scheduleChange:{...change,state: decision === "accept" ? "accepted" : "rejected"}}});
+  fireEvent.click(screen.getByText(decision === "accept" ? "Aceptar horario" : "Rechazar"));
+  await screen.findByText(decision === "accept" ? /Hora actualizada/ : /Cambio rechazado. El pedido/);
+  expect(api.patch).toHaveBeenCalledWith("/api/myorders/42/schedule-request",{requestId:"case-1",decision});
+  expect(container.querySelector(".pos-ticketBlock--scheduled") !== null).toBe(decision === "accept");
+  expect(screen.queryByText("Aceptar horario")).toBeNull();
+});

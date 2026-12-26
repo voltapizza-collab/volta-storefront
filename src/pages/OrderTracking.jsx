@@ -177,8 +177,9 @@ function Receipt({ data }) {
         <span className="ot-count">{item.quantity}×</span>
         <div>
           <strong>{item.name || t("Producto")}{item.size && " · " + item.size}</strong>
+          {item.sizeDescription && <small>{item.sizeDescription}</small>}
           {item.halves?.length > 0 && <small>{item.halves.join(" / ")}</small>}
-          {item.contents?.map((part, i) => <small key={i}>{part.quantity}× {part.name} {part.size}</small>)}
+          {item.contents?.map((part, i) => <small key={i}>{part.quantity}× {part.name} {part.size}{part.sizeDescription && " · " + part.sizeDescription}</small>)}
           {item.ingredients?.length > 0 && <small>{item.ingredients.join(", ")}</small>}
           {item.extras?.length > 0 && <small>{t("Extras")} · {item.extras.join(", ")}</small>}
           {item.without?.length > 0 && <small>{t("Sin {}", item.without.join(", "))}</small>}

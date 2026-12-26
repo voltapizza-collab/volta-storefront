@@ -506,11 +506,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: stretch;
+  align-items: flex-start;
 }
 
 .pc-sizeItem {
-  display: flex;
+  display: grid;
+  box-sizing: border-box;
+  width: 164px;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr) 96px;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -520,12 +524,22 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-.pc-sizeCheck {
+.pizza-form .pc-sizeCheck {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 8px;
   margin: 0;
   color: var(--brand-1);
+}
+
+.pc-sizeItem .pc-sizeDetail {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-size: 0.8rem;
+  padding: 8px;
 }
 
 .pc-sizeItem input[type="number"] {

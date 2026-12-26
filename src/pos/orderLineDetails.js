@@ -60,12 +60,23 @@ function spatialRows(item, ingredients, half) {
 }
 
 // Presentation only: never sort or mutate the stored order or recalculate money.
+export const isSizeDetail = text => text.startsWith('· ');
+function appendSizeDetail(rows, item) {
+  const text = typeof item?.sizeDescription === 'string' ? item.sizeDescription.trim() : '';
+  if (text) rows.push('· ' + text);
+}
+
 export function getLineDetailRows(item) {
   const custom = String(item?.type || '').toUpperCase() === 'CUSTOM_BUILD' || String(item?.cartLineId || '').startsWith('custom-');
   const half = String(item?.type || '').toUpperCase() === 'HALF_HALF' || Boolean(item?.leftName && item?.rightName) || String(item?.cartLineId || '').startsWith('half-');
   const rows = [];
+  appendSizeDetail(rows, item);
   if (String(item?.source || '').toLowerCase() === 'incentive_reward' || item?.type === 'INCENTIVE_REWARD') rows.push('Incentivo: premio gratis');
-  array(item?.promoItems).forEach(value => rows.push(`${lineQty(value)}x ${lineName(value)}${value.size || value.selectedSize ? ` ${value.size || value.selectedSize}` : ''}`.trim()));
+  array(item?.promoItems).forEach(value => {
+    const size = value.size || value.selectedSize;
+    rows.push(`${lineQty(value)}x ${lineName(value)}${size ? ' ' + size : ''}`.trim());
+    appendSizeDetail(rows, value);
+  });
   const direct = array(item?.ingredients);
   const ingredients = direct.length ? direct : array(item?.customDetails?.ingredients);
   if (custom || half) rows.push(...spatialRows(item, ingredients, half));

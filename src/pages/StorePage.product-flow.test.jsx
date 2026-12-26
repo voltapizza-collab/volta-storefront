@@ -46,6 +46,7 @@ test('the card and cart icon open one product detail without adding or turning o
     fireEvent.click(target);
     const detail = screen.getByRole('dialog', {name:'Pizza a 1'});
     expect(detail).toHaveTextContent('Tomate y albahaca');
+    expect(detail.querySelector('.sf-sizeDetail')).toBeNull();
     expect(card).not.toHaveClass('is-flipped');
     fireEvent.click(within(detail).getByRole('button', {name:'Volver al menú'}));
     expect(draft()).toHaveLength(0);
@@ -263,4 +264,27 @@ test('unpriced products and sizes are absent from Trending, product picker and f
   expect([...detail.querySelectorAll('.sf-sizeChip span')].map(e=>e.textContent)).toEqual(['M']);
   fireEvent.click(within(detail).getByRole('button',{name:/Añadir.*10,00/}));
   await waitFor(()=>expect(draft()[0]).toMatchObject({size:'M',price:10}));
+});
+
+test('optional size details follow the chosen variant without changing its price', async () => {
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => {
+    const data = await get(path);
+    if (path.endsWith('/menu')) data.menu[0].descriptionBySize = { S:'(4 unidades)', M:'9 unidades' };
+    return data;
+  });
+  render(<StorePage/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Comprar Pizza a 1'}));
+  const modal = within(document.querySelector('.sf-standardProductModal'));
+  for (const [size, detail] of [[/^S 8,00/, '(4 unidades)'], [/^M 10,00/, '(9 unidades)']]) {
+    const button = modal.getByRole('button', {name:size});
+    expect(button.lastElementChild.textContent).toBe(detail);
+    expect(button.lastElementChild.previousElementSibling.tagName).toBe('STRONG');
+    fireEvent.click(button);
+  }
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 10,00/}));
+  await waitFor(()=>expect(draft()[0]).toMatchObject({size:'M',qty:1,subtotal:10}));
+  fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent('M · 9 unidades x 1');
+  expect(document.querySelector('.sf-cartList')).not.toHaveTextContent('4 unidades');
 });

@@ -7,7 +7,7 @@ import java.util.List;
 public final class Receipt58 {
     public static boolean isDetailHeading(String text) {
         String row = text.trim();
-        return row.equals("CAMBIOS:") || row.equals("FULL") || row.equals("DERECHA") ||
+        return row.startsWith("· ") || row.equals("CAMBIOS:") || row.equals("FULL") || row.equals("DERECHA") ||
             row.equals("IZQUIERDA") || row.equals("SIN UBICACIÓN") || row.matches("LADO [12](:.*)?");
     }
     public static List<String> wrap(String text) {

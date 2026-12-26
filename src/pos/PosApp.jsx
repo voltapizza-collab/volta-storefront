@@ -30,7 +30,7 @@ import PosClock from './PosClock';
 import { shouldShowCheckoutAlert } from '../utils/checkoutPresence';
 import "../styles/PosApp.css";
 import { ingredientRemovalRows } from "../utils/ingredientRemovals";
-import { getLineDetailRows, isSpatialHeading } from './orderLineDetails';
+import { getLineDetailRows, isSizeDetail, isSpatialHeading } from './orderLineDetails';
 import { getOrderPayment, getPaymentLabel, isCashPaymentOrder, isCashPaymentPending } from './orderPayment';
 
 const POS_REMEMBERED_LOGIN_KEY = "volta_pos_remembered_login";
@@ -271,6 +271,7 @@ export const buildWindowsPrintTicketHtml = (order) => {
       .item strong { display: block; font-size: 12px; }
       .item ul { margin: 3px 0 0 0; padding-left: 11px; }
       .item li { margin: 1px 0; }
+      .item li.sizeDetail { font-weight: 900; list-style: none; overflow-wrap: anywhere; }
       .item li.removal { font-weight: 900; font-size: 13px; border: 1px solid #111; padding: 3px; }
       .item li.changesHeading { list-style: none; font-weight: 900; margin-top: 5px; }
       .item li.recipeOriginal { list-style: none; font-weight: 400; }
@@ -321,7 +322,7 @@ export const buildWindowsPrintTicketHtml = (order) => {
                     note ? `<span class="muted">${escapeHtml(note)}</span>` : ""
                   }${
                     detailRows.length
-                      ? `<ul>${detailRows.map((detail) => `<li${(ingredientRemovalRows(item).includes(detail) || (detail.startsWith("SIN ") && !isSpatialHeading(detail))) ? ' class="removal"' : (detail === 'CAMBIOS:' || isSpatialHeading(detail)) ? ' class="changesHeading"' : detail === 'Receta original' ? ' class="recipeOriginal"' : ''}>${escapeHtml(detail)}</li>`).join("")}</ul>`
+                      ? `<ul>${detailRows.map((detail) => `<li${(ingredientRemovalRows(item).includes(detail) || (detail.startsWith("SIN ") && !isSpatialHeading(detail))) ? ' class="removal"' : isSizeDetail(detail) ? ' class="sizeDetail"' : (detail === 'CAMBIOS:' || isSpatialHeading(detail)) ? ' class="changesHeading"' : detail === 'Receta original' ? ' class="recipeOriginal"' : ''}>${escapeHtml(detail)}</li>`).join("")}</ul>`
                       : ""
                   }</div>`;
                 })
@@ -605,7 +606,7 @@ export function OrderItems({ order }) {
             {detailRows.length > 0 && (
               <ul className="pos-itemDetails">
                 {detailRows.map((detail, detailIndex) => (
-                  <li className={(ingredientRemovalRows(item).includes(detail) || (detail.startsWith("SIN ") && !isSpatialHeading(detail))) ? "pos-ingredientRemoval" : (detail === 'CAMBIOS:' || isSpatialHeading(detail)) ? 'pos-changesHeading' : detail === 'Receta original' ? 'pos-recipeOriginal' : undefined}
+                  <li className={(ingredientRemovalRows(item).includes(detail) || (detail.startsWith("SIN ") && !isSpatialHeading(detail))) ? "pos-ingredientRemoval" : isSizeDetail(detail) ? 'pos-sizeDetail' : (detail === 'CAMBIOS:' || isSpatialHeading(detail)) ? 'pos-changesHeading' : detail === 'Receta original' ? 'pos-recipeOriginal' : undefined}
                     key={`${order.id}-${index}-${detailIndex}`}>{detail}</li>
                 ))}
               </ul>

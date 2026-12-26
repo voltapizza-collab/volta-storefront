@@ -24,6 +24,18 @@ const priceNotice = {
   pt: "Selecione pelo menos um tamanho e introduza um preço superior a zero para cada tamanho selecionado.",
 };
 
+const detailLabel = {
+  es: "Detalle opcional", en: "Optional detail", it: "Dettaglio facoltativo",
+  fr: "Détail facultatif", pt: "Detalhe opcional",
+};
+const detailHint = {
+  es: "El detalle se muestra en la carta y en el ticket. Por ejemplo, 4 unidades.",
+  en: "The detail appears on the menu and ticket. For example, 4 pieces.",
+  it: "Il dettaglio appare nel menu e sullo scontrino. Per esempio, 4 pezzi.",
+  fr: "Le détail apparaît sur la carte et le ticket. Par exemple, 4 pièces.",
+  pt: "O detalhe aparece na ementa e no talão. Por exemplo, 4 unidades.",
+};
+
 const sizeList = ["S", "M", "L", "XL", "XXL", "ST"];
 const RANDOM_SELECTION_OPTION_ID = "__random_selection__";
 
@@ -106,6 +118,7 @@ const createInitialForm = () => ({
   categoryId: "",
   category: "",
   sizes: [],
+  descriptionBySize: {},
   priceBySize: { S: "", M: "", L: "", XL: "", XXL: "", ST: "" },
   launchAt: "",
   availableUntil: "",
@@ -230,7 +243,7 @@ const PC_COPY = {
     "action.none": "Ninguna",
     "state.loadingStores": "Cargando tiendas...",
     "state.noStores": "No hay tiendas configuradas.",
-    "section.sizesPrices": "Tamanos y precios",
+    "section.sizesPrices": "Tamaños y precios",
     "section.buildPizza": "Ingredientes del producto",
     "hint.selectSize": "Selecciona al menos un tamano para poder poner cantidades.",
     "hint.activeIngredients": "Solo aparecen ingredientes activos del inventario/onboarding de esta tienda.",
@@ -536,6 +549,7 @@ export default function PizzaCreator({ partner, language = "es" }) {
       categoryId: pizza.categoryId ? String(pizza.categoryId) : "",
       category: pizza.categoryName || pizza.category || "",
       sizes: pizza.selectSize || [],
+      descriptionBySize: pizza.descriptionBySize || {},
       priceBySize: pizza.priceBySize || {
         S: "",
         M: "",
@@ -635,8 +649,10 @@ export default function PizzaCreator({ partner, language = "es" }) {
         : p.sizes.filter((s) => s !== value);
 
       const nextPriceBySize = { ...p.priceBySize };
+      const descriptionBySize = { ...p.descriptionBySize };
       if (!checked) {
         nextPriceBySize[value] = "";
+        delete descriptionBySize[value];
       }
 
       const nextIngredients = p.ingredients.map((row) => {
@@ -648,6 +664,7 @@ export default function PizzaCreator({ partner, language = "es" }) {
       return {
         ...p,
         sizes: nextSizes,
+        descriptionBySize,
         priceBySize: nextPriceBySize,
         ingredients: nextIngredients,
       };
@@ -883,6 +900,7 @@ export default function PizzaCreator({ partner, language = "es" }) {
       }
       payload.append("sizes", JSON.stringify(form.sizes));
       payload.append("priceBySize", JSON.stringify(form.priceBySize));
+      payload.append("descriptionBySize", JSON.stringify(form.descriptionBySize));
       payload.append("ingredients", JSON.stringify(ingredientsPayload));
       payload.append("launchAt", form.launchAt || "");
       payload.append("availableUntil", form.availableUntil || "");
@@ -1201,6 +1219,7 @@ export default function PizzaCreator({ partner, language = "es" }) {
                 {!pricesReady && form.sizes.length > 0 && (
                   <p role="status">{priceNotice[activeLocale]}</p>
                 )}
+                {form.sizes.length > 0 && <p className="pc-hint">{detailHint[activeLocale]}</p>}
                 <div className="pc-sizesRow">
                   {sizeList.map((sz) => {
                     const checked = form.sizes.includes(sz);
@@ -1223,10 +1242,27 @@ export default function PizzaCreator({ partner, language = "es" }) {
                           aria-label={sz + " · " + currency}
                           aria-invalid={checked && !validPrice(form.priceBySize[sz])}
                           placeholder={currency}
-                          value={form.priceBySize[sz]}
+                          value={form.priceBySize[sz] ?? ""}
                           onChange={(e) => onPriceChange(e, sz)}
                           disabled={!checked}
                         />
+                        {checked && (
+                          <input
+                            className="pc-sizeDetail"
+                            type="text"
+                            aria-label={sz + " · " + detailLabel[activeLocale]}
+                            placeholder={detailLabel[activeLocale]}
+                            maxLength={40}
+                            value={form.descriptionBySize[sz] || ""}
+                            onChange={event => {
+                              const value = event.target.value;
+                              setForm(previous => ({
+                                ...previous,
+                                descriptionBySize: { ...previous.descriptionBySize, [sz]: value },
+                              }));
+                            }}
+                          />
+                        )}
                       </div>
                     );
                   })}

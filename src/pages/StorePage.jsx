@@ -1,3 +1,4 @@
+import { sizeDescription, halfDescription, sizeLabel } from '../utils/sizeDescription';
 import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
 import useCartStudy from "../components/Storefront/useCartStudy";
 import { minimumOptions } from "../utils/minimumOptions";
@@ -2203,10 +2204,16 @@ const getPromoCategoryOptions = (promoItem, menu = []) => {
     );
 };
 
-const getPromoItemLabel = (item) =>
+function SizeDetail({ text }) {
+  if (!text) return null;
+  const wrapped = text.startsWith("(") && text.endsWith(")");
+  return <small className="sf-sizeDetail">{wrapped ? text : `(${text})`}</small>;
+}
+
+const getPromoItemLabel = (item, products) =>
   isPromoCategoryItem(item)
     ? sfText("Elige {} de {}{}", getPromoRequiredChoiceCount(item), getPromoCategoryName(item), item.size ? ` ${item.size}` : "")
-    : `${item.quantity || 1}x ${item.name}${item.size ? ` ${item.size}` : ""}`;
+    : `${item.quantity || 1}x ${item.name}${item.size ? ` ${sizeLabel(item, products)}` : ""}`;
 
 const isPromoAvailable = (promo, menu) =>
   promoHasProducts(promo) && promo.items.every(item => {
@@ -2898,7 +2905,7 @@ function StorefrontSession() {
     [menu]
   );
 
-  const menuCatalog = useMemo(() => {
+  const menuById = useMemo(() => {
     const byId = new Map();
 
     [...menu, ...trending].forEach((item) => {
@@ -2906,8 +2913,9 @@ function StorefrontSession() {
       byId.set(Number(item.pizzaId), item);
     });
 
-    return [...byId.values()];
+    return byId;
   }, [menu, trending]);
+  const menuCatalog = useMemo(() => [...menuById.values()], [menuById]);
 
   const visiblePromos = useMemo(
     () => promos.filter(promo => isPromoAvailable(promo, menu)),
@@ -6328,7 +6336,7 @@ function StorefrontSession() {
                                   {promoItems.length ? (
                                     promoItems.map((item, index) => (
                                       <span key={`${promo.id}-${item.pizzaId || item.name || index}`}>
-                                        {getPromoItemLabel(item)}
+                                        {getPromoItemLabel(item, menuById)}
                                       </span>
                                     ))
                                   ) : (
@@ -6776,6 +6784,7 @@ function StorefrontSession() {
                   <div className="sf-sizeOptions">
                     {selectedProductSizes.map((size) => {
                       const active = productSelection.size === size;
+                      const detail = sizeDescription(selectedProduct, size);
                       const price = priceForSize(selectedProduct.priceBySize, size);
                       const originalPrice = getOriginalPriceForSize(selectedProduct, size);
 
@@ -6796,6 +6805,7 @@ function StorefrontSession() {
                             <em className="sf-sizeChipOldPrice">{formatMoney(originalPrice, currency)}</em>
                           )}
                           <strong>{formatMoney(price, currency)}</strong>
+                          <SizeDetail text={detail} />
                         </button>
                       );
                     })}
@@ -6920,7 +6930,7 @@ function StorefrontSession() {
                   return (
                     <div key={`fixed-${item.pizzaId || item.name || index}`} className="sf-promoFixedLine">
                       <strong>{item.name}</strong>
-                      <span>{item.quantity || 1}x{item.size ? ` ${item.size}` : ""}</span>
+                      <span>{item.quantity || 1}x{item.size ? ` ${sizeLabel(item, menuById)}` : ""}</span>
                     </div>
                   );
                 }
@@ -6962,7 +6972,7 @@ function StorefrontSession() {
                               </span>
                               <span>
                                 <strong>{option.name}</strong>
-                                <small>{size || option.category || sfText("Producto")}</small>
+                                <small>{sizeLabel({ ...option, size }, menuById) || option.category || sfText("Producto")}</small>
                               </span>
                             </button>
                           );
@@ -7124,7 +7134,7 @@ function StorefrontSession() {
                         </strong>
                         {isClearanceLine(line) && <span className="sf-clearanceBadge">{sfText("Liquidación · Recogida sin pedido mínimo")}</span>}
                         {isIncentiveRewardCartLine(line) && (
-                          <span>{sfText("Incentivo #")}{line.incentiveId} - {line.size} x {line.qty}</span>
+                          <span>{sfText("Incentivo #")}{line.incentiveId} - {sizeLabel(line, menuById)} x {line.qty}</span>
                         )}
                         {line.source === "queue_boost" ? (
                           <span>
@@ -7138,17 +7148,17 @@ function StorefrontSession() {
                           <span>
                             {Array.isArray(line.promoItems) && line.promoItems.length
                               ? line.promoItems
-                                  .map((item) => `${item.quantity || 1}x ${item.name}${item.size ? ` ${item.size}` : ""}`)
+                                  .map((item) => getPromoItemLabel(item, menuById))
                                   .join(", ")
                               : sfText("Precio cerrado de promo")}
                           </span>
                         ) : line.type === "HALF_HALF" ? (
                           <span>
-                            {sfText("Mitad A:")} {line.leftName || "Pizza"} / {sfText("Mitad B")} {line.rightName || "Pizza"} - {line.size} x {line.qty}
+                            {sfText("Mitad A:")} {line.leftName || "Pizza"} / {sfText("Mitad B")} {line.rightName || "Pizza"} - {sizeLabel(line, menuById)} x {line.qty}
                           </span>
                         ) : (
                           <span>
-                            {line.size} x {line.qty}
+                            {sizeLabel(line, menuById)} x {line.qty}
                           </span>
                         )}
                         {line.availabilityRejected && (
@@ -7258,7 +7268,7 @@ function StorefrontSession() {
                           {suggestions.map(({ item, size, price }) => (
                             <button key={item.pizzaId} type="button" aria-haspopup="dialog"
                               onClick={() => openProductModal(item, size)}>
-                              <span>{item.name} · {size}</span>
+                              <span>{item.name} · {sizeLabel({ ...item, size }, menuById)}</span>
                               <strong>{formatMoney(price, currency)}</strong>
                               <span aria-hidden="true">›</span>
                             </button>
@@ -7639,6 +7649,7 @@ function StorefrontSession() {
                     <div className="sf-sizeOptions">
                       {halfSizeOptions.map((size) => {
                         const active = halfSize === size;
+                        const detail = halfDescription(halfA, halfB, size);
                         const price = Math.max(
                           priceForHalfSize(halfA, size),
                           priceForHalfSize(halfB, size)
@@ -7653,6 +7664,7 @@ function StorefrontSession() {
                           >
                             <span>{size}</span>
                             <strong>{formatMoney(price, currency)}</strong>
+                            <SizeDetail text={detail} />
                           </button>
                         );
                       })}
@@ -8246,7 +8258,7 @@ function StorefrontSession() {
                       <div>
                         <strong>{line.name}</strong>
                         <small>
-                          {line.size} x {line.qty}
+                          {sizeLabel(line, menuById)} x {line.qty}
                           {line.extras?.length > 0
                             ? ` · Extra ${line.extras.map((extra) => extra.name).join(", ")}`
                             : ""}

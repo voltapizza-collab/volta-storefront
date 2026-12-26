@@ -1,4 +1,4 @@
-import { getLineDetailRows, isSpatialHeading } from '../orderLineDetails';
+import { getLineDetailRows, isSizeDetail, isSpatialHeading } from '../orderLineDetails';
 import { getPaymentLabel } from '../orderPayment';
 import { getPosOrderCode } from '../orderDisplayCode';
 const PRINT_LOG_KEY = "volta_pos_virtual_print_log";
@@ -169,7 +169,7 @@ export function buildOrderLines(order) {
         const size = item?.size || item?.selectedSize || "";
         return [
           `${lineQty(item)} x ${lineName(item)} ${size}${isIncentiveRewardLine(item) ? " [REGALO]" : ""}`.trim(),
-          ...getLineDetailRows(item).map((detail) => isSpatialHeading(detail) || detail === 'CAMBIOS:' || detail === 'Receta original' ? `  ${detail}` : `  - ${detail}`),
+          ...getLineDetailRows(item).map((detail) => isSizeDetail(detail) || isSpatialHeading(detail) || detail === 'CAMBIOS:' || detail === 'Receta original' ? `  ${detail}` : `  - ${detail}`),
         ];
       }),
       "------------------------------",

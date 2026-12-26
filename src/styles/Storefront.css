@@ -5566,6 +5566,15 @@
   font-size: 0.74rem;
 }
 
+.sf-sizeChip .sf-sizeDetail {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
 .sf-sizeChipOldPrice {
   color: rgba(17, 17, 17, 0.48);
   font-size: 0.68rem;

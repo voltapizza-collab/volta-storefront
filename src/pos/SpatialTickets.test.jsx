@@ -52,3 +52,21 @@ test('malicious names are escaped in Windows and long text is never truncated be
   expect(buildWindowsPrintTicketHtml(order)).not.toContain('<img src=x');
   expect(buildOrderLines(order)).toContain(`  - ${name}: Doble`);
 });
+
+test('variant text stays with the right product on digital, Windows and SUNMI tickets', () => {
+  const order = { id: 76, total: 15, currency:'EUR', products: [
+    {name:'Donus Mix', size:'M', qty:2, sizeDescription:'9 unidades por caja'},
+    {name:'Combo', type:'PROMO', promoItems:[{name:'Mini',size:'S',quantity:1,sizeDescription:'4 <piezas>'}]},
+    {name:'Agua',size:'ST'}
+  ] };
+  render(<OrderItems order={order}/>);
+  expect(screen.getByText('· 9 unidades por caja')).toHaveClass('pos-sizeDetail');
+  expect(screen.getByText('· 4 <piezas>')).toHaveClass('pos-sizeDetail');
+  const html = buildWindowsPrintTicketHtml(order);
+  expect(html).toContain('class="sizeDetail">· 9 unidades por caja');
+  expect(html).toContain('4 &lt;piezas&gt;');
+  const lines = buildOrderLines(order);
+  expect(lines.join('\n')).toContain('2 x Donus Mix M\n  · 9 unidades por caja');
+  expect(lines.join('\n')).toContain('1x Mini S\n  · 4 <piezas>\n1 x Agua ST');
+  expect(buildOrderLines(JSON.parse(JSON.stringify(order)))).toEqual(lines);
+});

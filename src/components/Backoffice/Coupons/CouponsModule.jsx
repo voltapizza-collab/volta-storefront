@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import SetupArt from "../Notifications/SetupArt";
 import OfferPerformance from "./OfferPerformance";
 import "../../../styles/OfferPerformance.css";
@@ -46,12 +46,15 @@ function ChartArt() {
   );
 }
 
-export default function CouponsModule({ partner, language, initialView = "overview", startCreating = false, direct = false }) {
+export default function CouponsModule({ partner, language, renewalRequest, initialView = "overview", startCreating = false, direct = false }) {
   const partnerId = partner?.partnerId;
   const section = sections[initialView];
   const [view, setView] = useState(direct ? "edit" : "home");
   const [directory, setDirectory] = useState(false);
   const [editorMounted, setEditorMounted] = useState(direct);
+  useEffect(() => {
+    if (renewalRequest) { setEditorMounted(true); setView("edit"); }
+  }, [renewalRequest]);
   if (!section) return (
     <section className="cp-shell"><div className="cp-panel">
       <div className="cp-head"><h2>Ofertas</h2></div>
@@ -108,7 +111,7 @@ export default function CouponsModule({ partner, language, initialView = "overvi
         {initialView === "channelShiftQr" && <ChannelShiftQrPanel partnerId={partnerId} />}
         {initialView === "promos" && <PromosPanel partnerId={partnerId} />}
         {initialView === "directDiscounts" && <DirectDiscountsPanel partnerId={partnerId} />}
-        {initialView === "incentives" && <IncentivesPanel language={language} partnerId={partnerId} startCreating={startCreating} />}
+        {initialView === "incentives" && <IncentivesPanel renewalRequest={renewalRequest} language={language} partnerId={partnerId} startCreating={startCreating} />}
       </div>}
     </section>
   );

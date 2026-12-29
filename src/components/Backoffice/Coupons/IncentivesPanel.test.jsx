@@ -67,7 +67,8 @@ test('expired enabled offers display both dates and leave the weekly agenda', as
   await load({...existing, active:true, endsAt:'2026-09-30T15:22:00Z', windowStart:975, windowEnd:1259,
     rewardPizza:{name:'Traditional Panzerotti',selectSize:['M']},rewardVariant:{size:'M',description:''}});
   expect(screen.getByText('Caducado')).toBeInTheDocument();
-  expect(screen.getByText('Activar')).toBeDisabled();
+  expect(screen.queryByText('Activar')).toBeNull();
+  expect(screen.getByText('Renovar')).toBeEnabled();
   expect(screen.getByText('Editar')).toBeEnabled();
   expect(screen.getByText('Recompensa: Traditional Panzerotti')).toBeInTheDocument();
   expect(screen.getByText('No hay horarios activos.')).toBeInTheDocument();
@@ -96,4 +97,43 @@ test.each([[false,'Borrador'],[true,'Vigente']])('unbounded dates are explicit w
   expect(screen.getByText('Sin fecha de inicio')).toBeInTheDocument();
   expect(screen.getByText('Sin vencimiento')).toBeInTheDocument();
   expect(screen.getByText('Activar').disabled).toBe(active);
+});
+
+describe('renewal',()=>{
+  const past={...existing,active:true,endsAt:'2020-01-01T10:00:00Z',updatedAt:'2020-01-01T08:30:25.123Z'};
+  beforeEach(()=>{
+    HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+    HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');};
+  });
+  test('cancel does not edit anything and invalid ranges never reach the API',async()=>{
+    await load(past);
+    fireEvent.click(screen.getByText('Renovar'));
+    expect(screen.getByLabelText('Nuevo vencimiento')).toHaveValue('');
+    fireEvent.change(screen.getByLabelText('Nuevo vencimiento'),{target:{value:'2020-01-01T12:00'}});
+    fireEvent.click(screen.getByText('Confirmar renovación'));
+    expect(screen.getByRole('alert')).toHaveTextContent('futuro');
+    fireEvent.click(screen.getByText('Cancelar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+  test('a notice opens the right offer and sends only dates, partner and version after confirmation',async()=>{
+    jest.clearAllMocks();
+    api.get.mockImplementation(async url=>({data:url.includes('pizzas')?[pizza]:{incentives:[{...past,id:2,name:'Otro'},past]}}));
+    render(<IncentivesPanel partnerId={1} renewalRequest={{id:1}}/>);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Regalo');
+    expect(dialog).not.toHaveTextContent('Otro');
+    expect(api.patch).not.toHaveBeenCalled();
+    const start='2099-03-15T12:15', end='2099-04-04T22:32';
+    fireEvent.change(screen.getByLabelText('Nuevo inicio'),{target:{value:start}});
+    fireEvent.change(screen.getByLabelText('Nuevo vencimiento'),{target:{value:end}});
+    api.patch.mockRejectedValueOnce({response:{data:{error:'schedule_conflict',conflict:'Otro'}}});
+    fireEvent.click(screen.getByText('Confirmar renovación'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Otro');
+    fireEvent.click(screen.getByText('Confirmar renovación'));
+    expect(await screen.findByText('Regalo renovado.')).toBeInTheDocument();
+    expect(api.patch).toHaveBeenLastCalledWith('/api/incentives/1/renew',{partnerId:1,startsAt:new Date(start).toISOString(),
+      endsAt:new Date(end).toISOString(),updatedAt:past.updatedAt});
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

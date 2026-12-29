@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, useCallback, useEffect, useMemo, useState } from "react";
 import { createBackofficeTranslator } from "../../../constants/i18n";
 import { hasSingleRewardSize } from "../../../utils/incentiveReward";
+import RenewIncentive from "./RenewIncentive";
 import api from "../../../setupAxios";
 import "../../../styles/CouponsModule.css";
 
@@ -127,11 +128,13 @@ const isCellInWindow = (incentive, hour) => {
   return cellEnd > incentive.windowStart || cellStart < incentive.windowEnd;
 };
 
-export default function IncentivesPanel({ partnerId, startCreating = false, language = "es" }) {
+export default function IncentivesPanel({ partnerId, renewalRequest, startCreating = false, language = "es" }) {
   const t = createBackofficeTranslator(language);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(language === "en" ? "en-GB" : language, {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }), [language]);
+  const [renewing, setRenewing] = useState(null);
+  const handled = useRef(null);
   const [incentives, setIncentives] = useState([]);
   const [pizzas, setPizzas] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -184,6 +187,13 @@ export default function IncentivesPanel({ partnerId, startCreating = false, lang
   const rows = useMemo(() => incentives.map(incentive => ({
     ...incentive, status: validityStatus(incentive, now),
   })), [incentives, now]);
+  useEffect(() => {
+    if (!renewalRequest || handled.current === renewalRequest || !rows.length || loading) return;
+    handled.current = renewalRequest;
+    const match = rows.find(row => row.id === renewalRequest.id);
+    if (match?.status === "expired") setRenewing(match);
+    else setMessage(t("incentives.changed"));
+  }, [renewalRequest, rows, loading, t]);
   const currentOffers = useMemo(() => rows.filter(row => row.status === "current"), [rows]);
   const hours = useMemo(() => getHourRange(currentOffers), [currentOffers]);
   const activeDays = useMemo(() => {
@@ -319,9 +329,8 @@ export default function IncentivesPanel({ partnerId, startCreating = false, lang
         await api.patch(`/api/incentives/${editingId}`, payload);
       } else {
         await api.post("/api/incentives", payload);
-        window.dispatchEvent(new Event("volta:offer-created"));
       }
-
+      window.dispatchEvent(new Event("volta:offer-created"));
       await loadAll();
       closeForm();
     } catch (error) {
@@ -348,6 +357,7 @@ export default function IncentivesPanel({ partnerId, startCreating = false, lang
 
     try {
       await api.delete(`/api/incentives/${id}?partnerId=${partnerId}`);
+      window.dispatchEvent(new Event("volta:offer-created"));
       await loadAll();
     } catch (error) {
       console.error(error);
@@ -409,9 +419,13 @@ export default function IncentivesPanel({ partnerId, startCreating = false, lang
                 </span>
               </div>
               <div className="cp-rowActions">
-                <button type="button" disabled={incentive.status !== "draft" || !incentive.rewardVariant} onClick={() => activate(incentive.id)}>
+                {incentive.status === "expired" ? (
+                  <button type="button" className="cp-renewBtn" onClick={() => { setMessage(""); setRenewing(incentive); }}>
+                    {t("incentives.renew")}
+                  </button>
+                ) : <button type="button" disabled={incentive.status !== "draft" || !incentive.rewardVariant} onClick={() => activate(incentive.id)}>
                   Activar
-                </button>
+                </button>}
                 <button type="button" onClick={() => openEdit(incentive)}>
                   Editar
                 </button>
@@ -463,6 +477,14 @@ export default function IncentivesPanel({ partnerId, startCreating = false, lang
         )}
       </section>
 
+      {renewing && <RenewIncentive incentive={renewing} partnerId={partnerId} language={language}
+        onClose={() => setRenewing(null)} onEdit={() => { setRenewing(null); openEdit(renewing); }}
+        onSaved={() => {
+          setRenewing(null);
+          setMessage(t("incentives.renewed"));
+          window.dispatchEvent(new Event("volta:offer-created"));
+          loadAll();
+        }} />}
       {showForm && (
         <div className="cp-modalOverlay">
           <form className="cp-modal cp-form" onSubmit={submit}>

@@ -1,4 +1,5 @@
 export const offerSetupModules = {
+  "renew-gift": "offersIncentives",
   "first-gift": "firstGift",
   "first-coupon": "offersCreate",
   "public-gallery": "offersCreate",

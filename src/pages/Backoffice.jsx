@@ -81,6 +81,8 @@ export default function Backoffice() {
   const initialSmsPaymentStatus = initialParams.get("sms_payment");
   const initialNoticeTarget = initialSmsPaymentStatus ? "sms-credits" : initialParams.get("section");
   const initialNoticeModule = noticeModules[initialNoticeTarget];
+  const [renewalRequest, setRenewalRequest] = useState(() => initialNoticeTarget === "renew-gift"
+    ? { id: Number(initialParams.get("incentiveId")) } : null);
   const [offerShortcut, setOfferShortcut] = useState(initialNoticeModule?.group === "offers" ? initialNoticeTarget : null);
   const [smsFocusRequest, setSmsFocusRequest] = useState(initialNoticeTarget === "sms-credits" ? 1 : 0);
   const [language, setLanguage] = useState(getInitialBackofficeLanguage);
@@ -306,9 +308,13 @@ export default function Backoffice() {
     setLanguageMenuOpen(false);
   };
 
-  const openNoticeDestination = (target) => {
+  const openNoticeDestination = (target, incentiveId) => {
     const destination = noticeModules[target];
     if (!destination) return;
+    if (target === "renew-gift") {
+      setRenewalRequest({ id: incentiveId });
+      setIncentiveMenuOpen(false);
+    }
     setOfferShortcut(destination.group === "offers" ? target : null);
     setActiveModule(destination.module);
     setActiveModuleGroup(destination.group);
@@ -1130,7 +1136,7 @@ export default function Backoffice() {
           )}
 
           {isOffersIncentivesActive && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "incentives"} partner={auth} direct={Boolean(offerShortcut)} initialView="incentives" language={language} startCreating={activeModule === "firstGift"} />
+            <CouponsModule key={offerShortcut || "incentives"} partner={auth} direct={Boolean(offerShortcut)} initialView="incentives" renewalRequest={offerShortcut === "renew-gift" ? renewalRequest : null} language={language} startCreating={activeModule === "firstGift"} />
           )}
 
           {activeModule === "myorders" && auth.partnerId && (

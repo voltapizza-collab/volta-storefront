@@ -10,6 +10,19 @@ function Smile() {
 }
 
 function Illustration({ id }) {
+  if (id === "renew-gift") return (
+    <g>
+      <path d="M124 47C65 32 102-8 124 47c21-55 59-15 0 0Z" fill="#ffb5af" stroke="#cf2261" strokeWidth="7" />
+      <rect x="69" y="52" width="112" height="75" rx="13" fill="#ffa825"/>
+      <rect x="61" y="42" width="128" height="27" rx="8" fill="#ffda54"/>
+      <path d="M113 43h23v26h-23z" fill="#ff5970"/>
+      <path d="M91 87l9-5m35 0 9 5m-47 6v3m42-3v3m-28 15q8-10 16 0" />
+      <path d="M86 100h7m50 0h7" stroke="#ff735b" strokeWidth="6"/>
+      <circle cx="185" cy="94" r="36" fill="#a588ff"/>
+      <circle cx="185" cy="94" r="28" fill="#fffdf3"/>
+      <path d="M185 75v19l14 7m-22-48h16m-8 0v5"/>
+    </g>
+  );
   if (id === "first-coupon") return (
     <g transform="rotate(-9 140 77)">
       <path d="M66 51h148v17a13 13 0 0 0 0 26v25H66V94a13 13 0 0 0 0-26Z" fill="#8446d3"/>

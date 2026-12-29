@@ -38,7 +38,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   const pending = notifications.filter(item => item.requiresAction || !read.includes(notificationKey(item)));
-  const archived = mergeNotificationHistory(history, notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
+  const archived = mergeNotificationHistory(history.filter(item => item.id !== "renew-gift"), notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
   const current = localizeNotification(manualOpen ? [...notifications, ...archived].find(item => notificationKey(item) === selectedKey)
     : queue.map(key => pending.find(item => notificationKey(item) === key)).find(Boolean), locale, t);
   const setup = Boolean(current && offerSetupModules[current.id]);
@@ -119,12 +119,19 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
     setManualOpen(false);
     setQueue(pending.map(notificationKey));
   };
+  const renewalId = current?.action?.target === "renew-gift" ? Number(current.action.incentiveId) : null;
+  const targetHref = current?.action && destinations[current.action.target] && (
+    (accessDestination().partnerSlug ? "/backoffice/" + encodeURIComponent(accessDestination().partnerSlug) +
+      "?section=" + encodeURIComponent(current.action.target) : destinations[current.action.target]) +
+    (renewalId ? "&incentiveId=" + renewalId : "")
+  );
   const navigate = (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     markRead(current);
     close();
-    onNavigate(current.action.target);
+    if (renewalId) onNavigate(current.action.target, renewalId);
+    else onNavigate(current.action.target);
   };
   const remainingCount = pending.length;
   const keepFocusInDialog = (event) => {
@@ -199,7 +206,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
                 {read.includes(notificationKey(current)) && ` · ${t("notices.read")}`}
               </time>}
               <div className="bo-notices-actions">
-                {destinations[current.action?.target] && <a className="bo-notices-primary" href={accessDestination().partnerSlug ? `/backoffice/${encodeURIComponent(accessDestination().partnerSlug)}?section=${encodeURIComponent(current.action.target)}` : destinations[current.action.target]} onClick={navigate}>
+                {targetHref && <a className="bo-notices-primary" href={targetHref} onClick={navigate}>
                   {current.action.label}<span aria-hidden="true">↗</span>
                 </a>}
                 <button className={current.action ? "bo-notices-secondary" : "bo-notices-primary"} type="button" onClick={advance}>

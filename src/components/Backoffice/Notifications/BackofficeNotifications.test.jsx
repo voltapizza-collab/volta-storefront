@@ -481,3 +481,22 @@ test("one setup suggestion opens on arrival and all pending suggestions are avai
     fireEvent.click(within(dialog()).getByText("Marcar como leído"));
   }
 });
+
+test("expiry notification links to one gift and a new expiry is not silenced by an earlier one", async()=>{
+  const expired={...gift,id:"renew-gift",revision:"9-1000",title:"Regalo vencido",
+    action:{target:"renew-gift",label:"Renovar regalo",incentiveId:9}};
+  respond([expired]);
+  const onNavigate=jest.fn();
+  const view=render(<BackofficeNotifications partnerId={45} onNavigate={onNavigate}/>);
+  await flush();
+  const link=within(dialog()).getByRole("link");
+  expect(link.getAttribute("href")).toBe("/Backoffice?section=renew-gift&incentiveId=9");
+  fireEvent.click(link);
+  expect(onNavigate).toHaveBeenCalledWith("renew-gift",9);
+  expect(dialog()).toBeNull();
+  view.unmount();
+  respond([{...expired,revision:"9-2000"}]);
+  render(<BackofficeNotifications partnerId={45} onNavigate={onNavigate}/>);
+  await flush();
+  expect(within(dialog()).getByRole("heading").textContent).toBe("Regalo vencido");
+});

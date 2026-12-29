@@ -67,3 +67,53 @@
   .bo-notices-balance strong { font-size: 56px; }
   .bo-notices-actions { margin-top: 18px; }
 }
+
+/* Only a confirmed empty SMS balance gets the pump and the red warning. */
+.bo-notices-trigger.is-sms-empty {
+  background: #a71338;
+  border-color: #ff8291;
+  color: #fff;
+}
+.bo-notices-trigger.is-sms-empty small { font-size: 12px; font-weight: 750; }
+.bo-notices-trigger.is-sms-empty .bo-notices-count { background: white; color: #a71338; }
+.bo-notices-dialog.is-sms-empty {
+  border-color: #ff828c;
+  background: radial-gradient(ellipse at 50% 32%, #68224c, transparent 56%), #270d43;
+  color: white;
+  box-shadow: 0 24px 85px #19062485, inset 0 4px #ff6878;
+}
+.is-sms-empty .bo-notices-header { padding-block: 15px; border-color: #ffffff24; }
+.is-sms-empty .bo-notices-brand small { color: #ffcc5e; }
+.is-sms-empty .bo-notices-brand img { width: 39px; height: 39px; }
+.is-sms-empty .bo-notices-close { border-color: #ffffff59; }
+.is-sms-empty .bo-notices-body { padding-block: 14px 12px; }
+.bo-empty-pump { display: block; width: min(212px, 26vh); margin: 0 auto 10px; }
+.bo-empty-count {
+  display: inline-flex; gap: 7px; align-items: center;
+  padding: 7px 14px; border-radius: 30px;
+  background: #ff8994; color: #410c2a;
+  font-size: 14px; font-weight: 850; letter-spacing: .045em; text-transform: uppercase;
+}
+.bo-empty-count svg { width: 18px; height: 18px; flex: none; }
+.bo-notices-dialog.is-sms-empty h2 { color: white; text-wrap: balance; margin: 16px 0 10px; }
+.bo-notices-dialog.is-sms-empty p {
+  color: #f9eaff; font-size: 15px; line-height: 1.5;
+  margin-inline: auto; max-width: 390px; text-wrap: pretty;
+}
+.is-sms-empty .bo-notices-actions { margin-top: 21px; gap: 4px; }
+.is-sms-empty .bo-notices-primary {
+  background: #ffbf29; color: #2a084d;
+  font-size: 16px !important; min-height: 52px;
+}
+.is-sms-empty .bo-notices-primary:hover { background: #ffda75; }
+.is-sms-empty .bo-notices-secondary { color: #f2deff; }
+.is-sms-empty .bo-notices-secondary:hover, .is-sms-empty .bo-notices-close:hover { background: #ffffff1f; }
+.is-sms-empty .bo-notices-footer { color: #e7d6f3; border-color: #ffffff24; font-size: 11px; }
+.is-sms-empty .bo-notices-error { color: #310075; }
+.bo-notices-dialog.is-sms-empty :focus-visible, .bo-notices-trigger.is-sms-empty:focus-visible { outline-color: white; }
+.bo-notices-dialog.is-sms-empty .bo-notices-error button:focus-visible { outline-color: #310075; }
+@media (max-height: 675px) {
+  .bo-empty-pump { width: 130px; }
+  .is-sms-empty .bo-notices-header, .is-sms-empty .bo-notices-footer { padding-block: 10px; }
+  .is-sms-empty .bo-notices-actions { margin-top: 14px; }
+}

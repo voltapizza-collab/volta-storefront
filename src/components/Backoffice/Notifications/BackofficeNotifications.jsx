@@ -2,7 +2,8 @@ import { accessDestination } from '../../../auth/webSession';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useBackofficeNotifications, { mergeNotificationHistory, notificationKey } from "./useBackofficeNotifications";
-import { localizeNotification } from "./notificationContent";
+import EmptySmsPump from "./EmptySmsPump";
+import { isEmptySmsNotice, localizeNotification } from "./notificationContent";
 import { createBackofficeTranslator, normalizeBackofficeLanguage } from "../../../constants/i18n";
 import "../../../styles/BackofficeNotifications.css";
 
@@ -37,6 +38,9 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
   const archived = mergeNotificationHistory(history, notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
   const current = localizeNotification(manualOpen ? [...notifications, ...archived].find(item => notificationKey(item) === selectedKey)
     : queue.map(key => pending.find(item => notificationKey(item) === key)).find(Boolean), locale, t);
+  const emptySms = isEmptySmsNotice(current);
+  const emptyBalance = notifications.some(isEmptySmsNotice);
+  const emptyLabel = "0 " + t("notices.smsAvailable");
   const open = Boolean(current) || manualOpen;
   const pendingCount = pending.length;
   const unreadCount = pending.filter(item => !item.requiresAction).length;
@@ -126,15 +130,15 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
 
   return (
     <>
-      <button type="button" ref={triggerRef} className="bo-notices-trigger" onClick={openNotices} aria-haspopup="dialog"
-        aria-label={`${t("notices.title")}${pendingCount ? `: ${t("notices.pending", { count: pendingCount })}` : ""}${error ? `. ${t("notices.checkFailed")}` : ""}`}>
-        <NoticeIcon />
-        <span>{t("notices.title")}<small>{t(error ? "notices.checkFailed" : loading ? "notices.checking" : pendingCount ? "notices.somethingNew" : updatesUnavailable ? "notices.updatesPending" : "notices.upToDate")}</small></span>
+      <button type="button" ref={triggerRef} className={emptyBalance ? "bo-notices-trigger is-sms-empty" : "bo-notices-trigger"} onClick={openNotices} aria-haspopup="dialog"
+        aria-label={`${t("notices.title")}${pendingCount ? `: ${t("notices.pending", { count: pendingCount })}` : ""}${emptyBalance ? ". " + emptyLabel : ""}${error ? `. ${t("notices.checkFailed")}` : ""}`}>
+        <NoticeIcon sms={emptyBalance} />
+        <span>{t("notices.title")}<small>{emptyBalance && !error ? emptyLabel : t(error ? "notices.checkFailed" : loading ? "notices.checking" : pendingCount ? "notices.somethingNew" : updatesUnavailable ? "notices.updatesPending" : "notices.upToDate")}</small></span>
         {(pendingCount > 0 || error) && <strong className="bo-notices-count">{error ? "!" : pendingCount}</strong>}
       </button>
 
       {createPortal(
-        <dialog ref={dialogRef} className="bo-notices-dialog" lang={locale} aria-labelledby="bo-notice-title" aria-describedby="bo-notice-message"
+        <dialog ref={dialogRef} className={emptySms ? "bo-notices-dialog is-sms-empty" : "bo-notices-dialog"} lang={locale} aria-labelledby={emptySms ? "bo-empty-sms-count bo-notice-title" : "bo-notice-title"} aria-describedby="bo-notice-message"
           onKeyDown={keepFocusInDialog}
           onCancel={(event) => { event.preventDefault(); close(); }}>
           <div className="bo-notices-header">
@@ -162,9 +166,20 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
               </ul>
               {archived.length === 0 && <p className="bo-notices-list-empty">{t('notices.historyEmpty')}</p>}
             </> : current ? <>
-              <div className="bo-notices-eyebrow"><span className={`bo-notices-dot is-${current.severity}`} />{t(["critical", "urgent", "warning", "info"].includes(current.severity) ? `notices.${current.severity}` : "notices.important")}</div>
-              <div className="bo-notices-symbol"><NoticeIcon sms={current.category === "sms"} /></div>
-              {current.category === "sms" && <div className="bo-notices-balance"><strong>{new Intl.NumberFormat(locale).format(current.remaining)}</strong><span>{t("notices.smsAvailable")}</span></div>}
+              {emptySms ? <>
+                <EmptySmsPump />
+                <div className="bo-empty-count" id="bo-empty-sms-count" role="alert">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M8.3 3a2 2 0 0 1 3.4 0l7 12a2 2 0 0 1-1.7 3H3a2 2 0 0 1-1.7-3Z" fill="currentColor" />
+                    <path d="M10 7v4m0 3v.2" stroke="#ffbac1" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  {emptyLabel}
+                </div>
+              </> : <>
+                <div className="bo-notices-eyebrow"><span className={`bo-notices-dot is-${current.severity}`} />{t(["critical", "urgent", "warning", "info"].includes(current.severity) ? `notices.${current.severity}` : "notices.important")}</div>
+                <div className="bo-notices-symbol"><NoticeIcon sms={current.category === "sms"} /></div>
+                {current.category === "sms" && <div className="bo-notices-balance"><strong>{new Intl.NumberFormat(locale).format(current.remaining)}</strong><span>{t("notices.smsAvailable")}</span></div>}
+              </>}
               <h2 id="bo-notice-title">{current.title}</h2>
               <p id="bo-notice-message">{current.message}</p>
               {current.detail && <p className="bo-notices-detail">{current.detail}</p>}

@@ -11,6 +11,9 @@ export function notificationFromSmsBalance(balance) {
   };
 }
 
+export const isEmptySmsNotice = notice =>
+  notice?.id === "sms-balance" && notice.category === "sms" && notice.remaining === 0;
+
 export function localizeNotification(notice, language, t) {
   if (!notice) return null;
   if (notice.category === "sms" && notice.id === "sms-balance") {
@@ -21,7 +24,7 @@ export function localizeNotification(notice, language, t) {
         count: new Intl.NumberFormat(language).format(remaining),
       }),
       message: t(remaining === 0 ? "notices.smsEmptyMessage" : remaining <= 10 ? "notices.smsUrgentMessage" : "notices.smsLowMessage"),
-      detail: t("notices.smsDetail"),
+      detail: remaining === 0 ? null : t("notices.smsDetail"),
       action: { ...notice.action, label: t("notices.recharge") },
     };
   }

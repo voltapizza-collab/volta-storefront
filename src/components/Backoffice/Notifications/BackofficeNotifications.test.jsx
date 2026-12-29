@@ -84,7 +84,7 @@ test("escalation interrupts again, recovery removes the alert, and a later drop 
   expect(within(dialog()).getByRole("heading").textContent).toBe("Te quedan 10 mensajes");
   fireEvent.click(screen.getByRole("button", { name: "Cerrar avisos" }));
   respond([sms(0)]); await tick();
-  expect(within(dialog()).getByRole("heading").textContent).toBe("Te has quedado sin mensajes");
+  expect(within(dialog()).getByRole("heading").textContent).toBe("¡Nos quedamos sin gasolina!");
   respond([]); await tick(); expect(dialog()).toBeNull();
   expect(screen.getByRole("button", { name: "Avisos" })).not.toBeNull();
   respond([sms()]); await tick(); expect(dialog()).not.toBeNull();
@@ -312,8 +312,8 @@ test("all selector languages translate the whole notification UI and SMS singula
 test("changing the selected language translates live without refetching, dismissing, or resetting read state", async () => {
   respond([sms(0)]);
   const view = render(<BackofficeNotifications partnerId={7} language="en" />); await flush();
-  expect(screen.getByRole("button", { name: "Notifications: 1 pending" })).not.toBeNull();
-  expect(within(dialog()).getByRole("heading").textContent).toBe("You've run out of messages");
+  expect(screen.getByRole("button", { name: "Notifications: 1 pending. 0 SMS available" })).not.toBeNull();
+  expect(within(dialog()).getByRole("heading").textContent).toBe("We’re out of fuel!");
   expect(within(dialog()).getByRole("link", { name: /Top up now/ })).not.toBeNull();
   expect(dialog().getAttribute("lang")).toBe("en");
   for (const { code } of BACKOFFICE_LANGUAGES) {
@@ -353,11 +353,11 @@ test("a missing feed still shows the live exhausted SMS balance and recovers whe
     ? Promise.reject({ response: { status: 404, data: "Cannot GET /api/backoffice-notifications/7" } })
     : Promise.resolve({ data: { ok: true, balance: { smsCredits: 0, smsLowBalanceThreshold: 50 } } }));
   render(<BackofficeNotifications partnerId={7} language="en" />); await flush();
-  expect(within(dialog()).getByRole("heading").textContent).toBe("You've run out of messages");
+  expect(within(dialog()).getByRole("heading").textContent).toBe("We’re out of fuel!");
   expect(within(dialog()).getByRole("link", { name: /Top up now/ })).not.toBeNull();
   expect(within(dialog()).getByText(/Balance updated/)).not.toBeNull();
   expect(api.get).toHaveBeenCalledWith("/api/sms-credits/7", expect.any(Object));
-  expect(screen.getByRole("button", { name: "Notifications: 1 pending" })).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Notifications: 1 pending. 0 SMS available" })).not.toBeNull();
   api.get.mockImplementation((url) => url.includes("backoffice-notifications")
     ? Promise.reject({ response: { status: 404 } })
     : Promise.resolve({ data: { ok: true, balance: { smsCredits: 150, smsLowBalanceThreshold: 50 } } }));
@@ -391,4 +391,41 @@ test("wallet fallback honors the same warning and urgent boundaries as the backe
   expect(notificationFromSmsBalance({ smsCredits: 10, smsLowBalanceThreshold: 0 }).revision).toBe("urgent");
   expect(notificationFromSmsBalance({ smsCredits: 75, smsLowBalanceThreshold: 80 }).revision).toBe("warning");
   expect(() => notificationFromSmsBalance({})).toThrow();
+});
+
+test("empty SMS credits have a distinct alert until recharged and leave other notices unchanged", async () => {
+  const onNavigate = jest.fn();
+  respond([sms(1), news]);
+  render(<BackofficeNotifications partnerId={7} onNavigate={onNavigate} />);
+  await flush();
+  expect(dialog().querySelector(".bo-empty-pump")).toBeNull();
+  expect(within(dialog()).getByRole("heading").textContent).toBe("Te queda 1 mensaje");
+  respond([sms(0), news]);
+  await tick();
+  expect(dialog().classList.contains("is-sms-empty")).toBe(true);
+  expect(within(dialog()).getByRole("alert").textContent).toBe("0 SMS disponibles");
+  expect(dialog().querySelector(".bo-empty-pump")).not.toBeNull();
+  expect(within(dialog()).getByText(/Tus tiendas no pueden enviar SMS/)).not.toBeNull();
+  fireEvent.click(within(dialog()).getByRole("button", {name:"Recordármelo al volver"}));
+  expect(within(dialog()).getByRole("heading").textContent).toBe(news.title);
+  expect(dialog().classList.contains("is-sms-empty")).toBe(false);
+  fireEvent.click(screen.getByRole("button", {name:"Cerrar avisos"}));
+  const trigger = screen.getByRole("button", {name:/Avisos: 2 pendientes. 0 SMS disponibles/});
+  expect(trigger.classList.contains("is-sms-empty")).toBe(true);
+  fireEvent.click(trigger);
+  fireEvent.click(within(dialog()).getByRole("link",{name:/Recargar ahora/}));
+  expect(onNavigate).toHaveBeenCalledWith("sms-credits");
+  expect(localStorage.getItem("volta_backoffice_notices_read_v1:7")).toBeNull();
+  respond([news]);
+  fireEvent(window, new Event("volta:sms-balance-changed")); await flush();
+  expect(trigger.classList.contains("is-sms-empty")).toBe(false);
+  expect(trigger.textContent).not.toContain("0 SMS");
+});
+
+test("critical announcements unrelated to SMS keep the usual design", async () => {
+  respond([{...news, severity:"critical", remaining:0}]);
+  render(<BackofficeNotifications partnerId={7} />);
+  await flush();
+  expect(dialog().querySelector(".bo-empty-pump")).toBeNull();
+  expect(within(dialog()).getByRole("heading").textContent).toBe(news.title);
 });

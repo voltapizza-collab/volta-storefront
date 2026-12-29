@@ -127,6 +127,10 @@
   .sf-giftArt { width: 21px; }
   .sf-giftCompact strong { font-size: 11px; letter-spacing: -.25px; }
 }
+@container (max-width: 205px) {
+  .sf-giftHeadline[data-long="true"] .sf-giftAt { display: none; }
+  .sf-giftHeadline[data-long="true"] .sf-giftShort { display: inline; }
+}
 @container (max-width: 133px) {
   .sf-giftAt { display: none; }
   .sf-giftShort { display: inline; }

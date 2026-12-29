@@ -187,6 +187,8 @@ export const storefrontCopy = {
   "¡Llévate un regalo!": ["Get a free gift!","Ricevi un regalo!","Un cadeau à gagner !","Receba uma oferta!"],
   "{} gratis desde {}": ["{} free when you spend {}","{} in omaggio da {}","{} offert dès {}","{} grátis a partir de {}"],
   "Fin en {}": ["Ends in {}","Scade tra {}","Fin dans {}","Fim em {}"],
+  "{} · Regalo a las {}": ["{} · Gift at {}","{} · Regalo alle {}","{} · Cadeau à {}","{} · Oferta às {}"],
+  "{} · Regalo": ["{} · Gift","{} · Regalo","{} · Cadeau","{} · Oferta"],
   "Hoy, regalo": ["Gift today","Oggi regalo","Cadeau à","Hoje, oferta"],
   "Hoy, regalo a las": ["Gift today at","Oggi regalo alle","Cadeau du jour à","Hoje, oferta às"],
   "{} h": ["{}:00","{}:00","{} h","{} h"],

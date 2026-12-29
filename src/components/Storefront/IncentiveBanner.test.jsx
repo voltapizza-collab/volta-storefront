@@ -52,3 +52,18 @@ test.each(["mobile", "desktop"])("%s retains the exact scheduled minute on one h
   expect(container.querySelectorAll(".sf-giftHeadline")).toHaveLength(1);
   expect(container.querySelector(".sf-giftClock")).toBeNull();
 });
+
+test.each([
+  ["2026-12-29T22:59:59Z", "Mañana"],
+  ["2026-12-29T23:00:00Z", "Hoy"],
+  ["2026-12-28T19:00:00Z", "Miércoles"],
+  ["2026-12-20T19:00:00Z", "30 dic"],
+])("a shop in Madrid shows the actual start on the correct day at %s", (now, label) => {
+  const scheduledAt = "2026-12-30T20:35:00Z";
+  const upcoming = { scheduledAt, timeZone: "Europe/Madrid", windowStart: 1200,
+    startsInMs: Date.parse(scheduledAt) - Date.parse(now) };
+  const {container} = render(<IncentiveBanner placement="mobile" upcoming={upcoming} />);
+  expect(screen.getByRole("button").getAttribute("aria-label")).toContain(label);
+  expect(container.querySelector("time")).toHaveTextContent("21:35");
+  expect(container.querySelector("time")).toHaveAttribute("datetime", scheduledAt);
+});

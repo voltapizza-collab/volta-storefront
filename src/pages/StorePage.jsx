@@ -32,7 +32,7 @@ import "../styles/Storefront.css";
 import "../styles/CatalogLayout.css";
 import "../styles/CatalogDesktop.css";
 import "../styles/StorefrontDark.css";
-import IncentiveBanner from "../components/Storefront/IncentiveBanner";
+import IncentiveBanner, { giftSchedule } from "../components/Storefront/IncentiveBanner";
 import { STOREFRONT_MODE_THEMES } from "../constants/storefrontModes";
 import DeliveryMethodSelector from "../components/Storefront/DeliveryMethodSelector";
 import { StoreAvailabilityNotice, refreshAtServiceClose, serviceClosingLabel } from "../components/Storefront/StoreAvailabilityNotice";
@@ -1547,6 +1547,10 @@ const getIncentiveWindowTimeLeftMs = (incentive, nowMs) => {
 
 const getActiveIncentiveTimeLeftMs = (incentive, nowMs) => {
   if (!incentive) return null;
+  if (incentive.endsInMs === null) return null;
+  if (Number.isFinite(incentive.endsInMs)) {
+    return Math.max(0, incentive.fetchedAtMs + incentive.endsInMs - nowMs);
+  }
 
   const candidates = [];
   if (incentive.endsAt) {
@@ -2441,15 +2445,19 @@ function StorefrontSession() {
   const [boostSettings, setBoostSettings] = useState(DEFAULT_BOOST_SETTINGS);
   const [incentiveSnapshot, setActiveIncentive] = useState(null);
   const incentiveRewardPizza = rewardProduct(menu, incentiveSnapshot);
-  const activeIncentive = incentiveRewardPizza && !isClearanceLine(incentiveRewardPizza) ? incentiveSnapshot : null;
+  const [incentiveNowMs, setIncentiveNowMs] = useState(() => Date.now());
+  const activeTimeLeft = useMemo(
+    () => getActiveIncentiveTimeLeftMs(incentiveSnapshot, incentiveNowMs),
+    [incentiveSnapshot, incentiveNowMs]
+  );
+  const activeIncentive = activeTimeLeft !== 0 && incentiveRewardPizza && !isClearanceLine(incentiveRewardPizza) ? incentiveSnapshot : null;
   const [nextSnapshot, setNextIncentive] = useState(null);
-  const nextIncentive = rewardProduct(menu, nextSnapshot) ? nextSnapshot : null;
+  const nextIncentive = (rewardProduct(menu, nextSnapshot) || rewardProduct(upcoming, nextSnapshot)) ? nextSnapshot : null;
   const nextRewardName = rewardTitle(nextIncentive?.rewardPizza?.name, nextIncentive?.rewardVariant);
   const cartReward = cart.find(isIncentiveRewardCartLine);
   const pendingReward = cartReward && !matchesReward(cartReward, activeIncentive);
   const [storeAverageTicket, setStoreAverageTicket] = useState(0);
   const [now, setNow] = useState(() => new Date());
-  const [incentiveNowMs, setIncentiveNowMs] = useState(() => Date.now());
   const [flippedId, setFlippedId] = useState(null);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [gridIncentiveOpen, setGridIncentiveOpen] = useState(false);
@@ -2514,7 +2522,9 @@ function StorefrontSession() {
     return () => window.clearTimeout(timer);
   }, [partnerSlug, storeSlug]);
 
-  const fetchIncentiveSnapshot = useCallback(async (partnerIdValue) => {
+  const incentiveRequest = useRef(0);
+  const fetchIncentiveSnapshot = useCallback(async (partnerIdValue, storeId) => {
+    const request = ++incentiveRequest.current;
     const partnerId = Number(partnerIdValue);
 
     if (!partnerId) {
@@ -2524,20 +2534,18 @@ function StorefrontSession() {
     }
 
     try {
-      const data = await api.get(`/api/incentives/active/one?partnerId=${partnerId}`);
-      setActiveIncentive(data?.active || null);
-      setNextIncentive(
-        data?.next
-          ? {
-              ...data.next,
-              fetchedAtMs: Date.now(),
-            }
-          : null
-      );
+      const branch = storeId ? "&storeId=" + storeId : "";
+      const data = await api.get("/api/incentives/active/one?partnerId=" + partnerId + branch);
+      if (request !== incentiveRequest.current) return;
+      const fetchedAtMs = Date.now();
+      setIncentiveNowMs(fetchedAtMs);
+      setActiveIncentive(data?.active ? { ...data.active, fetchedAtMs } : null);
+      setNextIncentive(data?.next ? { ...data.next, fetchedAtMs } : null);
     } catch (incentiveErr) {
       console.error(incentiveErr);
+      if (request !== incentiveRequest.current) return;
       setActiveIncentive(null);
-      setNextIncentive(null);
+      setNextIncentive(previous => previous?.scheduledAt && getNextIncentiveStartsInMs(previous, Date.now()) > 0 ? previous : null);
     }
   }, []);
 
@@ -2590,7 +2598,7 @@ function StorefrontSession() {
           setPartner(partnerData || null);
           setActiveIncentive(null);
           setNextIncentive(null);
-          await fetchIncentiveSnapshot(partnerData?.id);
+          await fetchIncentiveSnapshot(partnerData?.id, menuData?.store?.id);
         }
 
       } catch (err) {
@@ -2636,13 +2644,13 @@ function StorefrontSession() {
     if (!partner?.id) return undefined;
 
     const intervalId = window.setInterval(() => {
-      fetchIncentiveSnapshot(partner.id);
+      fetchIncentiveSnapshot(partner.id, store?.id);
     }, 20000);
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [fetchIncentiveSnapshot, partner?.id]);
+  }, [fetchIncentiveSnapshot, partner?.id, store?.id]);
 
   useEffect(() => {
     if (!partner?.id || !store?.id) return undefined;
@@ -5202,13 +5210,14 @@ function StorefrontSession() {
     if (!incentiveRewardPizza) return 0;
     return priceForSize(incentiveRewardPizza.priceBySize, incentiveRewardSize);
   }, [incentiveRewardPizza, incentiveRewardSize]);
-  const activeIncentiveTimeLeftMs = useMemo(
-    () => getActiveIncentiveTimeLeftMs(activeIncentive, incentiveNowMs),
-    [activeIncentive, incentiveNowMs]
-  );
+  const activeIncentiveTimeLeftMs = activeIncentive ? activeTimeLeft : null;
   const nextIncentiveStartsInMs = useMemo(
     () => getNextIncentiveStartsInMs(nextIncentive, incentiveNowMs),
     [nextIncentive, incentiveNowMs]
+  );
+  const schedule = useMemo(
+    () => activeIncentive ? null : giftSchedule(nextIncentive, nextIncentiveStartsInMs),
+    [activeIncentive, nextIncentive, nextIncentiveStartsInMs]
   );
   const incentiveCounterLabel = activeIncentive
     ? activeIncentiveTimeLeftMs == null
@@ -5217,7 +5226,7 @@ function StorefrontSession() {
     : nextIncentiveStartsInMs == null
     ? sfText("Sin horario")
     : sfText("Disponible en {}", formatDurationMs(nextIncentiveStartsInMs));
-  const hasGridIncentiveBanner = Boolean(displayedIncentive && incentiveTarget > 0 && activeIncentiveTimeLeftMs !== 0);
+  const hasGridIncentiveBanner = Boolean(displayedIncentive && incentiveTarget > 0);
   const gridIncentiveRemainingLabel = formatMoney(incentiveRemaining, currency);
   const gridIncentiveTargetLabel = formatMoney(incentiveTarget, currency);
   const gridIncentiveCurrentLabel = formatMoney(cartProductSubtotal, currency);
@@ -5236,6 +5245,7 @@ function StorefrontSession() {
       product={activeIncentive ? incentiveRewardTitle : nextRewardName}
       threshold={gridIncentiveTargetLabel}
       detail={activeIncentive && cartProductSubtotal > 0 ? incentiveRewardLabel : giftOffer}
+      schedule={schedule}
       upcoming={activeIncentive ? null : nextIncentive}
       countdown={incentiveCounterLabel}
       deadline={activeIncentiveTimeLeftMs == null ? null : incentiveNowMs + activeIncentiveTimeLeftMs}
@@ -5248,8 +5258,8 @@ function StorefrontSession() {
   useEffect(() => {
     if (!partner?.id) return undefined;
 
-    const currentCountdown = activeIncentive
-      ? activeIncentiveTimeLeftMs
+    const currentCountdown = incentiveSnapshot
+      ? activeTimeLeft
       : nextIncentiveStartsInMs;
 
     if (currentCountdown == null) return undefined;
@@ -5262,17 +5272,18 @@ function StorefrontSession() {
     if (incentiveZeroRefreshRef.current) return undefined;
     incentiveZeroRefreshRef.current = true;
 
-    fetchIncentiveSnapshot(partner.id);
+    fetchIncentiveSnapshot(partner.id, store?.id);
     const retryId = window.setTimeout(() => {
-      fetchIncentiveSnapshot(partner.id);
+      fetchIncentiveSnapshot(partner.id, store?.id);
     }, 2000);
 
     return () => {
       window.clearTimeout(retryId);
     };
   }, [
-    activeIncentive,
-    activeIncentiveTimeLeftMs,
+    incentiveSnapshot,
+    activeTimeLeft,
+    store?.id,
     fetchIncentiveSnapshot,
     nextIncentiveStartsInMs,
     partner?.id,
@@ -8522,7 +8533,7 @@ function StorefrontSession() {
         open={gridIncentiveOpen}
         onClose={() => setGridIncentiveOpen(false)}
         active={Boolean(activeIncentive)}
-        title={giftHeadline}
+        title={schedule?.title || giftHeadline}
         unlocked={Boolean(incentiveUnlocked)}
         remainingLabel={gridIncentiveRemainingLabel}
         targetLabel={gridIncentiveTargetLabel}

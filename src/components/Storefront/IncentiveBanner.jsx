@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { sfText } from "../../utils/storefrontLocale";
+import { sfText, storefrontLocale } from "../../utils/storefrontLocale";
 import "../../styles/IncentiveBanner.css";
 
 // A dated campaign can start outside today's recurring window.
@@ -12,14 +12,51 @@ function startTime(offer) {
   return pad(Math.floor(start / 60)) + ":" + pad(start % 60);
 }
 
-function GiftHeadline({ time }) {
+// Use the shop's calendar even if the customer's clock or time zone differs.
+export function giftSchedule(offer, remaining = offer?.startsInMs) {
+  if (!offer) return null;
+  let time, day, shortDay;
+  const instant = Date.parse(offer.scheduledAt);
+  if (Number.isFinite(instant) && Number.isFinite(remaining)) {
+    const timeZone = offer.timeZone || "Europe/Madrid";
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric",
+    });
+    const parts = ms => Object.fromEntries(clock.formatToParts(ms).map(p => [p.type, p.value]));
+    const date = p => Date.UTC(p.year, p.month - 1, p.day);
+    const start = parts(instant);
+    const days = (date(start) - date(parts(instant - remaining))) / 86400000;
+    time = start.hour + ":" + start.minute;
+    if (days === 1) day = shortDay = sfText("Mañana");
+    if (days > 1) {
+      const format = options => new Intl.DateTimeFormat(storefrontLocale, { timeZone, ...options }).format(instant);
+      const label = format(days < 7 ? { weekday: "long" } : { weekday: "short", day: "numeric", month: "short" });
+      day = label.charAt(0).toUpperCase() + label.slice(1);
+      shortDay = days < 7 ? day : format({ day: "numeric", month: "short" });
+    }
+  } else {
+    time = startTime(offer);
+  }
+  if (!time) return null;
+  return {
+    time, dateTime: offer.scheduledAt || time,
+    title: day ? sfText("{} · Regalo a las {}", day, time) : sfText("Hoy, regalo a las {}", time),
+    prefix: day ? sfText("{} · Regalo", day) : sfText("Hoy, regalo a las"),
+    compact: day ? shortDay + " ·" : sfText("Hoy, regalo"),
+    longLabel: day?.length > 9,
+  };
+}
+
+function GiftHeadline({ schedule }) {
+  const { time, dateTime, prefix, compact, longLabel } = schedule;
   const [hours, minutes] = time.split(":");
   const label = minutes === "00" ? sfText("{} h", hours) : time;
   return (
-    <strong className="sf-giftHeadline">
-      <span className="sf-giftShort">{sfText("Hoy, regalo")} </span>
-      <span className="sf-giftAt">{sfText("Hoy, regalo a las")} </span>
-      <time dateTime={time}>{label}</time>
+    <strong className="sf-giftHeadline" data-long={longLabel}>
+      <span className="sf-giftShort">{compact} </span>
+      <span className="sf-giftAt">{prefix} </span>
+      <time dateTime={dateTime}>{label}</time>
     </strong>
   );
 }
@@ -69,12 +106,11 @@ function IncentiveClock({ deadline }) {
 
 export default function IncentiveBanner({
   placement, headline, product, threshold, detail, upcoming, countdown,
-  deadline, progress, unlocked, inCart, onOpen,
+  deadline, progress, unlocked, inCart, onOpen, schedule = giftSchedule(upcoming),
 }) {
   const percent = Math.min(99, Math.max(0, Math.floor(progress * 100)));
   const phase = upcoming ? "soon" : unlocked ? "won" : "active";
-  const time = upcoming && startTime(upcoming);
-  const title = time ? sfText("Hoy, regalo a las {}", time) : headline;
+  const title = schedule?.title || headline;
   const compactHeadline = inCart ? sfText("¡En tu carrito!") : unlocked ? sfText("¡Ya es tuyo!") : headline;
   const clock = deadline != null && <IncentiveClock deadline={deadline} />;
   const track = phase === "active" && progress > 0 && (
@@ -84,12 +120,12 @@ export default function IncentiveBanner({
   );
   return (
     <button type="button" className={"sf-giftBanner sf-catalogIncentive--" + placement}
-      aria-label={[title, !time && (upcoming || clock) && countdown, detail, track && percent + "%"].filter(Boolean).join(" · ")}
+      aria-label={[title, !schedule && (upcoming || clock) && countdown, detail, track && percent + "%"].filter(Boolean).join(" · ")}
       data-phase={phase} aria-haspopup="dialog" onClick={onOpen}>
       <Gift inCart={inCart} />
       {placement === "mobile" ? (
         <span className="sf-giftCompact">
-          {time ? <GiftHeadline time={time} /> : clock || <strong>{compactHeadline}</strong>}
+          {schedule ? <GiftHeadline schedule={schedule} /> : clock || <strong>{compactHeadline}</strong>}
           <span className="sf-giftProduct">{product}</span>
           {clock && (track || unlocked) ? <strong>{compactHeadline}</strong>
             : !track && !unlocked && <span>{sfText("Gratis desde {}", threshold)}</span>}
@@ -98,8 +134,8 @@ export default function IncentiveBanner({
       ) : (
         <span className="sf-giftCopy">
           <span className="sf-giftLead">
-            {time ? <GiftHeadline time={time} /> : <strong>{headline}</strong>}
-            {upcoming && !time && <span className="sf-giftTime">
+            {schedule ? <GiftHeadline schedule={schedule} /> : <strong>{headline}</strong>}
+            {upcoming && !schedule && <span className="sf-giftTime">
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <circle cx="8" cy="8" r="6.5"/><path d="M8 4v4l3 2"/>
               </svg>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createBackofficeTranslator } from "../../../constants/i18n";
+import { hasSingleRewardSize } from "../../../utils/incentiveReward";
 import api from "../../../setupAxios";
 import "../../../styles/CouponsModule.css";
 
@@ -52,12 +54,45 @@ const minutesToTime = (value) => {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
+function validityStatus(incentive, now) {
+  if (incentive.endsAt && Date.parse(incentive.endsAt) <= now) return "expired";
+  if (!incentive.active) return "draft";
+  if (incentive.startsAt && Date.parse(incentive.startsAt) > now) return "scheduled";
+  return "current";
+}
+
+// Wake at the next validity boundary, including when a sleeping tab is restored.
+function useValidityClock(incentives) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    let timer;
+    function refresh() {
+      clearTimeout(timer);
+      const time = Date.now();
+      setNow(time);
+      let next = Infinity;
+      for (const { startsAt, endsAt } of incentives) {
+        for (const date of [startsAt, endsAt]) {
+          const at = Date.parse(date);
+          if (at > time && at < next) next = at;
+        }
+      }
+      if (Number.isFinite(next)) timer = setTimeout(refresh, Math.min(next - time, 86400000));
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [incentives]);
+  return now;
+}
+
 const getHourRange = (incentives) => {
   const hours = new Set();
 
   incentives.forEach((incentive) => {
-    if (!incentive.active) return;
-
     if (incentive.windowStart == null || incentive.windowEnd == null) {
       for (let hour = 0; hour < 24; hour += 1) hours.add(hour);
       return;
@@ -92,7 +127,11 @@ const isCellInWindow = (incentive, hour) => {
   return cellEnd > incentive.windowStart || cellStart < incentive.windowEnd;
 };
 
-export default function IncentivesPanel({ partnerId, startCreating = false }) {
+export default function IncentivesPanel({ partnerId, startCreating = false, language = "es" }) {
+  const t = createBackofficeTranslator(language);
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(language === "en" ? "en-GB" : language, {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }), [language]);
   const [incentives, setIncentives] = useState([]);
   const [pizzas, setPizzas] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -141,12 +180,16 @@ export default function IncentivesPanel({ partnerId, startCreating = false }) {
     loadAll();
   }, [loadAll]);
 
-  const hours = useMemo(() => getHourRange(incentives), [incentives]);
+  const now = useValidityClock(incentives);
+  const rows = useMemo(() => incentives.map(incentive => ({
+    ...incentive, status: validityStatus(incentive, now),
+  })), [incentives, now]);
+  const currentOffers = useMemo(() => rows.filter(row => row.status === "current"), [rows]);
+  const hours = useMemo(() => getHourRange(currentOffers), [currentOffers]);
   const activeDays = useMemo(() => {
     const days = new Set();
 
-    incentives.forEach((incentive) => {
-      if (!incentive.active) return;
+    currentOffers.forEach((incentive) => {
       const incentiveDays = Array.isArray(incentive.daysActive) && incentive.daysActive.length
         ? incentive.daysActive
         : DAYS.map((day) => day.value);
@@ -156,11 +199,10 @@ export default function IncentivesPanel({ partnerId, startCreating = false }) {
 
     const ordered = DAYS.map((day) => day.value).filter((day) => days.has(day));
     return ordered.length ? ordered : DAYS.map((day) => day.value);
-  }, [incentives]);
+  }, [currentOffers]);
 
   const activeCell = (hour, day) => {
-    const match = incentives.find((incentive) => {
-      if (!incentive.active) return false;
+    const match = currentOffers.find((incentive) => {
       const days = Array.isArray(incentive.daysActive) && incentive.daysActive.length
         ? incentive.daysActive
         : DAYS.map((item) => item.value);
@@ -334,33 +376,40 @@ export default function IncentivesPanel({ partnerId, startCreating = false }) {
             <div className="cp-stateCard">Elige «Crear incentivo» para programar tu primer regalo. Cuando lo actives, la carta mostrará el producto, el importe mínimo y el horario.</div>
           )}
 
-          {incentives.map((incentive) => (
-            <article key={incentive.id} className="cp-incentiveRow">
+          {rows.map((incentive) => (
+            <article key={incentive.id} className="cp-incentiveRow" data-status={incentive.status}>
               <div>
                 <strong>{incentive.name}</strong>
                 <span>
                   {incentive.triggerMode === "FIXED"
-                    ? `Minimo ${formatMoney(incentive.fixedAmount)}`
+                    ? `Mínimo ${formatMoney(incentive.fixedAmount)}`
                     : `${incentive.percentOverAvg}% sobre ticket medio`}
                 </span>
                 <span>Recompensa: {incentive.rewardPizza?.name || "Producto no disponible"}
-                  {incentive.rewardVariant && " · " + variantLabel(incentive.rewardVariant)}
+                  {incentive.rewardVariant && (!hasSingleRewardSize(incentive) || incentive.rewardVariant.description) &&
+                    " · " + variantLabel(incentive.rewardVariant)}
                 </span>
                 {!incentive.rewardVariant && <strong role="alert">Sin presentación válida. Edita el incentivo para poder ofrecerlo.</strong>}
                 {incentive.availabilityWarning && <strong role="alert">{incentive.availabilityWarning}</strong>}
+                <div className="cp-incentiveDates">
+                  <span>{incentive.startsAt ? <>
+                    {t("incentives.from")} <time dateTime={incentive.startsAt}>{dateFormat.format(new Date(incentive.startsAt))}</time>
+                  </> : t("incentives.noStart")}</span>
+                  <span>{incentive.endsAt ? <>
+                    {t("incentives.until")} <time dateTime={incentive.endsAt}>{dateFormat.format(new Date(incentive.endsAt))}</time>
+                  </> : t("incentives.noEnd")}</span>
+                </div>
               </div>
               <div className="cp-incentiveMeta">
-                <span className={incentive.active ? "is-active" : ""}>
-                  {incentive.active ? "Activo" : "Borrador"}
-                </span>
+                <span className={"is-" + incentive.status}>{t("incentives." + incentive.status)}</span>
                 <span>
-                  {incentive.windowStart == null
-                    ? "Todo el dia"
-                    : `${minutesToTime(incentive.windowStart)} - ${minutesToTime(incentive.windowEnd)}`}
+                  {incentive.windowStart == null && incentive.windowEnd == null
+                    ? t("incentives.allDay")
+                    : [minutesToTime(incentive.windowStart ?? 0), minutesToTime(incentive.windowEnd ?? 1440)].join(" – ")}
                 </span>
               </div>
               <div className="cp-rowActions">
-                <button type="button" disabled={incentive.active || !incentive.rewardVariant} onClick={() => activate(incentive.id)}>
+                <button type="button" disabled={incentive.status !== "draft" || !incentive.rewardVariant} onClick={() => activate(incentive.id)}>
                   Activar
                 </button>
                 <button type="button" onClick={() => openEdit(incentive)}>

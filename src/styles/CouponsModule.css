@@ -1234,6 +1234,20 @@
   gap: 16px;
 }
 
+.cp-incentivesLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cp-incentivesLayout > .cp-card {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .cp-incentivesLayout > .cp-card { padding: 12px; }
+  .cp-incentiveRow .cp-rowActions { gap: 5px; }
+  .cp-incentiveRow .cp-rowActions button { padding: 9px 7px; }
+}
+
 .cp-incentivesHeader {
   display: flex;
   justify-content: space-between;
@@ -1275,9 +1289,88 @@
   background: rgba(59, 0, 139, 0.07);
 }
 
-.cp-incentiveMeta span.is-active {
+.cp-incentivesList {
+  margin-top: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.cp-incentiveRow .cp-rowActions {
+  flex-wrap: wrap;
+}
+
+.cp-incentiveRow > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cp-incentiveDates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-incentiveDates span {
+  font-weight: 600;
+  color: #665a78;
+}
+
+.cp-incentiveDates time {
+  font-weight: 750;
+  color: #332246;
+  white-space: nowrap;
+}
+
+.cp-incentiveRow[data-status="expired"] {
+  border-color: #efbcbc;
+  background: #fffafa;
+}
+
+.cp-incentiveRow[data-status="expired"] time,
+.cp-incentiveMeta span.is-expired {
+  color: #a12034;
+}
+
+.cp-incentiveMeta span.is-expired {
+  background: #ffe1e6;
+}
+
+.cp-incentiveMeta span.is-scheduled {
+  background: #e5eeff;
+  color: #214f98;
+}
+
+.cp-incentiveMeta span:first-child::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 0.1em;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cp-incentiveMeta span.is-current {
   background: rgba(46, 125, 50, 0.12);
   color: #1f6a2c;
+}
+
+@container (max-width: 760px) {
+  .cp-incentiveRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp-incentiveMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    grid-row: 1;
+  }
 }
 
 .cp-incentiveScheduleWrap {
@@ -1457,10 +1550,6 @@
   }
 
   .cp-promoBagRow {
-    grid-template-columns: 1fr;
-  }
-
-  .cp-incentiveRow {
     grid-template-columns: 1fr;
   }
 

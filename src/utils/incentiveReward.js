@@ -8,6 +8,10 @@ export function rewardProduct(menu, offer) {
     availableSizes(item).includes(variant.size) && !item.directDiscount?.isClearance) || null;
 }
 
+// The sole size code is still required for fulfilment, but adds no choice to the offer.
+export const hasSingleRewardSize = offer =>
+  offer?.rewardPizza?.selectSize?.length === 1 && offer.rewardPizza.selectSize[0] === offer.rewardVariant?.size;
+
 export const rewardTitle = (name, variant) =>
   [name, variant?.description || variant?.size].filter(Boolean).join(' — ');
 

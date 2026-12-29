@@ -2648,3 +2648,22 @@
 .bo-accountResponsibility { margin-top: 24px; max-width: 660px; }
 .bo-rememberDevice { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .bo-rememberDevice input { width: 18px; height: 18px; flex: 0 0 auto; }
+
+.bo-incentiveMenu { display: none; }
+@media (max-width: 720px) {
+  .bo-container[data-incentives] { flex-direction: column; height: 100dvh; }
+  .bo-incentiveMenu {
+    display: block;
+    flex-shrink: 0;
+    padding: 12px 18px;
+    background: var(--brand-1);
+    color: white;
+    font: 800 15px/1.35 Arial, sans-serif;
+    text-align: left;
+    border: 0;
+  }
+  .bo-container[data-incentives="menu"] .bo-sidebar { width: auto; flex: 1; }
+  .bo-container[data-incentives="panel"] .bo-sidebar,
+  .bo-container[data-incentives="menu"] .bo-main { display: none; }
+  .bo-container[data-incentives] .bo-workspace { padding: 12px; }
+}

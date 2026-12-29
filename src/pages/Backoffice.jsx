@@ -85,6 +85,7 @@ export default function Backoffice() {
   const [smsFocusRequest, setSmsFocusRequest] = useState(initialNoticeTarget === "sms-credits" ? 1 : 0);
   const [language, setLanguage] = useState(getInitialBackofficeLanguage);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [incentiveMenuOpen, setIncentiveMenuOpen] = useState(false);
   const [activeModule, setActiveModule] = useState(initialNoticeModule?.module || "inventory");
   const [activeModuleGroup, setActiveModuleGroup] = useState(initialNoticeModule?.group || "inventory");
   const [expandedModules, setExpandedModules] = useState({
@@ -377,6 +378,7 @@ export default function Backoffice() {
   const isOffersChannelShiftQrActive = activeModule === "offersChannelShiftQr";
   const isOffersPromosActive = activeModule === "offersPromos";
   const isOffersDirectDiscountsActive = activeModule === "offersDirectDiscounts";
+  useEffect(() => setIncentiveMenuOpen(false), [activeModule]);
   const isOffersIncentivesActive = activeModule === "offersIncentives" || activeModule === "firstGift";
   const isOffersGroupActive =
     activeModuleGroup === "offers" ||
@@ -568,7 +570,13 @@ export default function Backoffice() {
   console.log("AUTH FINAL:", auth);
 
   return (
-    <div className="bo-container">
+    <div className="bo-container" data-incentives={isOffersIncentivesActive ? (incentiveMenuOpen ? "menu" : "panel") : undefined}>
+      {isOffersIncentivesActive && (
+        <button type="button" className="bo-incentiveMenu" aria-expanded={incentiveMenuOpen}
+          onClick={() => setIncentiveMenuOpen(open => !open)}>
+          {incentiveMenuOpen ? "← " + t("nav.incentives") : "☰ " + t("nav.modules")}
+        </button>
+      )}
       <div className="bo-sidebar">
         <div className="bo-sidebarTop">
           <div className="bo-titleBar">
@@ -838,6 +846,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersIncentivesActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
+                        setIncentiveMenuOpen(false);
                         setActiveModule("offersIncentives");
                         setActiveModuleGroup("offers");
                       }}
@@ -1121,7 +1130,7 @@ export default function Backoffice() {
           )}
 
           {isOffersIncentivesActive && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "incentives"} partner={auth} direct={Boolean(offerShortcut)} initialView="incentives" startCreating={activeModule === "firstGift"} />
+            <CouponsModule key={offerShortcut || "incentives"} partner={auth} direct={Boolean(offerShortcut)} initialView="incentives" language={language} startCreating={activeModule === "firstGift"} />
           )}
 
           {activeModule === "myorders" && auth.partnerId && (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import api from '../../../setupAxios';
 import IncentivesPanel from './IncentivesPanel';
@@ -58,4 +58,42 @@ test('the first gift shortcut opens the creation form without saving a promotion
   expect(screen.getByLabelText('Nombre')).toHaveValue('');
   expect(screen.getByLabelText('Producto de recompensa')).toHaveValue('');
   expect(api.post).not.toHaveBeenCalled();
+});
+
+afterEach(() => jest.useRealTimers());
+
+test('expired enabled offers display both dates and leave the weekly agenda', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-12-29T11:00:00Z'));
+  await load({...existing, active:true, endsAt:'2026-09-30T15:22:00Z', windowStart:975, windowEnd:1259,
+    rewardPizza:{name:'Traditional Panzerotti',selectSize:['M']},rewardVariant:{size:'M',description:''}});
+  expect(screen.getByText('Caducado')).toBeInTheDocument();
+  expect(screen.getByText('Activar')).toBeDisabled();
+  expect(screen.getByText('Editar')).toBeEnabled();
+  expect(screen.getByText('Recompensa: Traditional Panzerotti')).toBeInTheDocument();
+  expect(screen.getByText('No hay horarios activos.')).toBeInTheDocument();
+  expect(screen.getByText(/30\/09\/2026/)).toHaveAttribute('datetime','2026-09-30T15:22:00Z');
+  expect(document.querySelector('time')).toHaveAttribute('datetime',existing.startsAt);
+});
+
+test('a scheduled campaign enters and leaves the agenda at the exact validity boundaries', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-12-29T11:00:00Z'));
+  await load({...existing,active:true,startsAt:'2026-12-29T11:00:02Z',endsAt:'2026-12-29T11:00:04Z',
+    windowStart:1260,windowEnd:1439,daysActive:[2]});
+  expect(screen.getByText('Programado')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).toBeNull();
+  act(()=>jest.advanceTimersByTime(2000));
+  expect(screen.getByText('Vigente')).toBeInTheDocument();
+  expect(screen.getByRole('table')).toHaveTextContent('21:00');
+  act(()=>jest.advanceTimersByTime(2000));
+  expect(screen.getByText('Caducado')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(api.patch).not.toHaveBeenCalled();
+});
+
+test.each([[false,'Borrador'],[true,'Vigente']])('unbounded dates are explicit when active=%s', async (active,label)=>{
+  await load({...existing,active,startsAt:null,endsAt:null});
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByText('Sin fecha de inicio')).toBeInTheDocument();
+  expect(screen.getByText('Sin vencimiento')).toBeInTheDocument();
+  expect(screen.getByText('Activar').disabled).toBe(active);
 });

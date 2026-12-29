@@ -46,7 +46,7 @@ function ChartArt() {
   );
 }
 
-export default function CouponsModule({ partner, initialView = "overview", startCreating = false, direct = false }) {
+export default function CouponsModule({ partner, language, initialView = "overview", startCreating = false, direct = false }) {
   const partnerId = partner?.partnerId;
   const section = sections[initialView];
   const [view, setView] = useState(direct ? "edit" : "home");
@@ -108,7 +108,7 @@ export default function CouponsModule({ partner, initialView = "overview", start
         {initialView === "channelShiftQr" && <ChannelShiftQrPanel partnerId={partnerId} />}
         {initialView === "promos" && <PromosPanel partnerId={partnerId} />}
         {initialView === "directDiscounts" && <DirectDiscountsPanel partnerId={partnerId} />}
-        {initialView === "incentives" && <IncentivesPanel partnerId={partnerId} startCreating={startCreating} />}
+        {initialView === "incentives" && <IncentivesPanel language={language} partnerId={partnerId} startCreating={startCreating} />}
       </div>}
     </section>
   );

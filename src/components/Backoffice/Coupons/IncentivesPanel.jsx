@@ -277,7 +277,7 @@ export default function IncentivesPanel({ partnerId, startCreating = false }) {
         await api.patch(`/api/incentives/${editingId}`, payload);
       } else {
         await api.post("/api/incentives", payload);
-        window.dispatchEvent(new Event("volta:gift-created"));
+        window.dispatchEvent(new Event("volta:offer-created"));
       }
 
       await loadAll();

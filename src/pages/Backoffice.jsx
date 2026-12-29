@@ -22,6 +22,7 @@ import EngineBackground from "../components/Backoffice/EngineBackground";
 import AppFooter from "../components/Layout/AppFooter";
 import AdminStoresPage from "./AdminStoresPage";
 import ReviewsModule from "../components/Backoffice/ReviewsModule";
+import { offerSetupModules } from "../components/Backoffice/Notifications/notificationContent";
 import BackofficeNotifications from "../components/Backoffice/Notifications/BackofficeNotifications";
 import api from "../setupAxios";
 import {
@@ -67,7 +68,7 @@ const getExclusiveExpandedModules = (current, openGroup = null) =>
   }, {});
 
 const noticeModules = {
-  "first-gift": { module: "firstGift", group: "offers" },
+  ...Object.fromEntries(Object.entries(offerSetupModules).map(([id, module]) => [id, { module, group: "offers" }])),
   "sms-credits": { module: "customersCommunications", group: "customers" },
   communications: { module: "customersCommunications", group: "customers" },
   settings: { module: "settings", group: "settings" },
@@ -991,7 +992,7 @@ export default function Backoffice() {
           </div>
         </div>
 
-        <BackofficeNotifications key={auth.partnerId} partnerId={auth.partnerId} language={language} onNavigate={openNoticeDestination} creatingGift={isOffersIncentivesActive} />
+        <BackofficeNotifications key={auth.partnerId} partnerId={auth.partnerId} language={language} onNavigate={openNoticeDestination} editingOffer={isOffersIncentivesActive || isOffersCreateActive || isOffersChannelShiftQrActive || isOffersPromosActive || isOffersDirectDiscountsActive} />
 
         <button
           className="bo-logoutBtn"

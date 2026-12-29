@@ -452,13 +452,32 @@ test("the first gift notice opens the form once and respects the read receipt", 
 
 test("the reminder stays out of the creation form and disappears on creation", async () => {
   respond([gift]);
-  const view = render(<BackofficeNotifications partnerId={9} creatingGift />);
+  const view = render(<BackofficeNotifications partnerId={9} editingOffer />);
   await flush();
   expect(dialog()).toBeNull();
   respond([]);
-  act(() => window.dispatchEvent(new Event("volta:gift-created")));
+  act(() => window.dispatchEvent(new Event("volta:offer-created")));
   await flush();
   view.rerender(<BackofficeNotifications partnerId={9} />);
   await flush();
   expect(dialog()).toBeNull();
+});
+
+test("one setup suggestion opens on arrival and all pending suggestions are available manually", async () => {
+  const others = ["first-coupon", "first-qr", "public-gallery", "first-promo", "first-deal"]
+    .map(id => ({ ...gift, id, title: id, action: { target: id, label: id } }));
+  respond([gift, ...others]);
+  const onNavigate = jest.fn();
+  render(<BackofficeNotifications partnerId={28} onNavigate={onNavigate} />);
+  await flush();
+  fireEvent.click(within(dialog()).getByText("Marcar como leído"));
+  await tick();
+  expect(dialog()).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Avisos: 5/ }));
+  for (const { id } of others) {
+    const link = within(dialog()).getByRole("link");
+    expect(link.getAttribute("href")).toBe("/Backoffice?section=" + id);
+    expect(dialog().querySelector(".bo-gift-engine")).not.toBeNull();
+    fireEvent.click(within(dialog()).getByText("Marcar como leído"));
+  }
 });

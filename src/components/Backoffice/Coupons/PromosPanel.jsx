@@ -479,6 +479,7 @@ export default function PromosPanel({ partnerId }) {
           headers: { "Content-Type": "multipart/form-data" },
         });
         setMessage("Promo creada.");
+        window.dispatchEvent(new Event("volta:offer-created"));
       }
 
       resetForm();

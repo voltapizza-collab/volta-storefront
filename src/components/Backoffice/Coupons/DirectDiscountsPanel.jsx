@@ -515,6 +515,7 @@ export default function DirectDiscountsPanel({ partnerId }) {
       } else {
         await api.post("/api/direct-discounts", payload);
         setMessage("Top Deal creado.");
+        window.dispatchEvent(new Event("volta:offer-created"));
       }
 
       resetForm();

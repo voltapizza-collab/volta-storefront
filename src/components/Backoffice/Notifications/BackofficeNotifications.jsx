@@ -2,14 +2,14 @@ import { accessDestination } from '../../../auth/webSession';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useBackofficeNotifications, { mergeNotificationHistory, notificationKey } from "./useBackofficeNotifications";
-import GiftEngine from "./GiftEngine";
+import SetupArt from "./SetupArt";
 import EmptySmsPump from "./EmptySmsPump";
-import { isEmptySmsNotice, localizeNotification } from "./notificationContent";
+import { isEmptySmsNotice, localizeNotification, offerSetupModules } from "./notificationContent";
 import { createBackofficeTranslator, normalizeBackofficeLanguage } from "../../../constants/i18n";
 import "../../../styles/BackofficeNotifications.css";
 
 const destinations = {
-  "first-gift": "/Backoffice?section=first-gift",
+  ...Object.fromEntries(Object.keys(offerSetupModules).map(id => [id, "/Backoffice?section=" + id])),
   "sms-credits": "/Backoffice?section=sms-credits",
   communications: "/Backoffice?section=communications",
   settings: "/Backoffice?section=settings",
@@ -25,7 +25,7 @@ function NoticeIcon({ sms = false }) {
   );
 }
 
-export default function BackofficeNotifications({ partnerId, onNavigate, language = "es", creatingGift = false }) {
+export default function BackofficeNotifications({ partnerId, onNavigate, language = "es", editingOffer = false }) {
   const locale = normalizeBackofficeLanguage(language);
   const t = useMemo(() => createBackofficeTranslator(locale), [locale]);
   const { notifications, read, history, error, updatesUnavailable, loading, markRead, refresh } = useBackofficeNotifications(partnerId);
@@ -34,14 +34,14 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
   const [folder, setFolder] = useState('inbox');
   const [selectedKey, setSelectedKey] = useState(null);
   const surfaced = useRef(new Set());
+  const setupShown = useRef(false);
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
-  const pending = notifications.filter(item => !(creatingGift && item.id === "first-gift") &&
-    (item.requiresAction || !read.includes(notificationKey(item))));
+  const pending = notifications.filter(item => item.requiresAction || !read.includes(notificationKey(item)));
   const archived = mergeNotificationHistory(history, notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
   const current = localizeNotification(manualOpen ? [...notifications, ...archived].find(item => notificationKey(item) === selectedKey)
     : queue.map(key => pending.find(item => notificationKey(item) === key)).find(Boolean), locale, t);
-  const firstGift = current?.id === "first-gift";
+  const setup = Boolean(current && offerSetupModules[current.id]);
   const emptySms = isEmptySmsNotice(current);
   const emptyBalance = notifications.some(isEmptySmsNotice);
   const emptyLabel = "0 " + t("notices.smsAvailable");
@@ -53,9 +53,15 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
     const liveKeys = new Set(notifications.map(notificationKey));
     // A resolved operational alert can fire again if the balance drops in this opening.
     surfaced.current = new Set([...surfaced.current].filter((key) => liveKeys.has(key)));
-    const fresh = notifications.filter((item) => !(creatingGift && item.id === "first-gift") &&
-      !surfaced.current.has(notificationKey(item)) &&
-      (item.requiresAction || !read.includes(notificationKey(item))));
+    // Only one setup suggestion opens automatically per visit. All remain in Notices.
+    const fresh = notifications.filter(item => {
+      const key = notificationKey(item);
+      if (surfaced.current.has(key) || (!item.requiresAction && read.includes(key))) return false;
+      if (!offerSetupModules[item.id]) return true;
+      if (editingOffer || setupShown.current) return false;
+      setupShown.current = true;
+      return true;
+    });
     fresh.forEach((item) => surfaced.current.add(notificationKey(item)));
     if (fresh.length) {
       setManualOpen(false);
@@ -68,7 +74,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
       // Preserve the server's priority when a new release arrives during an urgent alert.
       return notifications.map(notificationKey).filter((key) => queued.has(key));
     });
-  }, [notifications, read, creatingGift]);
+  }, [notifications, read, editingOffer]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -120,7 +126,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
     close();
     onNavigate(current.action.target);
   };
-  const remainingCount = queue.filter(key => pending.some(item => notificationKey(item) === key)).length;
+  const remainingCount = pending.length;
   const keepFocusInDialog = (event) => {
     if (event.key !== "Tab") return;
     const controls = [...event.currentTarget.querySelectorAll("button:not(:disabled), a[href]")];
@@ -143,7 +149,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
       </button>
 
       {createPortal(
-        <dialog ref={dialogRef} className={"bo-notices-dialog" + (emptySms ? " is-sms-empty" : firstGift ? " is-first-gift" : "")} lang={locale} aria-labelledby={emptySms ? "bo-empty-sms-count bo-notice-title" : "bo-notice-title"} aria-describedby="bo-notice-message"
+        <dialog ref={dialogRef} className={"bo-notices-dialog" + (emptySms ? " is-sms-empty" : setup ? " is-setup" : "")} lang={locale} aria-labelledby={emptySms ? "bo-empty-sms-count bo-notice-title" : "bo-notice-title"} aria-describedby="bo-notice-message"
           onKeyDown={keepFocusInDialog}
           onCancel={(event) => { event.preventDefault(); close(); }}>
           <div className="bo-notices-header">
@@ -171,7 +177,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
               </ul>
               {archived.length === 0 && <p className="bo-notices-list-empty">{t('notices.historyEmpty')}</p>}
             </> : current ? <>
-              {firstGift ? <GiftEngine /> : emptySms ? <>
+              {setup ? <SetupArt id={current.id} /> : emptySms ? <>
                 <EmptySmsPump />
                 <div className="bo-empty-count" id="bo-empty-sms-count" role="alert">
                   <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -188,7 +194,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
               <h2 id="bo-notice-title">{current.title}</h2>
               <p id="bo-notice-message">{current.message}</p>
               {current.detail && <p className="bo-notices-detail">{current.detail}</p>}
-              {!firstGift && current.publishedAt && <time className="bo-notices-date" dateTime={current.publishedAt}>
+              {!setup && current.publishedAt && <time className="bo-notices-date" dateTime={current.publishedAt}>
                 {new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" }).format(new Date(current.publishedAt))}
                 {read.includes(notificationKey(current)) && ` · ${t("notices.read")}`}
               </time>}

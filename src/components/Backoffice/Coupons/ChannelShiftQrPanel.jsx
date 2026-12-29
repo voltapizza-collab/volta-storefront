@@ -345,6 +345,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
 
       setCreated(data?.coupon || null);
       setMessage("Token QR creado.");
+      window.dispatchEvent(new Event("volta:offer-created"));
       setForm((current) => ({
         ...current,
         campaignName: "",

@@ -1,3 +1,12 @@
+export const offerSetupModules = {
+  "first-gift": "firstGift",
+  "first-coupon": "offersCreate",
+  "public-gallery": "offersCreate",
+  "first-qr": "offersChannelShiftQr",
+  "first-promo": "offersPromos",
+  "first-deal": "offersDirectDiscounts",
+};
+
 // Used only when the notifications feed is unavailable and the existing wallet responds.
 export function notificationFromSmsBalance(balance) {
   if (!Number.isInteger(balance?.smsCredits)) throw new Error("SMS balance unavailable");

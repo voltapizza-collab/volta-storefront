@@ -464,6 +464,7 @@ export default function OfferCreatePanel({ partnerId }) {
       };
 
       const { data } = await api.post("/api/coupons/bulk-generate", payload);
+      window.dispatchEvent(new Event("volta:offer-created"));
       const distribution = data?.surpriseDistribution;
       const distributionText =
         type === "SURPRISE_AMOUNT" && distribution

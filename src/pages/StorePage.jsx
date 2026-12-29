@@ -387,26 +387,28 @@ function formatLaunchDate(launchAt) {
   }).format(launchDate);
 }
 
-function filterMenuItems(items, query) {
-  if (!query) return items;
-
-  return items.filter((item) => {
-    const pizzaName = String(item.name || "").toLowerCase();
-    const pizzaCategory = String(item.category || "").toLowerCase();
-    const tagMatch = (item.productTags || []).some((tag) =>
-      String(PRODUCT_TAG_LABELS[tag] || tag || "").toLowerCase().includes(query)
-    );
-    const ingredientMatch = (item.ingredients || []).some((ingredient) =>
-      String(ingredient.name || "").toLowerCase().includes(query)
-    );
-
-    return (
-      pizzaName.includes(query) ||
-      pizzaCategory.includes(query) ||
-      tagMatch ||
-      ingredientMatch
-    );
-  });
+// Keep the menu order within each relevance group. Ingredients and tags
+// still match, but a product named after the query should appear first.
+export function searchCatalog(items, query) {
+  const phrase = normalizeSearchText(query).replace(/\s+/g, " ");
+  if (!phrase) return items;
+  const terms = phrase.split(" ");
+  const groups = [[], [], [], []];
+  for (const item of items) {
+    const name = normalizeSearchText(item.name);
+    if (name === phrase) groups[0].push(item);
+    else if (name.startsWith(phrase)) groups[1].push(item);
+    else if (terms.every(term => name.includes(term))) groups[2].push(item);
+    else {
+      const description = normalizeSearchText([
+        name, item.category,
+        ...(item.productTags || []).map(tag => PRODUCT_TAG_LABELS[tag] || tag),
+        ...(item.ingredients || []).map(ingredient => ingredient.name),
+      ].join(" "));
+      if (terms.every(term => description.includes(term))) groups[3].push(item);
+    }
+  }
+  return groups.flat();
 }
 
 function filterPromos(items, query) {
@@ -428,7 +430,7 @@ function promoHasProducts(promo) {
 }
 
 function filterTrendingItems(items, query) {
-  return filterMenuItems(items, query).slice(0, 3);
+  return searchCatalog(items, query).slice(0, 3);
 }
 
 const num = (value) => {
@@ -2477,7 +2479,7 @@ function StorefrontSession() {
       (portalReady && !termsAccepted)
   );
   const [gridFocusMode, setGridFocusMode, canExpandCatalog] = useCatalogFocus({
-    location, navigate, suspended: lsfSurfaceStickySuspended || gridIncentiveOpen,
+    location, navigate, searching: mobileSearchOpen, suspended: lsfSurfaceStickySuspended || gridIncentiveOpen,
     rootRef: catalogRootRef, stageRef: gridStageRef, ready: Boolean(store && portalReady && !error),
   });
   const storefrontSeo = useMemo(
@@ -2888,13 +2890,13 @@ function StorefrontSession() {
 
   const baseFilteredMenu = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return filterMenuItems(menu, query);
+    return searchCatalog(menu, query);
   }, [menu, search]);
   const isProductSearchActive = search.trim().length > 0;
 
   const filteredUpcoming = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return filterMenuItems(upcoming, query);
+    return searchCatalog(upcoming, query);
   }, [upcoming, search]);
 
   const filteredPromos = useMemo(() => {
@@ -2906,7 +2908,7 @@ function StorefrontSession() {
 
   const filteredTopDeals = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return filterMenuItems(topDeals, query);
+    return searchCatalog(topDeals, query);
   }, [search, topDeals]);
 
   const fallbackTrending = useMemo(
@@ -3028,16 +3030,34 @@ function StorefrontSession() {
     resetCatalogPosition();
   }, [resetCatalogPosition]);
   const catalogSearchTriggerRef = useRef(null);
+  const searchPositionRef = useRef(null);
   const catalogSearchOpen = mobileSearchOpen || Boolean(search);
   const closeCatalogSearch = useCallback(() => {
     setMobileSearchOpen(false);
     window.requestAnimationFrame(() => {
+      const position = searchPositionRef.current;
+      if (!position) return;
+      searchPositionRef.current = null;
+      if (position.focused && gridStageRef.current) gridStageRef.current.scrollTop = position.top;
+      else window.scrollTo({ top: position.top, behavior: "instant" });
       const previous = catalogSearchTriggerRef.current;
       const target = previous?.isConnected && previous.getClientRects().length ? previous
-        : Array.from(catalogRootRef.current?.querySelectorAll(".sf-catalogSearchToggle") || []).find(button => button.getClientRects().length);
+        : Array.from(catalogRootRef.current?.querySelectorAll(".sf-catalogSearchToggle, .sf-catalogSearchLaunch") || []).find(button => button.getClientRects().length);
       target?.focus({ preventScroll: true });
     });
   }, []);
+  useEffect(() => {
+    if (!catalogSearchOpen || lsfSurfaceStickySuspended || gridIncentiveOpen) return undefined;
+    // Enter dismisses the keyboard. Escape must still work when the field has blurred.
+    const handleEscape = event => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      setSearch("");
+      closeCatalogSearch();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [catalogSearchOpen, closeCatalogSearch, gridIncentiveOpen, lsfSurfaceStickySuspended]);
   const toggleCatalogSearch = event => {
     if (catalogSearchOpen) {
       setSearch("");
@@ -3045,6 +3065,11 @@ function StorefrontSession() {
       resetCatalogPosition();
     } else {
       catalogSearchTriggerRef.current = event.currentTarget;
+      searchPositionRef.current = {
+        focused: gridFocusMode,
+        top: gridFocusMode ? gridStageRef.current?.scrollTop || 0 : window.scrollY,
+      };
+      if (gridFocusMode || !canExpandCatalog) resetCatalogPosition();
       setMobileSearchOpen(true);
     }
   };
@@ -3058,7 +3083,7 @@ function StorefrontSession() {
     items: tabs,
     activeId: activeTab,
     onSelect: selectCategoryTab,
-    enabled: !isProductSearchActive && !lsfSurfaceStickySuspended && !gridIncentiveOpen,
+    enabled: !catalogSearchOpen && !lsfSurfaceStickySuspended && !gridIncentiveOpen,
   });
 
   const reservationEnabled = Boolean(store?.acceptsReservations);
@@ -5869,6 +5894,7 @@ function StorefrontSession() {
   return (
     <div
       ref={catalogRootRef}
+      data-search-open={catalogSearchOpen || undefined}
       lang={storefrontLocale}
       className={`sf-shell sf-catalog sf-shell--mode-${storefrontMode} ${STOREFRONT_MODE_THEMES[storefrontMode] ? "sf-shell--mode-commercial-light" : ""} ${gridFocusMode ? "is-grid-focused" : ""}`}
       style={themeStyle}
@@ -6083,7 +6109,7 @@ function StorefrontSession() {
             categoryId={activeTab}
           />
           <div ref={gridStageRef} className="sf-engineGridStage sf-engineGridStage--lsf" {...catalogSwipe}>
-            {!gridFocusMode && <div className="sf-catalogContext">
+            {!gridFocusMode && !catalogSearchOpen && <div className="sf-catalogContext">
               <strong>{gridContext.label}</strong>
               <span>{gridContext.count} {gridContext.count === 1 ? sfText("producto") : sfText("productos")}</span>
               {canExpandCatalog && <button type="button" className="sf-catalogExpand" aria-label={sfText("Ampliar vitrina")} onClick={() => setGridFocusMode(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" /></svg>{sfText("Ampliar")}</button>}
@@ -6091,7 +6117,7 @@ function StorefrontSession() {
             {isProductSearchActive ? (
               baseFilteredMenu.length === 0 ? (
                 <div className="sf-engineEmptyState">
-                  <strong>{sfText("No encontramos esa pizza")}</strong>
+                  <strong>{sfText("Sin resultados")}</strong>
                   <p>{sfText("Prueba con otro nombre o ingrediente.")}</p>
                 </div>
               ) : (

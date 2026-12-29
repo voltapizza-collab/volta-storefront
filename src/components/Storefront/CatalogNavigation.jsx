@@ -67,23 +67,26 @@ export function CatalogSearch({ value, onChange, onClose, resultCount = 0, autoF
   useEffect(() => { if (autoFocus && inputRef.current?.getClientRects().length) inputRef.current.focus({ preventScroll: true }); }, [autoFocus]);
   const close = () => { onChange(""); onClose(); };
   return <form className="sf-catalogSearch" role="search" aria-label={sfText("Buscar en la tienda")} onKeyDown={event => {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
+    if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); close(); }
   }} onSubmit={event => {
     event.preventDefault(); event.currentTarget.querySelector("input")?.blur();
   }}>
-    <div className="sf-catalogSearch__heading">
-      <strong>{sfText("¿Qué te apetece?")}</strong>
-      <button className="sf-catalogSearch__close" type="button" onClick={close} aria-label={sfText("Cerrar búsqueda")}>{sfText("Cerrar")} <span aria-hidden="true">×</span></button>
-    </div>
     <div className="sf-catalogSearch__field">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-      <input ref={inputRef} type="search" aria-label={sfText("Buscar productos o ingredientes")} placeholder={sfText("Productos o ingredientes…")} autoComplete="off" enterKeyHint="search"
+      <input ref={inputRef} type="search" aria-label={sfText("Buscar productos o ingredientes")} placeholder={sfText("Producto o ingrediente")} autoComplete="off" enterKeyHint="search"
         value={value} onChange={event => onChange(event.target.value)} />
+      {value.trim() && <span className="sf-catalogSearch__count" aria-hidden="true">{resultCount}</span>}
       {value && <button className="sf-catalogSearch__clear" type="button" aria-label={sfText("Borrar búsqueda")} onClick={() => { onChange(""); inputRef.current?.focus(); }}>×</button>}
     </div>
+    <button className="sf-catalogSearch__close" type="button" onClick={close} aria-label={sfText("Cerrar búsqueda")}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 12H4m7-7-7 7 7 7"/>
+      </svg>
+      {sfText("Cerrar")}
+    </button>
     <p className="sf-catalogSearch__hint" role="status" aria-live="polite" aria-atomic="true">{value.trim()
       ? sfText("{} {} en la vitrina", resultCount, resultCount === 1 ? sfText("producto encontrado") : sfText("productos encontrados"))
-      : sfText("Busca por nombre o ingrediente. Tu próxima pizza está abajo.")}</p>
+      : sfText("Buscar productos o ingredientes")}</p>
   </form>;
 }
 

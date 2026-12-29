@@ -4,9 +4,12 @@ const FOCUS_HASH = "#vitrina";
 const COMPACT_QUERY = "(max-width: 760px)";
 const isCompactViewport = () => window.matchMedia?.(COMPACT_QUERY).matches ?? window.innerWidth <= 760;
 
-export default function useCatalogFocus({ location, navigate, suspended, rootRef, stageRef, ready }) {
+export default function useCatalogFocus({ location, navigate, suspended, rootRef, stageRef, ready, searching = false }) {
   const [available, setAvailable] = useState(isCompactViewport);
-  const open = available && location.hash === FOCUS_HASH;
+  // Search borrows the full-screen layout without replacing an existing
+  // expanded view or adding a second navigation when the user closes it.
+  const searchOnly = available && searching && location.hash !== FOCUS_HASH;
+  const open = available && (searching || location.hash === FOCUS_HASH);
   const closing = useRef(false);
   const stagePosition = useRef(0);
   const openerRef = useRef(null);
@@ -54,11 +57,12 @@ export default function useCatalogFocus({ location, navigate, suspended, rootRef
     const body = document.body;
     const old = { position: body.style.position, top: body.style.top, width: body.style.width, overflow: body.style.overflow };
     Object.assign(body.style, { position: "fixed", top: `-${scrollY}px`, width: "100%", overflow: "hidden" });
-    rootRef.current?.querySelector(".sf-catalogExit")?.focus({ preventScroll: true });
+    if (!searchOnly) rootRef.current?.querySelector(".sf-catalogExit")?.focus({ preventScroll: true });
     return () => {
       Object.assign(body.style, old);
       window.scrollTo(0, scrollY);
       if (stageRef.current) stageRef.current.scrollTop = stagePosition.current;
+      if (searchOnly) return; // Search restores its own opener and scroll position.
       // The expand button is recreated when the normal view returns.
       window.requestAnimationFrame(() => {
         if (!rootRef.current || rootRef.current.classList.contains("is-grid-focused")) return;
@@ -66,14 +70,14 @@ export default function useCatalogFocus({ location, navigate, suspended, rootRef
         target?.focus?.({ preventScroll: true });
       });
     };
-  }, [open, ready, rootRef, stageRef]);
+  }, [open, ready, rootRef, searchOnly, stageRef]);
 
   useEffect(() => {
-    if (!open || suspended) return undefined;
+    if (!open || suspended || searching) return undefined;
     const onKeyDown = event => { if (event.key === "Escape") { event.preventDefault(); setOpen(false); } };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, suspended, setOpen]);
+  }, [open, searching, suspended, setOpen]);
 
   // Read the visible viewport and actual footer height; no guessed keyboard delays.
   useLayoutEffect(() => {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import StorePage, { StorefrontTermsGateModal } from './StorePage';
+import StorePage, { searchCatalog, StorefrontTermsGateModal } from './StorePage';
 import api from '../services/api';
 import * as funnel from '../utils/storefrontFunnel';
 
@@ -373,4 +373,39 @@ test('gift progress shows only the amount left and updates after adding a produc
   await waitFor(()=>expect(document.querySelector('.sf-catalogIncentive--desktop')).toHaveTextContent('¡Te faltan 2,00'));
   expect(document.querySelector('.sf-giftPercent')).toHaveTextContent('80%');
   expect(draft()).toHaveLength(1);
+});
+
+test("search prioritizes product names and supports accent-free combinations of ingredients and categories", () => {
+  const menu = [
+    { name:"Say No More", category:"Pizza", ingredients:[{name:"Pepperoni"}, {name:"Jalapeño"}] },
+    { name:"Triple Cheese Pepper", category:"Pizza" },
+    { name:"Pepperoni Red Alert" },
+    { name:"Pepperoni" },
+  ];
+  expect(searchCatalog(menu, "PEP")).toEqual([menu[2], menu[3], menu[1], menu[0]]);
+  expect(searchCatalog(menu, "pepperoni")[0]).toBe(menu[3]);
+  expect(searchCatalog(menu, "  jalapeno   pizza ")).toEqual([menu[0]]);
+  expect(searchCatalog(menu, "   ")).toBe(menu);
+  expect(searchCatalog(menu, "fruta")).toEqual([]);
+});
+
+test("clearing keeps the search bar open and closing restores the menu without changing the cart", async () => {
+  render(<StorePage/>);
+  await screen.findByRole("button", {name:"Comprar Pizza a 1"});
+  const root = document.querySelector(".sf-shell");
+  fireEvent.click(document.querySelector(".sf-catalogMobileToolbar .sf-catalogSearchToggle"));
+  const field = screen.getByRole("searchbox");
+  expect(root).toHaveAttribute("data-search-open", "true");
+  fireEvent.change(field, {target:{value:"Pizza a 2"}});
+  expect(document.querySelector(".sf-catalogSearch__count")).toHaveTextContent("1");
+  expect(document.querySelector(".sf-catalogContext")).toBeNull();
+  fireEvent.change(field,{target:{value:"no-such-item"}});
+  expect(screen.getByText("Sin resultados")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Borrar búsqueda"}));
+  expect(field).toHaveValue("");
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field,{key:"Escape"});
+  expect(root).not.toHaveAttribute("data-search-open");
+  expect(document.querySelector(".sf-catalogContext")).toBeInTheDocument();
+  expect(draft()).toHaveLength(0);
 });

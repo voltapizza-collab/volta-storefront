@@ -681,6 +681,8 @@ export const storefrontCopy = {
   "¿Qué te apetece?": ["What would you like?","Cosa ti va?","Que voulez-vous ?","O que lhe apetece?"],
   "Cerrar búsqueda": ["Close search","Chiudi ricerca","Fermer la recherche","Fechar pesquisa"],
   "Buscar productos o ingredientes": ["Search products or ingredients","Cerca prodotti o ingredienti","Rechercher produits ou ingrédients","Pesquisar produtos ou ingredientes"],
+  "Producto o ingrediente": ["Product or ingredient","Prodotto o ingrediente","Produit ou ingrédient","Produto ou ingrediente"],
+  "Sin resultados": ["No results","Nessun risultato","Aucun résultat","Sem resultados"],
   "Productos o ingredientes…": ["Products or ingredients…","Prodotti o ingredienti…","Produits ou ingrédients…","Produtos ou ingredientes…"],
   "Borrar búsqueda": ["Clear search","Cancella ricerca","Effacer la recherche","Limpar pesquisa"],
   "{} {} en la vitrina": ["{} {} on the menu","{} {} nel menu","{} {} sur la carte","{} {} no menu"],

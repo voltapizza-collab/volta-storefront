@@ -143,3 +143,26 @@ test("closing returns keyboard focus to the recreated expand button", () => {
   expect(document.activeElement).toBe(screen.getByText("Ampliar"));
   jest.useRealTimers();
 });
+
+test("mobile search temporarily expands the catalog and restores the normal view", () => {
+  const { result, rerender } = renderHook(props => useCatalogFocus(props), { initialProps: options() });
+  rerender(options({ searching: true }));
+  expect(result.current[0]).toBe(true);
+  expect(document.body.style.position).toBe("fixed");
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(navigate).not.toHaveBeenCalled();
+  rerender(options());
+  expect(result.current[0]).toBe(false);
+  expect(document.body.style.position).toBe("");
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+test("closing search inside an expanded catalog keeps it expanded", () => {
+  const focused = options({ location: { ...location, hash: "#vitrina" } });
+  const { result, rerender } = renderHook(props => useCatalogFocus(props), { initialProps: focused });
+  rerender({ ...focused, searching: true });
+  rerender(focused);
+  expect(result.current[0]).toBe(true);
+  expect(document.body.style.position).toBe("fixed");
+  expect(navigate).not.toHaveBeenCalled();
+});

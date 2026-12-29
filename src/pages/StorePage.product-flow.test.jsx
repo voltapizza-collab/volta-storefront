@@ -348,13 +348,12 @@ test('upcoming gifts show the time, presentation and threshold on both layouts w
   render(<StorePage/>);
   await waitFor(()=>expect(document.querySelectorAll('.sf-giftBanner')).toHaveLength(2));
   for (const banner of document.querySelectorAll('.sf-giftBanner')) {
-    expect(banner).toHaveAccessibleName(/¡Pronto, un regalo!.*Hoy a las 21:00.*Pizza a 1 — 4 unidades gratis desde 10,00/);
+    expect(banner).toHaveAccessibleName(/Hoy, regalo a las 21:00.*Pizza a 1 — 4 unidades gratis desde 10,00/);
     expect(banner.querySelector('.sf-giftTrack')).toBeNull();
   }
   const mobile = document.querySelector('.sf-catalogMobileToolbar .sf-giftBanner');
-  expect(mobile.querySelector('.sf-giftStill')).toHaveTextContent('Regalo a las 21:00');
-  expect(Array.from(mobile.querySelectorAll('.sf-giftLine'), line => line.textContent))
-    .toEqual(['¡Hoy hay regalo!', 'A las 21:00']);
+  expect(mobile.querySelector('.sf-giftHeadline')).toHaveTextContent('Hoy, regalo a las 21 h');
+  expect(mobile.querySelector('time')).toHaveAttribute('datetime', '21:00');
   expect(mobile.nextElementSibling).toHaveClass('sf-catalogSearchToggle');
   expect(mobile.nextElementSibling.nextElementSibling).toHaveClass('lsf-cartbtn');
   fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));

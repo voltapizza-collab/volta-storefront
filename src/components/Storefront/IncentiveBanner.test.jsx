@@ -30,15 +30,25 @@ test("a future campaign does not advertise today's window", () => {
   expect(screen.getByText("¡Pronto, un regalo!")).toBeInTheDocument();
 });
 
-test("only the headline rotates, and a live clock replaces it after activation", () => {
+test("a single fixed headline is replaced by the live clock after activation", () => {
   const props = { placement: "mobile", product: "Helado — 2 bolas", threshold: "12 €", progress: 0 };
   const { container, rerender } = render(<IncentiveBanner {...props} upcoming={{ windowStart: 540, startsInMs: 120000 }} />);
   const headline = container.querySelector(".sf-giftHeadline");
-  expect(headline).toHaveTextContent("A las 09:00");
+  expect(headline).toHaveTextContent("Hoy, regalo a las 09 h");
   expect(headline).not.toHaveTextContent("Helado");
   expect(screen.getByText("Gratis desde 12 €")).toBeInTheDocument();
   rerender(<IncentiveBanner {...props} deadline={Date.now() + 120000} />);
   expect(container.querySelector(".sf-giftHeadline")).toBeNull();
   expect(container.querySelector(".sf-giftClock")).toHaveAttribute("data-urgent", "true");
   expect(screen.getByText("Helado — 2 bolas")).toBeInTheDocument();
+});
+
+test.each(["mobile", "desktop"])("%s retains the exact scheduled minute on one headline", placement => {
+  const {container} = render(<IncentiveBanner placement={placement}
+    product="Mix" threshold="15 €" upcoming={{windowStart:1295, startsInMs:120000}} />);
+  const headline = container.querySelector(".sf-giftHeadline");
+  expect(headline).toHaveTextContent("Hoy, regalo a las 21:35");
+  expect(headline.querySelector("time")).toHaveAttribute("datetime", "21:35");
+  expect(container.querySelectorAll(".sf-giftHeadline")).toHaveLength(1);
+  expect(container.querySelector(".sf-giftClock")).toBeNull();
 });

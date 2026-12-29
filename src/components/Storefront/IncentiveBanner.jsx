@@ -12,19 +12,14 @@ function startTime(offer) {
   return pad(Math.floor(start / 60)) + ":" + pad(start % 60);
 }
 
-// Both lines share a grid cell so the product and price never move.
-// The button already has a stable, complete accessible name.
 function GiftHeadline({ time }) {
+  const [hours, minutes] = time.split(":");
+  const label = minutes === "00" ? sfText("{} h", hours) : time;
   return (
-    <strong className="sf-giftHeadline" aria-hidden="true">
-      <span className="sf-giftStill">{sfText("Regalo a las {}", time)}</span>
-      {[sfText("¡Hoy hay regalo!"), sfText("A las {}", time)].map((text, line) => (
-        <span key={line} className="sf-giftLine">
-          {Array.from(text, (letter, index) => (
-            <span key={index} style={{ "--letter-delay": (index * 12) + "ms" }}>{letter}</span>
-          ))}
-        </span>
-      ))}
+    <strong className="sf-giftHeadline">
+      <span className="sf-giftShort">{sfText("Hoy, regalo")} </span>
+      <span className="sf-giftAt">{sfText("Hoy, regalo a las")} </span>
+      <time dateTime={time}>{label}</time>
     </strong>
   );
 }
@@ -79,7 +74,7 @@ export default function IncentiveBanner({
   const percent = Math.min(99, Math.max(0, Math.floor(progress * 100)));
   const phase = upcoming ? "soon" : unlocked ? "won" : "active";
   const time = upcoming && startTime(upcoming);
-  const when = time ? sfText("Hoy a las {}", time) : countdown;
+  const title = time ? sfText("Hoy, regalo a las {}", time) : headline;
   const compactHeadline = inCart ? sfText("¡En tu carrito!") : unlocked ? sfText("¡Ya es tuyo!") : headline;
   const clock = deadline != null && <IncentiveClock deadline={deadline} />;
   const track = phase === "active" && progress > 0 && (
@@ -89,7 +84,7 @@ export default function IncentiveBanner({
   );
   return (
     <button type="button" className={"sf-giftBanner sf-catalogIncentive--" + placement}
-      aria-label={[headline, (upcoming || clock) && when, detail, track && percent + "%"].filter(Boolean).join(" · ")}
+      aria-label={[title, !time && (upcoming || clock) && countdown, detail, track && percent + "%"].filter(Boolean).join(" · ")}
       data-phase={phase} aria-haspopup="dialog" onClick={onOpen}>
       <Gift inCart={inCart} />
       {placement === "mobile" ? (
@@ -103,12 +98,12 @@ export default function IncentiveBanner({
       ) : (
         <span className="sf-giftCopy">
           <span className="sf-giftLead">
-            <strong>{headline}</strong>
-            {upcoming && <span className="sf-giftTime">
+            {time ? <GiftHeadline time={time} /> : <strong>{headline}</strong>}
+            {upcoming && !time && <span className="sf-giftTime">
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <circle cx="8" cy="8" r="6.5"/><path d="M8 4v4l3 2"/>
               </svg>
-              {when}
+              {countdown}
             </span>}
             {track && <span className="sf-giftPercent">{percent}%</span>}
             {clock}

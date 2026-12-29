@@ -14,7 +14,6 @@ import PartnerLogo from "../components/PartnerLogo";
 import LiveStoreAvailability from "../components/Storefront/StoreAvailabilityNotice";
 import api from "../services/api";
 import "../styles/Storefront.css";
-import { buildPartnerSeo, usePublicSeo } from "../utils/seo";
 
 const GOOGLE_PLACES_SCRIPT_ID = "volta-google-places-script";
 const DELIVERY_SELECTION_KEY = "volta_storefront_delivery_selection";
@@ -148,12 +147,6 @@ function PartnerOrderSession() {
   const [placesReady, setPlacesReady] = useState(false);
   const [loadingPlace, setLoadingPlace] = useState(false);
   const addressInputRef = useRef(null);
-  const partnerSeo = useMemo(
-    () => buildPartnerSeo({ partner, partnerSlug }),
-    [partner, partnerSlug]
-  );
-
-  usePublicSeo(partnerSeo);
 
   useEffect(() => {
     setPortalReady(false);

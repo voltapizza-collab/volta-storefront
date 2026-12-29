@@ -1,6 +1,7 @@
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 
 export default function MenuPage() {
   const { partnerSlug, storeSlug } = useParams();
-  return <Navigate to={`/${partnerSlug}/${storeSlug}`} replace />;
+  const { search, hash } = useLocation();
+  return <Navigate to={`/${partnerSlug}/${storeSlug}${search}${hash}`} replace />;
 }

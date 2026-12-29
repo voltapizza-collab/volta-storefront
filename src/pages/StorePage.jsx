@@ -1,3 +1,4 @@
+import { commercialRoute } from "../utils/commercialRoutes";
 import { cartRewardTitle, hasSingleRewardSize, matchesReward, rewardProduct, rewardTitle } from '../utils/incentiveReward';
 import { sizeDescription, halfDescription, sizeLabel } from '../utils/sizeDescription';
 import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
@@ -55,7 +56,6 @@ import {
   normalizeStorefrontButtonConfig,
   normalizeStorefrontMode,
 } from "../constants/storefrontButtons";
-import { buildStorefrontSeo, usePublicSeo } from "../utils/seo";
 import { checkoutPresenceState } from "../utils/checkoutPresence";
 import { formatMoney, storefrontCurrency } from "../utils/storefrontMoney";
 import { formatCouponValidity } from "../utils/couponValidity";
@@ -2539,12 +2539,6 @@ function StorefrontSession() {
     location, navigate, searching: mobileSearchOpen, suspended: lsfSurfaceStickySuspended || gridIncentiveOpen,
     rootRef: catalogRootRef, stageRef: gridStageRef, ready: Boolean(store && portalReady && !error),
   });
-  const storefrontSeo = useMemo(
-    () => buildStorefrontSeo({ partner, store, partnerSlug, storeSlug }),
-    [partner, partnerSlug, store, storeSlug]
-  );
-
-  usePublicSeo(storefrontSeo);
 
   const resetMobileInputViewport = useCallback(input => { input?.blur?.(); }, []);
 
@@ -3997,7 +3991,7 @@ function StorefrontSession() {
     }
   }, [cartOpen, productModalOpen, halfModalOpen, customModalOpen, promoPickerOpen]);
 
-  const openProductModal = (item, preferredSize) => {
+  const openProductModal = useCallback((item, preferredSize) => {
     const snapshot = freezeProductSelectionPrice(item);
     const sizes = getAvailableSizes(snapshot);
     if (!sizes.length) return;
@@ -4012,7 +4006,7 @@ function StorefrontSession() {
     setShowAllExtras(false);
     setProductExtrasOpen(false);
     setProductModalOpen(true);
-  };
+  }, []);
 
   const closeProductModal = () => {
     setProductModalOpen(false);
@@ -5462,13 +5456,38 @@ function StorefrontSession() {
   const promoNeedsChoices = (promo) =>
     Array.isArray(promo?.items) && promo.items.some(isPromoCategoryItem);
 
-  const openPromoPicker = (promo) => {
+  const openPromoPicker = useCallback((promo) => {
     if (!isPromoAvailable(promo, menu)) return;
     setPendingPromo(promo);
     setPromoPickerSelections({});
     setPromoPickerMessage("");
     setPromoPickerOpen(true);
-  };
+  }, [menu]);
+
+  // Opening a shared item only displays the existing picker. Never add to cart.
+  const openedLink = useRef(null);
+  useEffect(() => {
+    const target = location.pathname + location.search;
+    if (openedLink.current !== target) openedLink.current = null;
+    if (!location.search || !portalReady || openedLink.current || partner?.slug !== partnerSlug ||
+        store?.slug !== storeSlug || store?.partnerId !== partner?.id) return;
+    const link = commercialRoute(new URL(target, window.location.origin));
+    if (!link?.field) return;
+    const id = Number(link.key);
+    if (link.kind === "product") {
+      const item = menuById.get(id);
+      if (!item || item.available === false) return;
+      openProductModal(item);
+    } else if (link.kind === "promo") {
+      const promo = visiblePromos.find(row => row.id === id);
+      if (!promo) return;
+      openPromoPicker(promo);
+    } else if (link.kind === "incentive" && activeIncentive?.id === id) {
+      setGridIncentiveOpen(true);
+    } else return;
+    openedLink.current = target;
+  }, [location.pathname, location.search, portalReady, partner, partnerSlug, store, storeSlug,
+    menuById, visiblePromos, activeIncentive, openProductModal, openPromoPicker]);
 
   const closePromoPicker = () => {
     setPromoPickerOpen(false);

@@ -10,7 +10,7 @@ import catalog from '../resources/published.json';
 import '../styles/LandingPage.css';
 import '../styles/Resources.css';
 
-const missingSeo = { ...resourceSeo(), title: 'Recurso no disponible | Volta Pizza',
+const missingSeo = { ...resourceSeo(), robots: 'noindex, nofollow', title: 'Recurso no disponible | Volta Pizza',
   description: 'Consulta las investigaciones, artículos y clases disponibles en la biblioteca de Volta Pizza.' };
 export default function ResourcePage({ resources = catalog }) {
   const { slug } = useParams();

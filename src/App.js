@@ -1,3 +1,4 @@
+import { useCommercialSeo } from "./utils/seo";
 import { Routes, Route, useLocation } from "react-router-dom";
 import PartnerPage from "./pages/PartnerPage";
 import PartnerOrderPage from "./pages/PartnerOrderPage";
@@ -25,6 +26,7 @@ function BusinessAccess({ component: Component }) {
 }
 
 function App() {
+  useCommercialSeo(useLocation());
   return (
     <AppLayout>
       <Routes>

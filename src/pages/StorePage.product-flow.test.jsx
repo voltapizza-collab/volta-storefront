@@ -480,3 +480,12 @@ test('a single presentation has no size suffix in the dialog or the earned gift 
   fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
   expect(document.querySelector('.sf-cartList')).toHaveTextContent('Traditional Panzerotti GRATIS');
 });
+
+test('a shared product opens only its own detail and leaves the cart untouched', async () => {
+  mockLocation.search = '?productId=2';
+  render(<StorePage />);
+  const detail = await screen.findByRole('dialog', { name: 'Pizza a 2' }, { timeout: 5000 });
+  fireEvent.click(within(detail).getByRole('button', { name: 'Volver al menú' }));
+  expect(screen.queryByRole('dialog', { name: 'Pizza a 2' })).toBeNull();
+  expect(draft()).toHaveLength(0);
+});

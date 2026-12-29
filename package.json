@@ -37,6 +37,7 @@
     "check:ingredients": "node scripts/validate-ingredient-master.cjs",
     "build": "node --max-old-space-size=4096 ./node_modules/react-scripts/bin/react-scripts.js build",
     "test": "react-scripts test",
+    "test:seo": "node --test scripts/commercial-seo.test.cjs scripts/resources.test.cjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

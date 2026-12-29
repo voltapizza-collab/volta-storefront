@@ -67,34 +67,13 @@ const getExclusiveExpandedModules = (current, openGroup = null) =>
   }, {});
 
 const noticeModules = {
+  "first-gift": { module: "firstGift", group: "offers" },
   "sms-credits": { module: "customersCommunications", group: "customers" },
   communications: { module: "customersCommunications", group: "customers" },
   settings: { module: "settings", group: "settings" },
   "settings-tracking": { module: "settingsTracking", group: "settings" },
   "settings-account": { module: "settingsAccount", group: "settings" },
 };
-
-function FirstGiftPrompt({ partnerId, t, onCreate }) {
-  const [empty, setEmpty] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setEmpty(false);
-    api.get("/api/incentives?partnerId=" + partnerId)
-      .then(({ data }) => {
-        if (!cancelled) setEmpty(Array.isArray(data?.incentives) && data.incentives.length === 0);
-      })
-      .catch(() => { /* An unknown configuration is not an empty one. */ });
-    return () => { cancelled = true; };
-  }, [partnerId]);
-  if (!empty) return null;
-  return (
-    <button className="bo-firstGift" type="button" onClick={onCreate}>
-      <span aria-hidden="true">🎁</span>
-      <span><strong>{t("gift.setup")}</strong><small>{t("gift.hint")}</small></span>
-      <span aria-hidden="true">→</span>
-    </button>
-  );
-}
 
 export default function Backoffice() {
   const initialParams = new URLSearchParams(window.location.search);
@@ -109,7 +88,7 @@ export default function Backoffice() {
   const [expandedModules, setExpandedModules] = useState({
     pizzaCreator: false,
     customers: initialNoticeModule?.group === "customers",
-    offers: false,
+    offers: initialNoticeModule?.group === "offers",
     myorders: false,
     finance: false,
     stores: false,
@@ -1012,7 +991,7 @@ export default function Backoffice() {
           </div>
         </div>
 
-        <BackofficeNotifications key={auth.partnerId} partnerId={auth.partnerId} language={language} onNavigate={openNoticeDestination} />
+        <BackofficeNotifications key={auth.partnerId} partnerId={auth.partnerId} language={language} onNavigate={openNoticeDestination} creatingGift={isOffersIncentivesActive} />
 
         <button
           className="bo-logoutBtn"
@@ -1025,13 +1004,6 @@ export default function Backoffice() {
 
       <div className="bo-main">
         <div className="bo-workspace">
-          {auth.partnerId && (activeModule === "inventory" || activeModule === "offers") && (
-            <FirstGiftPrompt partnerId={auth.partnerId} t={t} onCreate={() => {
-              setActiveModule("firstGift");
-              setActiveModuleGroup("offers");
-              setExpandedModules(previous => getExclusiveExpandedModules(previous, "offers"));
-            }} />
-          )}
           {activeModule === "inventory" && auth.storeId && (
             <InventoryModule partner={auth} language={language} />
           )}

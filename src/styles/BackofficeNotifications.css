@@ -117,3 +117,20 @@
   .is-sms-empty .bo-notices-header, .is-sms-empty .bo-notices-footer { padding-block: 10px; }
   .is-sms-empty .bo-notices-actions { margin-top: 14px; }
 }
+
+.bo-notices-dialog.is-first-gift {
+  background: radial-gradient(ellipse at 50% 30%, #fffef5 0%, #fff2c7 56%, #ffe195 100%);
+  border-color: #ffcc55;
+}
+.is-first-gift .bo-notices-header { padding-block: 14px; }
+.is-first-gift .bo-notices-body { padding-block: 14px 18px; }
+.bo-gift-engine { width: min(230px, 85%); height: auto; display: block; margin: auto; }
+.bo-notices-dialog.is-first-gift h2 { margin: 10px 0 12px; text-wrap: balance; color: #431278; }
+.bo-notices-dialog.is-first-gift p { max-width: 390px; margin: auto; color: #391e4d; text-wrap: pretty; }
+.is-first-gift .bo-notices-primary { background: #4a1096; box-shadow: 0 4px 0 #30046b; }
+.is-first-gift .bo-notices-primary:hover { background: #6118b8; }
+.is-first-gift .bo-notices-secondary { margin-top: 4px; }
+@media (max-height: 640px) {
+  .bo-gift-engine { width: 155px; }
+  .is-first-gift .bo-notices-actions { margin-top: 16px; }
+}

@@ -2648,25 +2648,3 @@
 .bo-accountResponsibility { margin-top: 24px; max-width: 660px; }
 .bo-rememberDevice { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .bo-rememberDevice input { width: 18px; height: 18px; flex: 0 0 auto; }
-
-.bo-firstGift {
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  margin: 0 0 16px;
-  background: linear-gradient(110deg, #fff1bd, #fffaeb);
-  border: 1px solid #e8bb46;
-  border-radius: 16px;
-  color: #38115d;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.bo-firstGift strong, .bo-firstGift small { display: block; }
-.bo-firstGift strong { font-size: 16px; }
-.bo-firstGift small { font-size: 13px; margin-top: 3px; }
-.bo-firstGift [aria-hidden] { font-size: 26px; }
-.bo-firstGift:hover, .bo-firstGift:focus-visible { border-color: #5a1693; }

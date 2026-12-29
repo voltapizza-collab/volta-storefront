@@ -429,3 +429,36 @@ test("critical announcements unrelated to SMS keep the usual design", async () =
   expect(dialog().querySelector(".bo-empty-pump")).toBeNull();
   expect(within(dialog()).getByRole("heading").textContent).toBe(news.title);
 });
+
+const gift = { ...news, id: "first-gift", category: "notice", title: "¡Dale chispa a tu motor!",
+  action: { target: "first-gift", label: "Configurar mi primer regalo" } };
+
+test("the first gift notice opens the form once and respects the read receipt", async () => {
+  respond([gift]);
+  const onNavigate = jest.fn();
+  const first = render(<BackofficeNotifications partnerId={7} onNavigate={onNavigate} />);
+  await flush();
+  expect(dialog().querySelector(".bo-gift-engine")).not.toBeNull();
+  const action = within(dialog()).getByRole("link", { name: /Configurar mi primer regalo/ });
+  expect(action.getAttribute("href")).toBe("/Backoffice?section=first-gift");
+  fireEvent.click(action);
+  expect(onNavigate).toHaveBeenCalledWith("first-gift");
+  expect(dialog()).toBeNull();
+  first.unmount();
+  render(<BackofficeNotifications partnerId={7} onNavigate={onNavigate} />);
+  await flush();
+  expect(dialog()).toBeNull();
+});
+
+test("the reminder stays out of the creation form and disappears on creation", async () => {
+  respond([gift]);
+  const view = render(<BackofficeNotifications partnerId={9} creatingGift />);
+  await flush();
+  expect(dialog()).toBeNull();
+  respond([]);
+  act(() => window.dispatchEvent(new Event("volta:gift-created")));
+  await flush();
+  view.rerender(<BackofficeNotifications partnerId={9} />);
+  await flush();
+  expect(dialog()).toBeNull();
+});

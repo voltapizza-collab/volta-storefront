@@ -2,12 +2,14 @@ import { accessDestination } from '../../../auth/webSession';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useBackofficeNotifications, { mergeNotificationHistory, notificationKey } from "./useBackofficeNotifications";
+import GiftEngine from "./GiftEngine";
 import EmptySmsPump from "./EmptySmsPump";
 import { isEmptySmsNotice, localizeNotification } from "./notificationContent";
 import { createBackofficeTranslator, normalizeBackofficeLanguage } from "../../../constants/i18n";
 import "../../../styles/BackofficeNotifications.css";
 
 const destinations = {
+  "first-gift": "/Backoffice?section=first-gift",
   "sms-credits": "/Backoffice?section=sms-credits",
   communications: "/Backoffice?section=communications",
   settings: "/Backoffice?section=settings",
@@ -23,7 +25,7 @@ function NoticeIcon({ sms = false }) {
   );
 }
 
-export default function BackofficeNotifications({ partnerId, onNavigate, language = "es" }) {
+export default function BackofficeNotifications({ partnerId, onNavigate, language = "es", creatingGift = false }) {
   const locale = normalizeBackofficeLanguage(language);
   const t = useMemo(() => createBackofficeTranslator(locale), [locale]);
   const { notifications, read, history, error, updatesUnavailable, loading, markRead, refresh } = useBackofficeNotifications(partnerId);
@@ -34,10 +36,12 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
   const surfaced = useRef(new Set());
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
-  const pending = notifications.filter(item => item.requiresAction || !read.includes(notificationKey(item)));
+  const pending = notifications.filter(item => !(creatingGift && item.id === "first-gift") &&
+    (item.requiresAction || !read.includes(notificationKey(item))));
   const archived = mergeNotificationHistory(history, notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
   const current = localizeNotification(manualOpen ? [...notifications, ...archived].find(item => notificationKey(item) === selectedKey)
     : queue.map(key => pending.find(item => notificationKey(item) === key)).find(Boolean), locale, t);
+  const firstGift = current?.id === "first-gift";
   const emptySms = isEmptySmsNotice(current);
   const emptyBalance = notifications.some(isEmptySmsNotice);
   const emptyLabel = "0 " + t("notices.smsAvailable");
@@ -49,7 +53,8 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
     const liveKeys = new Set(notifications.map(notificationKey));
     // A resolved operational alert can fire again if the balance drops in this opening.
     surfaced.current = new Set([...surfaced.current].filter((key) => liveKeys.has(key)));
-    const fresh = notifications.filter((item) => !surfaced.current.has(notificationKey(item)) &&
+    const fresh = notifications.filter((item) => !(creatingGift && item.id === "first-gift") &&
+      !surfaced.current.has(notificationKey(item)) &&
       (item.requiresAction || !read.includes(notificationKey(item))));
     fresh.forEach((item) => surfaced.current.add(notificationKey(item)));
     if (fresh.length) {
@@ -63,7 +68,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
       // Preserve the server's priority when a new release arrives during an urgent alert.
       return notifications.map(notificationKey).filter((key) => queued.has(key));
     });
-  }, [notifications, read]);
+  }, [notifications, read, creatingGift]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -138,7 +143,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
       </button>
 
       {createPortal(
-        <dialog ref={dialogRef} className={emptySms ? "bo-notices-dialog is-sms-empty" : "bo-notices-dialog"} lang={locale} aria-labelledby={emptySms ? "bo-empty-sms-count bo-notice-title" : "bo-notice-title"} aria-describedby="bo-notice-message"
+        <dialog ref={dialogRef} className={"bo-notices-dialog" + (emptySms ? " is-sms-empty" : firstGift ? " is-first-gift" : "")} lang={locale} aria-labelledby={emptySms ? "bo-empty-sms-count bo-notice-title" : "bo-notice-title"} aria-describedby="bo-notice-message"
           onKeyDown={keepFocusInDialog}
           onCancel={(event) => { event.preventDefault(); close(); }}>
           <div className="bo-notices-header">
@@ -166,7 +171,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
               </ul>
               {archived.length === 0 && <p className="bo-notices-list-empty">{t('notices.historyEmpty')}</p>}
             </> : current ? <>
-              {emptySms ? <>
+              {firstGift ? <GiftEngine /> : emptySms ? <>
                 <EmptySmsPump />
                 <div className="bo-empty-count" id="bo-empty-sms-count" role="alert">
                   <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -183,7 +188,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
               <h2 id="bo-notice-title">{current.title}</h2>
               <p id="bo-notice-message">{current.message}</p>
               {current.detail && <p className="bo-notices-detail">{current.detail}</p>}
-              {current.publishedAt && <time className="bo-notices-date" dateTime={current.publishedAt}>
+              {!firstGift && current.publishedAt && <time className="bo-notices-date" dateTime={current.publishedAt}>
                 {new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" }).format(new Date(current.publishedAt))}
                 {read.includes(notificationKey(current)) && ` · ${t("notices.read")}`}
               </time>}

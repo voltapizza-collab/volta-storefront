@@ -94,6 +94,7 @@ export default function useBackofficeNotifications(partnerId) {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     window.addEventListener("volta:sms-balance-changed", refresh);
+    window.addEventListener("volta:gift-created", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       active = false;
@@ -102,6 +103,7 @@ export default function useBackofficeNotifications(partnerId) {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       window.removeEventListener("volta:sms-balance-changed", refresh);
+      window.removeEventListener("volta:gift-created", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [partnerId, retry]);

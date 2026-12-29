@@ -81,6 +81,7 @@ export default function Backoffice() {
   const initialSmsPaymentStatus = initialParams.get("sms_payment");
   const initialNoticeTarget = initialSmsPaymentStatus ? "sms-credits" : initialParams.get("section");
   const initialNoticeModule = noticeModules[initialNoticeTarget];
+  const [offerShortcut, setOfferShortcut] = useState(initialNoticeModule?.group === "offers" ? initialNoticeTarget : null);
   const [smsFocusRequest, setSmsFocusRequest] = useState(initialNoticeTarget === "sms-credits" ? 1 : 0);
   const [language, setLanguage] = useState(getInitialBackofficeLanguage);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
@@ -307,6 +308,7 @@ export default function Backoffice() {
   const openNoticeDestination = (target) => {
     const destination = noticeModules[target];
     if (!destination) return;
+    setOfferShortcut(destination.group === "offers" ? target : null);
     setActiveModule(destination.module);
     setActiveModuleGroup(destination.group);
     setExpandedModules((previous) => getExclusiveExpandedModules(previous, destination.group));
@@ -791,6 +793,7 @@ export default function Backoffice() {
                     <button
                       className={`bo-subbtn ${isOffersCreateActive ? "active" : ""}`}
                       onClick={() => {
+                        setOfferShortcut(null);
                         setActiveModule("offersCreate");
                         setActiveModuleGroup("offers");
                     }}
@@ -801,6 +804,7 @@ export default function Backoffice() {
                     <button
                       className={`bo-subbtn ${isOffersPromosActive ? "active" : ""}`}
                       onClick={() => {
+                        setOfferShortcut(null);
                         setActiveModule("offersPromos");
                         setActiveModuleGroup("offers");
                       }}
@@ -811,6 +815,7 @@ export default function Backoffice() {
                     <button
                       className={`bo-subbtn ${isOffersChannelShiftQrActive ? "active" : ""}`}
                       onClick={() => {
+                        setOfferShortcut(null);
                         setActiveModule("offersChannelShiftQr");
                         setActiveModuleGroup("offers");
                       }}
@@ -821,6 +826,7 @@ export default function Backoffice() {
                     <button
                       className={`bo-subbtn ${isOffersDirectDiscountsActive ? "active" : ""}`}
                       onClick={() => {
+                        setOfferShortcut(null);
                         setActiveModule("offersDirectDiscounts");
                         setActiveModuleGroup("offers");
                       }}
@@ -831,6 +837,7 @@ export default function Backoffice() {
                     <button
                       className={`bo-subbtn ${isOffersIncentivesActive ? "active" : ""}`}
                       onClick={() => {
+                        setOfferShortcut(null);
                         setActiveModule("offersIncentives");
                         setActiveModuleGroup("offers");
                       }}
@@ -1098,23 +1105,23 @@ export default function Backoffice() {
           )}
 
           {activeModule === "offersCreate" && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="create" />
+            <CouponsModule key={offerShortcut || "create"} partner={auth} direct={Boolean(offerShortcut)} initialView="create" />
           )}
 
           {activeModule === "offersChannelShiftQr" && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="channelShiftQr" />
+            <CouponsModule key={offerShortcut || "channelShiftQr"} partner={auth} direct={Boolean(offerShortcut)} initialView="channelShiftQr" />
           )}
 
           {activeModule === "offersPromos" && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="promos" />
+            <CouponsModule key={offerShortcut || "promos"} partner={auth} direct={Boolean(offerShortcut)} initialView="promos" />
           )}
 
           {activeModule === "offersDirectDiscounts" && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="directDiscounts" />
+            <CouponsModule key={offerShortcut || "directDiscounts"} partner={auth} direct={Boolean(offerShortcut)} initialView="directDiscounts" />
           )}
 
           {isOffersIncentivesActive && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="incentives" startCreating={activeModule === "firstGift"} />
+            <CouponsModule key={offerShortcut || "incentives"} partner={auth} direct={Boolean(offerShortcut)} initialView="incentives" startCreating={activeModule === "firstGift"} />
           )}
 
           {activeModule === "myorders" && auth.partnerId && (

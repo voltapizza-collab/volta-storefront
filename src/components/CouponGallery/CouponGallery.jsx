@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../setupAxios";
+import { record } from "../../utils/storefrontFunnel";
 import "../../styles/CouponGallery.css";
 
 const normalizeZipCode = (value = "") => {
@@ -697,6 +698,9 @@ export default function CouponGallery({ partner }) {
   const [legalAccepted, setLegalAccepted] = useState(false);
 
   const partnerId = partner?.id;
+  useEffect(() => {
+    if (partnerId) record(Number(partnerId), null, null, "gallery");
+  }, [partnerId]);
   const storageKey = useMemo(() => buildStorageKey(partner), [partner]);
   const stateStorePath = location.state?.returnToStorePath;
   const stateStorePathname = typeof stateStorePath === "string"

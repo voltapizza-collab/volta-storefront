@@ -340,3 +340,11 @@
   .sf-sizePriceSlide.is-current.has-started, .sf-sizePriceSlide.is-previous { animation: none; }
   .sf-sizePriceSlide.is-previous { visibility: hidden; }
 }
+
+@media (max-width: 899px) {
+  .sf-shell.sf-catalog .sf-catalogMobilePromotion .sf-catalogIncentive.sf-catalogIncentive--mobile {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
+  }
+}

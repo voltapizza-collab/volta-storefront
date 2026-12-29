@@ -1,0 +1,51 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import api from '../../../setupAxios';
+import IncentivesPanel from './IncentivesPanel';
+
+jest.mock('../../../setupAxios',()=>({get:jest.fn(),post:jest.fn(),patch:jest.fn()}));
+const variants = [{id:'small',size:'S',description:'4 unidades'},{id:'medium',size:'M',description:'9 unidades'}];
+const pizza = {id:72,name:'Donus Mix',status:'ACTIVE',selectSize:['S','M'],rewardVariants:variants};
+const single = {...pizza,id:14,name:'Único',selectSize:['M'],rewardVariants:[variants[1]]};
+const existing = {id:1,name:'Regalo',fixedAmount:17.99,triggerMode:'FIXED',rewardPizzaId:72,
+  rewardPizza:pizza,rewardVariantId:'small',rewardVariant:variants[0],startsAt:'2026-01-03T01:02:13.050Z'};
+function load(row=existing, products=[pizza,single]) {
+  jest.clearAllMocks();
+  api.get.mockImplementation(async url=>({data:url.includes('pizzas')?products:{incentives:[row]}}));
+  render(<IncentivesPanel partnerId={1}/>);
+  return screen.findByText('Editar');
+}
+
+test('multiple options require selection, changing product clears it and single options require no extra step',async()=>{
+  await load();
+  fireEvent.click(screen.getByText('Crear incentivo'));
+  fireEvent.change(screen.getByLabelText('Nombre'),{target:{value:'Nuevo'}});
+  fireEvent.change(screen.getByLabelText('Importe minimo'),{target:{value:'19'}});
+  const product=screen.getByLabelText('Producto de recompensa');
+  fireEvent.change(product,{target:{value:'72'}});
+  expect(screen.getByLabelText('Presentación')).toBeRequired();
+  expect(screen.getByLabelText('Presentación')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('Presentación'),{target:{value:'small'}});
+  fireEvent.change(product,{target:{value:'14'}});
+  expect(screen.queryByLabelText('Presentación')).toBeNull();
+  fireEvent.click(screen.getByText('Guardar'));
+  await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/api/incentives',expect.objectContaining({rewardPizzaId:14,rewardVariantId:'medium'})));
+});
+
+test('editing shows the current detail and preserves timestamps when selecting another option',async()=>{
+  fireEvent.click(await load());
+  expect(screen.getByLabelText('Presentación')).toHaveValue('small');
+  expect(screen.getByText('S — 4 unidades')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Presentación'),{target:{value:'medium'}});
+  fireEvent.click(screen.getByText('Guardar'));
+  await waitFor(()=>expect(api.patch).toHaveBeenCalledTimes(1));
+  expect(api.patch.mock.calls[0][1]).toMatchObject({rewardVariantId:'medium',fixedAmount:17.99});
+  expect(api.patch.mock.calls[0][1]).not.toHaveProperty('startsAt');
+});
+
+test('a removed variant must be repaired even if only one choice remains',async()=>{
+  fireEvent.click(await load({...existing,rewardVariant:null},[{...single,id:72}]));
+  expect(screen.getByText(/Sin presentación válida/)).toBeInTheDocument();
+  expect(screen.getByRole('combobox',{name:/Presentación/})).toHaveValue('');
+  expect(screen.getByText('Activar')).toBeDisabled();
+});

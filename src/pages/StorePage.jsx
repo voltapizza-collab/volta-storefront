@@ -1,3 +1,4 @@
+import { cartRewardTitle, matchesReward, rewardProduct, rewardTitle } from '../utils/incentiveReward';
 import { sizeDescription, halfDescription, sizeLabel } from '../utils/sizeDescription';
 import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
 import useCartStudy from "../components/Storefront/useCartStudy";
@@ -1989,7 +1990,7 @@ const normalizeCartLine = (line, index = 0) => {
     name: line?.name || line?.label || sfText("Producto"),
     categoryId: line?.categoryId ?? null,
     category: line?.category || "",
-    size: line?.size || line?.selectedSize || "M",
+    size: line?.size || line?.selectedSize || (isIncentiveRewardCartLine(line) ? "" : "M"),
     qty,
     price,
     extras,
@@ -2010,6 +2011,9 @@ const normalizeCartLine = (line, index = 0) => {
     halfMeta: line?.halfMeta && typeof line.halfMeta === "object" ? line.halfMeta : null,
     incentiveId: line?.incentiveId ?? null,
     rewardPizzaId: line?.rewardPizzaId ?? null,
+    ...(isIncentiveRewardCartLine(line) && {
+      rewardVariantId: line.rewardVariantId, sizeDescription: line.sizeDescription,
+    }),
     promoId: line?.promoId ?? null,
     promoItems: Array.isArray(line?.promoItems) ? line.promoItems : [],
     directDiscount: line?.directDiscount || null,
@@ -2519,10 +2523,13 @@ function StorefrontSession() {
   const [bootsMessage, setBootsMessage] = useState("");
   const [boostSettings, setBoostSettings] = useState(DEFAULT_BOOST_SETTINGS);
   const [incentiveSnapshot, setActiveIncentive] = useState(null);
-  const incentiveRewardPizza = menu.find(item =>
-    Number(item.pizzaId) === Number(incentiveSnapshot?.rewardPizzaId || incentiveSnapshot?.rewardPizza?.id));
+  const incentiveRewardPizza = rewardProduct(menu, incentiveSnapshot);
   const activeIncentive = incentiveRewardPizza && !isClearanceLine(incentiveRewardPizza) ? incentiveSnapshot : null;
-  const [nextIncentive, setNextIncentive] = useState(null);
+  const [nextSnapshot, setNextIncentive] = useState(null);
+  const nextIncentive = rewardProduct(menu, nextSnapshot) ? nextSnapshot : null;
+  const nextRewardName = rewardTitle(nextIncentive?.rewardPizza?.name, nextIncentive?.rewardVariant);
+  const cartReward = cart.find(isIncentiveRewardCartLine);
+  const pendingReward = cartReward && !matchesReward(cartReward, activeIncentive);
   const [storeAverageTicket, setStoreAverageTicket] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const [incentiveNowMs, setIncentiveNowMs] = useState(() => Date.now());
@@ -4749,6 +4756,11 @@ function StorefrontSession() {
         return;
       }
 
+      if (pendingReward) {
+        setCheckoutMessage(sfText("Revisa el premio antes de pagar."));
+        setCartOpen(true);
+        return;
+      }
       if (!cartCount || cartTotal <= 0) {
         setCheckoutMessage(sfText("Agrega productos al carrito antes de pagar."));
         return;
@@ -4905,7 +4917,8 @@ function StorefrontSession() {
         setCheckoutProfileOpen(false);
         setCashConfirmationOpen(false);
         setPendingCashProfile(null);
-        setCheckoutMessage(checkoutData.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger."));
+        const confirmation = checkoutData.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger.");
+        setCheckoutMessage(checkoutData.rewardTitle ? confirmation + " " + sfText("{} GRATIS", checkoutData.rewardTitle) : confirmation);
         setCart([]);
         try {
           window.localStorage.removeItem(cartDraftStorageKey);
@@ -5042,6 +5055,7 @@ function StorefrontSession() {
     }
   }, [
     cart,
+    pendingReward,
     beginPayment, checkPayment, finishPayment, recoveryRef, studyActive,
     cartDraftStorageKey,
     cartCount,
@@ -5239,14 +5253,10 @@ function StorefrontSession() {
     : 0;
   const incentiveRemaining = Math.max(incentiveTarget - cartProductSubtotal, 0);
   const incentiveUnlocked = activeIncentive && incentiveTarget > 0 && incentiveRemaining <= 0;
-  const incentiveRewardName =
-    activeIncentive?.rewardPizza?.name || sfText("tu recompensa");
-  const incentiveRewardLabel = sfText("{} GRATIS", incentiveRewardName);
-  const incentiveRewardSize = useMemo(() => {
-    const sizes = getAvailableSizes(incentiveRewardPizza);
-    if (sizes.includes("M")) return "M";
-    return sizes[0] || "M";
-  }, [incentiveRewardPizza]);
+  const incentiveRewardName = activeIncentive?.rewardPizza?.name || sfText("tu recompensa");
+  const incentiveRewardTitle = rewardTitle(incentiveRewardName, activeIncentive?.rewardVariant);
+  const incentiveRewardLabel = sfText("{} GRATIS", incentiveRewardTitle);
+  const incentiveRewardSize = activeIncentive?.rewardVariant.size;
   const incentiveRewardPrice = useMemo(() => {
     if (!incentiveRewardPizza) return 0;
     return priceForSize(incentiveRewardPizza.priceBySize, incentiveRewardSize);
@@ -5270,7 +5280,7 @@ function StorefrontSession() {
           currency
         ), incentiveRewardLabel)
     : nextIncentive
-    ? sfText("Próximo incentivo {}", nextIncentive.name)
+    ? sfText("Próximo incentivo {}", nextRewardName)
     : sfText("No hay incentivo activo ahora");
   const incentiveEyebrow = activeIncentive
     ? incentiveUnlocked
@@ -5295,13 +5305,13 @@ function StorefrontSession() {
     ? sfText("Premio listo")
     : activeIncentive
     ? sfText("Faltan {}", gridIncentiveRemainingLabel)
-    : sfText("Próximo: {}", nextIncentive?.name || "Incentivo");
+    : sfText("Próximo: {}", nextRewardName || "Incentivo");
   const gridIncentiveButtonValue = incentiveUnlocked
-    ? incentiveRewardName
+    ? incentiveRewardTitle
     : activeIncentive
-    ? sfText("para {}", incentiveRewardName)
+    ? sfText("para {}", incentiveRewardTitle)
     : nextIncentiveStartsInMs == null
-    ? nextIncentive?.name || sfText("Incentivo")
+    ? nextRewardName || sfText("Incentivo")
     : sfText("en {}", formatDurationMs(nextIncentiveStartsInMs));
   useEffect(() => {
     if (!partner?.id) return undefined;
@@ -5340,76 +5350,33 @@ function StorefrontSession() {
     if (!hasGridIncentiveBanner) setGridIncentiveOpen(false);
   }, [hasGridIncentiveBanner]);
 
+  const earnedReward = useMemo(() => {
+    if (!incentiveUnlocked) return null;
+    return {
+      cartLineId: 'incentive-' + activeIncentive.id,
+      type: "INCENTIVE_REWARD", source: "incentive_reward",
+      incentiveId: activeIncentive.id, rewardPizzaId: activeIncentive.rewardPizzaId,
+      rewardVariantId: activeIncentive.rewardVariant.id, pizzaId: activeIncentive.rewardPizzaId,
+      name: incentiveRewardName, category: incentiveRewardPizza.category || sfText("Incentivo"),
+      size: incentiveRewardSize, sizeDescription: activeIncentive.rewardVariant.description,
+      qty: 1, price: -incentiveRewardPrice, subtotal: -incentiveRewardPrice,
+      extras: [], ingredients: [], allergens: [], image: incentiveRewardPizza.image || "",
+    };
+  }, [activeIncentive, incentiveUnlocked, incentiveRewardName, incentiveRewardPizza, incentiveRewardPrice, incentiveRewardSize]);
+
   useEffect(() => {
-    const activeId = Number(activeIncentive?.id);
-
-    if (!activeId) {
-      setCart((current) => current.filter((line) => !isIncentiveRewardCartLine(line)));
-      return;
-    }
-
-    setCart((current) => {
-      const withoutOtherIncentives = current.filter(
-        (line) =>
-          !isIncentiveRewardCartLine(line) ||
-          Number(line.incentiveId) === activeId
-      );
-
-      if (!incentiveUnlocked) {
-        return withoutOtherIncentives.filter(
-          (line) => !isIncentiveRewardCartLine(line)
-        );
+    setCart(current => {
+      const previous = current.find(isIncentiveRewardCartLine);
+      // Keep old/withdrawn rewards visible through refresh and failures. Replacing
+      // an earned presentation always needs the customer's explicit choice.
+      if (previous && !matchesReward(previous, activeIncentive)) return current;
+      if (!earnedReward || dismissedRewardIncentiveIdsRef.current.has(activeIncentive.id)) {
+        return previous ? current.filter(line => !isIncentiveRewardCartLine(line)) : current;
       }
-
-      const alreadyInCart = withoutOtherIncentives.some(
-        (line) =>
-          isIncentiveRewardCartLine(line) &&
-          Number(line.incentiveId) === activeId
-      );
-
-      if (
-        alreadyInCart ||
-        dismissedRewardIncentiveIdsRef.current.has(activeId) ||
-        !incentiveRewardPizza ||
-        incentiveRewardPrice <= 0
-      ) {
-        return withoutOtherIncentives;
-      }
-
-      return [
-        ...withoutOtherIncentives,
-        {
-          cartLineId: `incentive-${activeId}`,
-          type: "INCENTIVE_REWARD",
-          source: "incentive_reward",
-          incentiveId: activeId,
-          rewardPizzaId: Number(
-            activeIncentive.rewardPizzaId || incentiveRewardPizza.pizzaId
-          ),
-          pizzaId: Number(
-            activeIncentive.rewardPizzaId || incentiveRewardPizza.pizzaId
-          ),
-          name: incentiveRewardName,
-          category: incentiveRewardPizza.category || sfText("Incentivo"),
-          size: incentiveRewardSize,
-          qty: 1,
-          price: -incentiveRewardPrice,
-          subtotal: -incentiveRewardPrice,
-          extras: [],
-          ingredients: [],
-          allergens: [],
-          image: incentiveRewardPizza.image || "",
-        },
-      ];
+      if (previous && ['size', 'sizeDescription', 'price', 'name', 'qty'].every(key => previous[key] === earnedReward[key])) return current;
+      return [...current.filter(line => !isIncentiveRewardCartLine(line)), earnedReward];
     });
-  }, [
-    activeIncentive,
-    incentiveRewardName,
-    incentiveRewardPizza,
-    incentiveRewardPrice,
-    incentiveRewardSize,
-    incentiveUnlocked,
-  ]);
+  }, [activeIncentive, earnedReward]);
 
   const loadRepeatOrder = async (event) => {
     event?.preventDefault();
@@ -7127,14 +7094,23 @@ function StorefrontSession() {
                       <div className="sf-cartRowMain">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? sfText("{} GRATIS", line.name)
+                            ? pendingReward ? cartRewardTitle(line) : sfText("{} GRATIS", cartRewardTitle(line))
                             : isCouponCartLine(line) && line.coupon?.code
                             ? sfText("Cupón {}", line.coupon.code)
                             : line.source === "queue_boost" ? sfText("Boost de emergencia") : line.name}
                         </strong>
                         {isClearanceLine(line) && <span className="sf-clearanceBadge">{sfText("Liquidación · Recogida sin pedido mínimo")}</span>}
                         {isIncentiveRewardCartLine(line) && (
-                          <span>{sfText("Incentivo #")}{line.incentiveId} - {sizeLabel(line, menuById)} x {line.qty}</span>
+                          <>
+                            <span>{sfText("Incentivo #")}{line.incentiveId} · {line.size} × {line.qty}</span>
+                            {pendingReward && <div role="alert">
+                              <p>{sfText("Este premio no está disponible ahora. Puedes esperar o quitarlo para continuar.")}</p>
+                              {earnedReward && <button type="button" className="sf-secondaryBtn" onClick={() => {
+                                dismissedRewardIncentiveIdsRef.current.delete(earnedReward.incentiveId);
+                                setCart(rows => [...rows.filter(row => !isIncentiveRewardCartLine(row)), earnedReward]);
+                              }}>{sfText("Aceptar {}", incentiveRewardLabel)}</button>}
+                            </div>}
+                          </>
                         )}
                         {line.source === "queue_boost" ? (
                           <span>
@@ -7201,7 +7177,7 @@ function StorefrontSession() {
                       <div className="sf-cartRowSide">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? sfText("Ahorras {}", formatMoney(Math.abs(num(line.subtotal)), currency))
+                            ? pendingReward ? "" : sfText("Ahorras {}", formatMoney(Math.abs(num(line.subtotal)), currency))
                             : isCouponCartLine(line)
                             ? `-${formatMoney(Math.abs(num(line.subtotal)), currency)}`
                             : `${formatMoney(num(line.subtotal), currency)}`}
@@ -7361,7 +7337,7 @@ function StorefrontSession() {
                       type="button"
                       className="sf-primaryBtn sf-cartCheckoutBtn"
                       onClick={() => { track("checkout"); startCheckout(selectedCheckoutPaymentMode); }}
-                      disabled={storePaused || availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
+                      disabled={pendingReward || storePaused || availability?.acceptingOrders === false || checkoutLoading || cartBelowMinimumPayment || couponBlocksPayment || Boolean(serviceModeIssue)}
                     >
                       {storePaused ? sfText("Pizzería en pausa") : availability?.status === "hours_missing" ? sfText("Horario pendiente de confirmar") : availability?.acceptingOrders === false ? sfText("Pedidos online cerrados") : couponNeedsValidation ? sfText("Comprobando descuento...") : checkoutLoading ? sfText("Preparando tu pago...") : (availability?.requiresSchedule || scheduledAt) && !scheduledAtIsValid ? sfText("Programar y continuar") : cartCheckoutLabel}
                     </button>
@@ -7403,6 +7379,7 @@ function StorefrontSession() {
                   ? sfText("al recibir tu pedido.")
                   : sfText("al recoger tu pedido.")} {sfText("No se cobra ahora.")}
               </p>
+              {cartReward && !pendingReward && <p>{sfText("{} GRATIS", cartRewardTitle(cartReward))}</p>}
               {scheduledOrderLabel && <p className="sf-cashConfirmSchedule">{scheduledOrderLabel}</p>}
               <div className="sf-cashConfirmRoute">
                 <span>{getStoreServiceMode(store, orderSelection) === "delivery" ? sfText("Entrega a domicilio") : sfText("Recogida en tienda")}</span>

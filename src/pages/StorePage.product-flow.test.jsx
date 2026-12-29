@@ -288,3 +288,48 @@ test('optional size details follow the chosen variant without changing its price
   expect(document.querySelector('.sf-cartList')).toHaveTextContent('M · 9 unidades x 1');
   expect(document.querySelector('.sf-cartList')).not.toHaveTextContent('4 unidades');
 });
+
+function mockReward() {
+  const get = api.get.getMockImplementation();
+  api.get.mockImplementation(async path => {
+    if (path.includes('/incentives/active/one')) return {active:{
+      id:8, rewardPizzaId:1, rewardPizza:{name:'Pizza a 1'}, rewardVariantId:'v1',
+      rewardVariant:{id:'v1', size:'S', description:'4 unidades'}, triggerMode:'FIXED', fixedAmount:10,
+    }};
+    const data = await get(path);
+    if (path.endsWith('/menu')) Object.assign(data.menu[0], {
+      variantIdsBySize:{S:'v1',M:'v2'}, descriptionBySize:{S:'4 unidades',M:'9 unidades'},
+    });
+    return data;
+  });
+}
+
+test('the advertised presentation reaches the cart independently of a paid M', async () => {
+  mockReward();
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.body).toHaveTextContent('Pizza a 1 — 4 unidades'));
+  fireEvent.click(screen.getByRole('button',{name:'Comprar Pizza a 1'}));
+  const modal=within(document.querySelector('.sf-standardProductModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^M /}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 10,00/}));
+  await waitFor(()=>expect(draft()).toHaveLength(2));
+  expect(draft()[0]).toMatchObject({name:'Pizza a 1',size:'M',qty:1,subtotal:10});
+  expect(draft()[1]).toMatchObject({type:'INCENTIVE_REWARD',rewardVariantId:'v1',size:'S',sizeDescription:'4 unidades'});
+  fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent('Pizza a 1 — 4 unidades GRATIS');
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent('M · 9 unidades');
+});
+
+test('a saved legacy gift requires explicit acceptance before changing to S', async () => {
+  mockReward();
+  localStorage.setItem('volta-repeat-cart-draft:a:centro', JSON.stringify({source:'active_cart',savedAt:new Date().toISOString(),items:[
+    {cartLineId:'paid',pizzaId:1,size:'M',qty:1,price:10,subtotal:10,name:'Pizza a 1'},
+    {cartLineId:'incentive-8',type:'INCENTIVE_REWARD',incentiveId:8,rewardPizzaId:1,pizzaId:1,size:'M',qty:1,price:-10,subtotal:-10,name:'Pizza a 1'}
+  ]}));
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.body).toHaveTextContent('Pizza a 1 — 4 unidades'));
+  expect(draft()[1].size).toBe('M');
+  if (!document.querySelector('.sf-cartList')) fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
+  fireEvent.click(await screen.findByRole('button',{name:/Aceptar Pizza a 1 — 4 unidades/}));
+  await waitFor(()=>expect(draft()[1]).toMatchObject({size:'S',rewardVariantId:'v1'}));
+});

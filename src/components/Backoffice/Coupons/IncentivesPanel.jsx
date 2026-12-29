@@ -18,6 +18,7 @@ const initialForm = {
   fixedAmount: "",
   percentOverAvg: "",
   rewardPizzaId: "",
+  rewardVariantId: "",
   active: false,
   startsAt: "",
   endsAt: "",
@@ -25,6 +26,8 @@ const initialForm = {
   windowStart: "",
   windowEnd: "",
 };
+
+const variantLabel = variant => [variant.size, variant.description].filter(Boolean).join(" — ");
 
 const formatMoney = (value) => `EUR ${Number(value || 0).toFixed(2)}`;
 
@@ -99,6 +102,20 @@ export default function IncentivesPanel({ partnerId }) {
   const [message, setMessage] = useState("");
   const [form, setForm] = useState(initialForm);
 
+  const current = incentives.find(row => row.id === editingId);
+  const product = pizzas.find(row => row.id === Number(form.rewardPizzaId));
+  const options = product?.rewardVariants || [];
+  const selected = options.find(option => option.id === form.rewardVariantId);
+  const needsChoice = product?.selectSize?.length > 1 || !selected ||
+    (current?.rewardPizzaId === product?.id && current && !current.rewardVariant);
+  const chooseProduct = value => {
+    const next = pizzas.find(row => row.id === Number(value));
+    const single = next?.selectSize?.length === 1 && next.rewardVariants?.length === 1;
+    const repair = current && current.rewardPizzaId === next?.id && !current.rewardVariant;
+    setForm(prev => ({ ...prev, rewardPizzaId: value,
+      rewardVariantId: single && !repair ? next.rewardVariants[0].id : "" }));
+  };
+
   const loadAll = useCallback(async () => {
     if (!partnerId) return;
 
@@ -172,6 +189,7 @@ export default function IncentivesPanel({ partnerId }) {
   };
 
   const openEdit = (incentive) => {
+    setMessage("");
     setEditingId(incentive.id);
     setForm({
       name: incentive.name || "",
@@ -179,6 +197,7 @@ export default function IncentivesPanel({ partnerId }) {
       fixedAmount: incentive.fixedAmount ?? "",
       percentOverAvg: incentive.percentOverAvg ?? "",
       rewardPizzaId: incentive.rewardPizzaId ?? "",
+      rewardVariantId: incentive.rewardVariant?.id || "",
       active: Boolean(incentive.active),
       startsAt: toDateTimeLocalValue(incentive.startsAt),
       endsAt: toDateTimeLocalValue(incentive.endsAt),
@@ -213,7 +232,12 @@ export default function IncentivesPanel({ partnerId }) {
     }
 
     if (!form.rewardPizzaId) {
-      setMessage("Selecciona una pizza de recompensa.");
+      setMessage("Selecciona un producto de recompensa.");
+      return;
+    }
+
+    if (!selected) {
+      setMessage("Selecciona una presentación disponible.");
       return;
     }
 
@@ -234,6 +258,7 @@ export default function IncentivesPanel({ partnerId }) {
         name: form.name.trim(),
         triggerMode: form.triggerMode,
         rewardPizzaId: Number(form.rewardPizzaId),
+        rewardVariantId: selected.id,
         active: Boolean(form.active),
         startsAt: form.startsAt || null,
         endsAt: form.endsAt || null,
@@ -245,6 +270,10 @@ export default function IncentivesPanel({ partnerId }) {
       };
 
       if (editingId) {
+        // A variant-only edit must preserve the original instants and precision.
+        for (const field of ["startsAt", "endsAt"]) {
+          if (form[field] === toDateTimeLocalValue(current[field])) delete payload[field];
+        }
         await api.patch(`/api/incentives/${editingId}`, payload);
       } else {
         await api.post("/api/incentives", payload);
@@ -313,7 +342,11 @@ export default function IncentivesPanel({ partnerId }) {
                     ? `Minimo ${formatMoney(incentive.fixedAmount)}`
                     : `${incentive.percentOverAvg}% sobre ticket medio`}
                 </span>
-                <span>Recompensa: {incentive.rewardPizza?.name || "Pizza no disponible"}</span>
+                <span>Recompensa: {incentive.rewardPizza?.name || "Producto no disponible"}
+                  {incentive.rewardVariant && " · " + variantLabel(incentive.rewardVariant)}
+                </span>
+                {!incentive.rewardVariant && <strong role="alert">Sin presentación válida. Edita el incentivo para poder ofrecerlo.</strong>}
+                {incentive.availabilityWarning && <strong role="alert">{incentive.availabilityWarning}</strong>}
               </div>
               <div className="cp-incentiveMeta">
                 <span className={incentive.active ? "is-active" : ""}>
@@ -326,7 +359,7 @@ export default function IncentivesPanel({ partnerId }) {
                 </span>
               </div>
               <div className="cp-rowActions">
-                <button type="button" disabled={incentive.active} onClick={() => activate(incentive.id)}>
+                <button type="button" disabled={incentive.active || !incentive.rewardVariant} onClick={() => activate(incentive.id)}>
                   Activar
                 </button>
                 <button type="button" onClick={() => openEdit(incentive)}>
@@ -428,9 +461,12 @@ export default function IncentivesPanel({ partnerId }) {
             </div>
 
             <label className="cp-field">
-              <span>Pizza recompensa</span>
-              <select value={form.rewardPizzaId} onChange={(event) => updateForm("rewardPizzaId", event.target.value)}>
-                <option value="">Selecciona una pizza</option>
+              <span>Producto de recompensa</span>
+              <select value={form.rewardPizzaId} required onChange={(event) => chooseProduct(event.target.value)}>
+                <option value="">Selecciona un producto</option>
+                {current && !product && form.rewardPizzaId && (
+                  <option disabled value={form.rewardPizzaId}>{current.rewardPizza?.name} · No disponible</option>
+                )}
                 {pizzas.map((pizza) => (
                   <option key={pizza.id} value={pizza.id}>
                     {pizza.name}
@@ -438,6 +474,20 @@ export default function IncentivesPanel({ partnerId }) {
                 ))}
               </select>
             </label>
+
+            {form.rewardPizzaId && (!options.length ? (
+              <div role="alert">Producto sin presentaciones disponibles. Revisa el catálogo o elige otro producto.</div>
+            ) : needsChoice ? (
+              <label className="cp-field">
+                <span>Presentación</span>
+                <select required value={selected?.id || ""} onChange={event => updateForm("rewardVariantId", event.target.value)}>
+                  <option value="">Selecciona una presentación</option>
+                  {options.map(variant => <option key={variant.id} value={variant.id}>{variantLabel(variant)}</option>)}
+                </select>
+                {current && !selected && current.rewardPizzaId === product.id &&
+                  <small role="alert">Revisa la presentación y confirma cuál debe ofrecerse.</small>}
+              </label>
+            ) : <span>Presentación: {variantLabel(selected)}</span>)}
 
             <div className="cp-formGrid">
               <label className="cp-field">

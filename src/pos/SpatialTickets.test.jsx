@@ -70,3 +70,17 @@ test('variant text stays with the right product on digital, Windows and SUNMI ti
   expect(lines.join('\n')).toContain('1x Mini S\n  · 4 <piezas>\n1 x Agua ST');
   expect(buildOrderLines(JSON.parse(JSON.stringify(order)))).toEqual(lines);
 });
+
+test('paid and rewarded presentations of a product remain distinct on POS and preparation tickets', () => {
+  const order = { id: 77, products: [
+    {name:'Donus Mix', size:'M', qty:1, sizeDescription:'9 unid', subtotal:7.5},
+    {name:'Donus Mix', size:'S', qty:1, sizeDescription:'4 unid', subtotal:0,
+      type:'INCENTIVE_REWARD',source:'incentive_reward',rewardVariantId:'v1'},
+  ] };
+  render(<OrderItems order={order}/>);
+  expect(screen.getByText('· 4 unid')).toHaveClass('pos-sizeDetail');
+  expect(screen.getByText('· 9 unid')).toHaveClass('pos-sizeDetail');
+  const html = buildWindowsPrintTicketHtml(order);
+  expect(html).toMatch(/9 unid[\s\S]*4 unid/);
+  expect(buildOrderLines(order).join('\n')).toContain('1 x Donus Mix M\n  · 9 unid\n1 x Donus Mix S [REGALO]\n  · 4 unid');
+});

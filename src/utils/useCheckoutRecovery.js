@@ -73,8 +73,9 @@ export default function useCheckoutRecovery({
     finishJourney(partnerId);
     setCheckoutResult(response.awaitingAcceptance ? (cash ? "waitingCash" : "waitingCard") : cash ? "cash" : "paid");
     if (response.repeatReceipt) rememberRepeatReceipt(partnerSlug, storeSlug, response.repeatReceipt);
-    setCheckoutMessage(response.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : cash ? sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger.")
-      : sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento."));
+    const confirmation = response.awaitingAcceptance ? sfText("Esperando confirmación de la tienda") : cash ? sfText("Pedido confirmado. Pagarás en efectivo al recibir o recoger.")
+      : sfText("Pago recibido. Tu pedido está confirmado. Puedes consultar su seguimiento.");
+    setCheckoutMessage(response.rewardTitle ? confirmation + " " + sfText("{} GRATIS", response.rewardTitle) : confirmation);
     if (!record || record.basket === currentBasket.current) {
       setCart([]);
       try { localStorage.removeItem(cartDraftStorageKey); } catch { /* private browsing */ }

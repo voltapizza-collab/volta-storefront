@@ -356,7 +356,14 @@ test('upcoming gifts show the time, presentation and threshold on both layouts w
   expect(mobile.nextElementSibling).toHaveClass('sf-catalogSearchToggle');
   expect(mobile.nextElementSibling.nextElementSibling).toHaveClass('lsf-cartbtn');
   fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));
-  expect(document.querySelector('.sf-incentiveFocusModal')).toHaveTextContent('Disponible en');
+  const dialog = screen.getByRole('dialog',{name:'Hoy, regalo a las 21:00'});
+  expect(dialog).toHaveTextContent('Disponible en');
+  expect(dialog).toHaveTextContent('Pizza a 1 — 4 unidades');
+  expect(dialog).toHaveTextContent('Gratis desde 10,00');
+  expect(dialog).not.toHaveTextContent(/incentivo/i);
+  expect(dialog.querySelector('.sf-giftHero .sf-giftArt')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button',{name:'Volver a la carta'}));
+  expect(dialog).not.toBeInTheDocument();
   expect(draft()).toHaveLength(1);
 });
 
@@ -424,4 +431,45 @@ test('without an incentive the guide explains the rules without displaying a rew
     expect(guide).toHaveFocus();
     expect(draft()).toHaveLength(0);
   }
+});
+
+test.each([
+  ['next',['S'],'','Traditional Panzerotti'],
+  ['active',['S'],'','Traditional Panzerotti'],
+  ['next',['S','M'],'','Traditional Panzerotti — S'],
+  ['next',['S'],'4 unid','Traditional Panzerotti — 4 unid'],
+])('gift label for %s with sizes %j and detail "%s"',async(state,selectSize,description,label)=>{
+  mockReward(state,{rewardPizza:{name:'Traditional Panzerotti',selectSize},rewardVariant:{id:'v1',size:'S',description},
+    windowStart:975,startsInMs:1200000});
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.querySelector('.sf-giftProduct')?.textContent).toBe(label));
+  for (const banner of document.querySelectorAll('.sf-giftBanner')) {
+    expect(banner.getAttribute('aria-label')).toContain(label + ' gratis desde');
+  }
+});
+
+test('a single presentation has no size suffix in the dialog or the earned gift and retains its identifier',async()=>{
+  mockReward('active',{rewardPizza:{name:'Traditional Panzerotti',selectSize:['S']},rewardVariant:{id:'v1',size:'S',description:''},
+    endsInMs:100000});
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.querySelector('.sf-giftProduct')).toHaveTextContent('Traditional Panzerotti'));
+  fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));
+  const dialog = screen.getByRole('dialog',{name:'¡Llévate un regalo!'});
+  expect(dialog).toHaveTextContent('Termina en');
+  expect(dialog).toHaveTextContent('Meta');
+  expect(dialog).not.toHaveTextContent(/incentivo|Panzerotti —/i);
+  fireEvent.keyDown(window,{key:'Escape'});
+  expect(dialog).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Comprar Pizza a 1'}));
+  const modal=within(document.querySelector('.sf-standardProductModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^M /}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 10,00/}));
+  await waitFor(()=>expect(draft()).toHaveLength(2));
+  expect(draft()[1]).toMatchObject({rewardVariantId:'v1',size:'S'});
+  fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));
+  const won=screen.getByRole('dialog',{name:'¡Regalo en tu carrito!'});
+  expect(won).toHaveTextContent('Traditional Panzerotti');
+  fireEvent.click(within(won).getByRole('button',{name:'Cerrar'}));
+  fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
+  expect(document.querySelector('.sf-cartList')).toHaveTextContent('Traditional Panzerotti GRATIS');
 });

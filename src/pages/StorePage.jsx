@@ -1,4 +1,4 @@
-import { cartRewardTitle, matchesReward, rewardProduct, rewardTitle } from '../utils/incentiveReward';
+import { cartRewardTitle, hasSingleRewardSize, matchesReward, rewardProduct, rewardTitle } from '../utils/incentiveReward';
 import { sizeDescription, halfDescription, sizeLabel } from '../utils/sizeDescription';
 import { isStorePaused, storeAllowsPickup, storeAllowsDelivery, serviceOptions, studyServiceOptions } from "../utils/storefrontServiceModes";
 import useCartStudy from "../components/Storefront/useCartStudy";
@@ -700,14 +700,21 @@ function IncentiveFocusModal({
   active,
   title,
   unlocked,
-  remainingLabel,
+  inCart,
   targetLabel,
   currentLabel,
-  rewardLabel,
-  message,
+  product,
+  deadline,
   counterLabel,
 }) {
   const closeButton = useRef(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!open || deadline == null) return undefined;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [open, deadline]);
   useEffect(() => {
     if (!open) return undefined;
     const opener = document.activeElement;
@@ -721,7 +728,7 @@ function IncentiveFocusModal({
     const handleKeyDown = (event) => {
       if (event.key === "Tab" && closeButton.current) {
         const first = closeButton.current;
-        const last = first.parentElement.querySelector(".sf-giftGuide button") || first;
+        const last = first.parentElement.querySelector(".sf-giftReturn") || first;
         if (document.activeElement === (event.shiftKey ? first : last)) {
           event.preventDefault();
           (event.shiftKey ? last : first).focus();
@@ -737,7 +744,7 @@ function IncentiveFocusModal({
   if (!open) return null;
 
   return (
-    <div className="sf-modalOverlay" onClick={onClose}>
+    <div className="sf-modalOverlay sf-giftOverlay" onClick={onClose}>
       <div
         className="sf-modalCard sf-incentiveFocusModal"
         role="dialog"
@@ -746,7 +753,7 @@ function IncentiveFocusModal({
         onClick={(event) => event.stopPropagation()}
       >
         <button ref={closeButton} type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
-          x
+          ×
         </button>
         {guide ? (
           <div className="sf-incentiveFocusModal__copy sf-giftGuide">
@@ -754,31 +761,39 @@ function IncentiveFocusModal({
             <h3 id="sf-incentiveFocusTitle">{sfText("¿Cómo funcionan los regalos?")}</h3>
             <p>{sfText("Cuando la tienda programe un regalo, aquí verás el producto, el horario y el importe mínimo.")}</p>
             <p>{sfText("Si alcanzas ese importe durante la promoción, el regalo se añade gratis a tu carrito.")}</p>
-            <button type="button" onClick={onClose}>{sfText("Volver a la carta")}</button>
           </div>
         ) : <>
-          <div className="sf-incentiveFocusModal__badge">
-            <span>{unlocked ? sfText("Premio") : active ? sfText("Faltan") : sfText("Incentivo")}</span>
-            <strong>{unlocked ? rewardLabel : active ? remainingLabel : targetLabel}</strong>
+          <div className="sf-giftHero" aria-hidden="true">
+            <svg className="sf-giftBurst" viewBox="0 0 220 108" fill="none">
+              <ellipse cx="110" cy="99" rx="38" ry="5" fill="#ffb02c" opacity=".26"/>
+              <path d="M37 18l3 9 10 3-10 3-3 10-3-10-10-3 10-3zm137 44 3 10 10 3-10 3-3 9-3-9-10-3 10-3z" fill="#ffad13"/>
+              <path d="M52 72l-7 6M167 29l6-9" stroke="#9961ff" strokeWidth="5" strokeLinecap="round"/>
+              <path d="M24 59l7 2M188 45l7-2" stroke="#ff5387" strokeWidth="5" strokeLinecap="round"/>
+              <circle cx="60" cy="8" r="3" fill="#ff6893"/><circle cx="151" cy="10" r="3" fill="#ffbd31"/>
+            </svg>
+            <Gift inCart={inCart} />
           </div>
-          <div className="sf-incentiveFocusModal__copy">
-            <span>{counterLabel}</span>
+          <div className="sf-incentiveFocusModal__copy sf-giftDetails">
             <h3 id="sf-incentiveFocusTitle">{title}</h3>
-            <p>{message}</p>
+            <p>{product}</p>
+            {(!active || unlocked) && <b>{sfText("Gratis desde {}", targetLabel)}</b>}
+            <span className="sf-giftCountdown">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2" strokeLinecap="round"/>
+              </svg>
+              {deadline == null ? counterLabel : active
+                ? sfText("Termina en {}", formatDurationMs(deadline - now))
+                : sfText("Disponible en {}", formatDurationMs(deadline - now))}
+            </span>
           </div>
           {active && !unlocked && (
-            <div className="sf-incentiveFocusModal__stats" aria-label={sfText("Detalle del incentivo")}>
-              <span>
-                <b>{currentLabel}</b>
-                {sfText("Pedido elegible")}
-              </span>
-              <span>
-                <b>{targetLabel}</b>
-                {sfText("Meta")}
-              </span>
+            <div className="sf-incentiveFocusModal__stats">
+              <span><b>{currentLabel}</b>{sfText("Pedido elegible")}</span>
+              <span><b>{targetLabel}</b>{sfText("Meta")}</span>
             </div>
           )}
         </>}
+        <button type="button" className="sf-giftReturn" onClick={onClose}>{sfText("Volver a la carta")}</button>
       </div>
     </div>
   );
@@ -2480,7 +2495,7 @@ function StorefrontSession() {
   const activeIncentive = activeTimeLeft !== 0 && incentiveRewardPizza && !isClearanceLine(incentiveRewardPizza) ? incentiveSnapshot : null;
   const [nextSnapshot, setNextIncentive] = useState(null);
   const nextIncentive = (rewardProduct(menu, nextSnapshot) || rewardProduct(upcoming, nextSnapshot)) ? nextSnapshot : null;
-  const nextRewardName = rewardTitle(nextIncentive?.rewardPizza?.name, nextIncentive?.rewardVariant);
+  const nextRewardName = rewardTitle(nextIncentive?.rewardPizza?.name, nextIncentive);
   const cartReward = cart.find(isIncentiveRewardCartLine);
   const pendingReward = cartReward && !matchesReward(cartReward, activeIncentive);
   const [storeAverageTicket, setStoreAverageTicket] = useState(0);
@@ -5230,7 +5245,7 @@ function StorefrontSession() {
   const incentiveRemaining = Math.max(incentiveTarget - cartProductSubtotal, 0);
   const incentiveUnlocked = activeIncentive && incentiveTarget > 0 && incentiveRemaining <= 0;
   const incentiveRewardName = activeIncentive?.rewardPizza?.name || sfText("tu recompensa");
-  const incentiveRewardTitle = rewardTitle(incentiveRewardName, activeIncentive?.rewardVariant);
+  const incentiveRewardTitle = rewardTitle(incentiveRewardName, activeIncentive);
   const incentiveRewardLabel = sfText("{} GRATIS", incentiveRewardTitle);
   const incentiveRewardSize = activeIncentive?.rewardVariant.size;
   const incentiveRewardPrice = useMemo(() => {
@@ -5255,6 +5270,7 @@ function StorefrontSession() {
     : sfText("Disponible en {}", formatDurationMs(nextIncentiveStartsInMs));
   const hasGridIncentiveBanner = Boolean(displayedIncentive && incentiveTarget > 0);
   const gridIncentiveRemainingLabel = formatMoney(incentiveRemaining, currency);
+  const giftRemainingMs = activeIncentive ? activeIncentiveTimeLeftMs : nextIncentiveStartsInMs;
   const gridIncentiveTargetLabel = formatMoney(incentiveTarget, currency);
   const gridIncentiveCurrentLabel = formatMoney(cartProductSubtotal, currency);
   const giftInCart = Boolean(incentiveUnlocked && cartReward && !pendingReward);
@@ -7048,7 +7064,7 @@ function StorefrontSession() {
                       <div className="sf-cartRowMain">
                         <strong>
                           {isIncentiveRewardCartLine(line)
-                            ? pendingReward ? cartRewardTitle(line) : sfText("{} GRATIS", cartRewardTitle(line))
+                            ? pendingReward ? cartRewardTitle(line) : incentiveRewardLabel
                             : isCouponCartLine(line) && line.coupon?.code
                             ? sfText("Cupón {}", line.coupon.code)
                             : line.source === "queue_boost" ? sfText("Boost de emergencia") : line.name}
@@ -7056,7 +7072,7 @@ function StorefrontSession() {
                         {isClearanceLine(line) && <span className="sf-clearanceBadge">{sfText("Liquidación · Recogida sin pedido mínimo")}</span>}
                         {isIncentiveRewardCartLine(line) && (
                           <>
-                            <span>{sfText("Incentivo #")}{line.incentiveId} · {line.size} × {line.qty}</span>
+                            <span>{sfText("Regalo")} · {pendingReward || !hasSingleRewardSize(activeIncentive) ? line.size + " × " : "× "}{line.qty}</span>
                             {pendingReward && <div role="alert">
                               <p>{sfText("Este premio no está disponible ahora. Puedes esperar o quitarlo para continuar.")}</p>
                               {earnedReward && <button type="button" className="sf-secondaryBtn" onClick={() => {
@@ -7333,7 +7349,7 @@ function StorefrontSession() {
                   ? sfText("al recibir tu pedido.")
                   : sfText("al recoger tu pedido.")} {sfText("No se cobra ahora.")}
               </p>
-              {cartReward && !pendingReward && <p>{sfText("{} GRATIS", cartRewardTitle(cartReward))}</p>}
+              {cartReward && !pendingReward && <p>{incentiveRewardLabel}</p>}
               {scheduledOrderLabel && <p className="sf-cashConfirmSchedule">{scheduledOrderLabel}</p>}
               <div className="sf-cashConfirmRoute">
                 <span>{getStoreServiceMode(store, orderSelection) === "delivery" ? sfText("Entrega a domicilio") : sfText("Recogida en tienda")}</span>
@@ -8563,11 +8579,11 @@ function StorefrontSession() {
         active={Boolean(activeIncentive)}
         title={schedule?.title || giftHeadline}
         unlocked={Boolean(incentiveUnlocked)}
-        remainingLabel={gridIncentiveRemainingLabel}
+        inCart={giftInCart}
         targetLabel={gridIncentiveTargetLabel}
         currentLabel={gridIncentiveCurrentLabel}
-        rewardLabel={incentiveRewardLabel}
-        message={giftOffer}
+        product={activeIncentive ? incentiveRewardTitle : nextRewardName}
+        deadline={giftRemainingMs == null ? null : incentiveNowMs + giftRemainingMs}
         counterLabel={incentiveCounterLabel}
       />
 

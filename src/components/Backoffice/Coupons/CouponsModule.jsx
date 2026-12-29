@@ -111,7 +111,7 @@ export default function CouponsModule({ partner, language, renewalRequest, initi
           <div hidden={directory}><OfferCreatePanel partnerId={partnerId} /></div>
         </>}
         {initialView === "channelShiftQr" && <ChannelShiftQrPanel partnerId={partnerId} />}
-        {initialView === "promos" && <PromosPanel partnerId={partnerId} />}
+        {initialView === "promos" && <PromosPanel key={partnerId} partnerId={partnerId} language={language} visible={view === "edit"} />}
         {initialView === "directDiscounts" && <DirectDiscountsPanel partnerId={partnerId} />}
         {initialView === "incentives" && <IncentivesPanel renewalRequest={renewalRequest} language={language} partnerId={partnerId} startCreating={startCreating} />}
       </div>}

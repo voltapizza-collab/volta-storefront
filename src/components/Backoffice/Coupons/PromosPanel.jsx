@@ -1,3 +1,5 @@
+import { PromoAvailability, usePromoCheck } from "./PromoAvailability";
+import { createBackofficeTranslator } from "../../../constants/i18n";
 import { RenewButton, OfferStatus, useRenewalVersion } from "./OfferRenewals";
 import { pricedSizes as getPizzaSizes, validPrice as hasActivePrice } from "../../../utils/catalogPrices";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
@@ -130,7 +132,9 @@ const isPubliclyLaunched = (pizza) => {
   return Number.isNaN(launchDate.getTime()) || launchDate <= now;
 };
 
-export default function PromosPanel({ partnerId }) {
+export default function PromosPanel({ partnerId, language = "es", visible = true }) {
+  const t = createBackofficeTranslator(language);
+  const checkId = useId();
   const renewalVersion = useRenewalVersion();
   const fileInputId = useId();
   const [pizzas, setPizzas] = useState([]);
@@ -143,6 +147,12 @@ export default function PromosPanel({ partnerId }) {
   const [message, setMessage] = useState("");
   const [choiceDrafts, setChoiceDrafts] = useState({});
   const [openCategoryKey, setOpenCategoryKey] = useState("");
+
+  const savedCheck = usePromoCheck(partnerId, visible && !loading && promos.length > 0, promos);
+  const draftCheck = usePromoCheck(partnerId, visible, renewalVersion, form.items);
+  const checking = form.items.length > 0 && !draftCheck.data;
+  const blocked = draftCheck.data?.reports?.[0]?.blocked.length > 0;
+  const scrollToCheck = () => document.getElementById(checkId)?.scrollIntoView?.({block:"center"});
 
   const loadAll = useCallback(async () => {
     if (!partnerId) return;
@@ -414,6 +424,8 @@ export default function PromosPanel({ partnerId }) {
     const windowEnd = minutesToTime(promo.windowEnd);
 
     setEditingId(promo.id);
+    setMessage("");
+    window.requestAnimationFrame(scrollToCheck);
     setExistingImage(promo.image || "");
     setForm({
       title: promo.title || "",
@@ -447,6 +459,7 @@ export default function PromosPanel({ partnerId }) {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (checking || saving) return;
     setSaving(true);
     setMessage("");
 
@@ -510,7 +523,7 @@ export default function PromosPanel({ partnerId }) {
         ? matchingGroup.sizeOptions
         : getItemSizes(item);
       const priceBySize = matchingGroup?.priceBySize || item.priceBySize || {};
-      const size = sizeOptions.includes(item.size) ? item.size : sizeOptions[0] || "";
+      const size = item.size || sizeOptions[0] || "";
       const categoryName = matchingGroup?.category || item.categoryName || item.category || item.name || "Categoria";
       const optionNames = optionProductIds
         .map((id) => pizzaById.get(id)?.name)
@@ -537,7 +550,7 @@ export default function PromosPanel({ partnerId }) {
     const pizza = pizzaById.get(item.pizzaId);
     const priceBySize = pizza?.priceBySize || item.priceBySize || {};
     const sizeOptions = pizza ? getPizzaSizes(pizza) : getItemSizes(item);
-    const size = sizeOptions.includes(item.size) ? item.size : sizeOptions[0] || "";
+    const size = item.size || sizeOptions[0] || "";
 
     return {
       ...item,
@@ -554,6 +567,8 @@ export default function PromosPanel({ partnerId }) {
 
   return (
     <div className="cp-promosLayout">
+      {!form.items.length && !editingId && !loading && promos.length > 0 &&
+        <PromoAvailability check={savedCheck} promos={promos} t={t} onEdit={editPromo}/>}
       <form className="cp-card cp-form cp-promoBuilder" onSubmit={submit}>
         <div>
           <div className="cp-kicker">Promos</div>
@@ -873,6 +888,8 @@ export default function PromosPanel({ partnerId }) {
                     updateItem(itemKey, "size", event.target.value)
                   }
                 >
+                  {normalizedItem.size && !getItemSizes(normalizedItem).includes(normalizedItem.size) &&
+                    <option value={normalizedItem.size}>{normalizedItem.size} ⚠</option>}
                   {getItemSizes(normalizedItem).map((size) => (
                     <option key={size} value={size}>
                       {size}
@@ -905,14 +922,15 @@ export default function PromosPanel({ partnerId }) {
           )}
         </div>
 
+        {form.items.length > 0 && <PromoAvailability check={draftCheck} t={t} id={checkId}/>}
         <div className="cp-actions">
           {editingId && (
             <button type="button" className="cp-tabBtn" onClick={resetForm}>
               Cancelar edicion
             </button>
           )}
-          <button className="cp-primaryBtn" disabled={saving} type="submit">
-            {saving ? "Guardando..." : editingId ? "Actualizar promo" : "Crear promo"}
+          <button className="cp-primaryBtn" disabled={saving || checking} type="submit">
+            {saving ? "Guardando..." : blocked ? t("promoCheck.save") : editingId ? "Actualizar promo" : "Crear promo"}
           </button>
         </div>
 
@@ -940,7 +958,12 @@ export default function PromosPanel({ partnerId }) {
               <tbody>
                 {promos.map((promo) => (
                   <tr key={promo.id}>
-                    <td>{promo.title}</td>
+                    <td>{promo.title}
+                      {savedCheck.data?.reports?.some(r => r.id === promo.id && r.blocked.length) &&
+                        <button className="cp-promoReview" type="button" onClick={() => editPromo(promo)}>
+                          ⚠ {t("promoCheck.review")}
+                        </button>}
+                    </td>
                     <td>{formatPrice(promo.totalPrice)}</td>
                     <td>
                       <OfferStatus row={promo} dates/>

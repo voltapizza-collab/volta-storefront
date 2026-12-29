@@ -1635,3 +1635,41 @@
 }
 .cp-offers .cp-tokenActions .cp-renewBtn { margin: 0; min-height: 38px; }
 .cp-offers .cp-tokenActions .cp-pill { justify-content: center; }
+
+.cp-promosLayout, .cp-promoBuilder { grid-template-columns:minmax(0,1fr); min-width:0; }
+.cp-promoAlert, .cp-checkState {
+  padding:16px; border-radius:18px; border:1px solid #f4c578;
+  background:#fff6e3; color:#442106; font-size:14px; line-height:1.45;
+  overflow-wrap:anywhere; scroll-margin:16px; text-align:left;
+}
+.cp-promoAlertHead { display:flex; gap:12px; align-items:flex-start; }
+.cp-promoAlertHead > span {
+  display:grid; place-items:center; flex:0 0 34px; height:34px;
+  background:#ffb722; color:#3e1360; border-radius:12px; font-size:23px; font-weight:950;
+}
+.cp-promoAlert .cp-promoAlertHead h3 { margin:0; font-size:17px; color:#37115f; line-height:1.3; }
+.cp-promoAlert .cp-promoAlertHead p { margin:4px 0 0; color:#624220; font-size:13px; }
+.cp-promoAlert details { margin-top:12px; padding:10px 12px; border-radius:13px; background:white; }
+.cp-promoAlert summary { cursor:pointer; font-weight:850; color:#311356; }
+.cp-promoAlert summary small { display:inline-block; margin:2px 6px; border-radius:10px;
+  padding:3px 8px; background:#ffeadc; color:#983700; font-size:12px; }
+.cp-blockedStore { margin:12px 0 0; background:#ffffffbf; border-radius:12px; padding:10px 12px; }
+details .cp-blockedStore { padding:8px 0; border-top:1px solid #f3e7d4; border-radius:0; }
+.cp-blockedStore strong { color:#9c3800; }
+.cp-blockedStore ul { padding-left:19px; margin:4px 0 0; }
+.cp-blockedStore li { margin:4px 0; }
+.cp-blockedStore li::marker { color:#cf4900; }
+.cp-blockedStore li span { display:block; font-size:13px; }
+.cp-promoAlert button, .cp-checkState button, .cp-table .cp-promoReview {
+  display:block; cursor:pointer; padding:8px 12px; margin-top:6px; background:#f4ebff;
+  color:#470095; font:inherit; font-weight:800; border:0; border-radius:12px;
+}
+.cp-table .cp-promoReview { background:#fff0d6; color:#823200; font-size:12px; }
+.cp-checkState.is-ok { background:#edf9ee; color:#19552d; border-color:#cde7d3; }
+@media(max-width:600px) {
+  .cp-promoAlert { padding:12px; }
+  .cp-promoAlertHead { gap:8px; }
+  .cp-promoAlert .cp-promoAlertHead h3 { font-size:15px; }
+  .cp-promoAlert summary small { margin:4px 0 0; }
+  .cp-promosLayout .cp-card, .cp-promosLayout .cp-promoBag { min-width:0; }
+}

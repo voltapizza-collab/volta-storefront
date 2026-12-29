@@ -1,7 +1,7 @@
 import { useRef, useCallback, useEffect, useMemo, useState } from "react";
 import { createBackofficeTranslator } from "../../../constants/i18n";
 import { hasSingleRewardSize } from "../../../utils/incentiveReward";
-import RenewIncentive from "./RenewIncentive";
+import RenewOffer from "./RenewOffer";
 import api from "../../../setupAxios";
 import "../../../styles/CouponsModule.css";
 
@@ -477,7 +477,7 @@ export default function IncentivesPanel({ partnerId, renewalRequest, startCreati
         )}
       </section>
 
-      {renewing && <RenewIncentive incentive={renewing} partnerId={partnerId} language={language}
+      {renewing && <RenewOffer offer={renewing} partnerId={partnerId} language={language}
         onClose={() => setRenewing(null)} onEdit={() => { setRenewing(null); openEdit(renewing); }}
         onSaved={() => {
           setRenewing(null);

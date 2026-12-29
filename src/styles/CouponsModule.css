@@ -1602,3 +1602,36 @@
 }
 .cp-renewActions button:last-child { background: #4a1096; color: white; }
 .cp-renewActions button:disabled { opacity: .6; cursor: wait; }
+
+.cp-offers button.cp-renewBtn { color: white; background: #4a1096; padding: 8px 12px; border: 0; cursor: pointer; border-radius: 12px; margin-right: 4px; font-weight: 800; }
+.cp-offers button.cp-renewBtn:hover { background:#6118b8; color:white; }
+.cp-offers button.cp-renewBtn:disabled { opacity:.5; cursor:not-allowed; }
+.cp-offerStatus { display:grid; gap:4px; font-size:14px; justify-items:start; }
+.cp-offerStatus strong { padding:4px 8px; border-radius:10px; background:#f3eefb; color:#4c2284; }
+.cp-offerStatus[data-state="expired"] strong { background:#ffe3e8; color:#a02134; }
+.cp-offerStatus[data-state="scheduled"] strong { background:#e5eeff; color:#214f98; }
+.cp-offerStatus[data-state="current"] strong { background:#e0f6e8; color:#166437; }
+.cp-offerStatus small { white-space:nowrap; color:#50445e; font-size:12px; }
+.cp-renewPicker[open] { display:grid; gap:10px; }
+.cp-renewPicker > button { display:grid; gap:4px; border:1px solid #e6daf7; padding:12px; border-radius:12px;
+  background:white; color:#45168a; text-align:left; cursor:pointer; font:inherit; overflow-wrap:anywhere; }
+.cp-renewPicker > button:hover { border-color:#4a1096; }
+.cp-renewPicker > button span { font-size:13px; color:#9a2134; }
+.cp-renewDone { position:fixed; bottom:48px; left:50%; transform:translateX(-50%); z-index:2200; border-radius:14px;
+  background:#135334; color:white; padding:14px 20px; font-weight:800; }
+
+.cp-topDealsTable .cp-offerStatus { margin-top: 6px; }
+.cp-offers .cp-grid > .cp-card { min-width: 0; }
+@media (max-width: 720px) {
+  .cp-offers .cp-grid { grid-template-columns: minmax(0,1fr); }
+  .cp-offers .cp-grid > .cp-card { padding: 14px; }
+}
+
+.cp-offers .cp-tokenActions:has(.cp-renewBtn) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  min-width: 192px;
+  max-width: 240px;
+}
+.cp-offers .cp-tokenActions .cp-renewBtn { margin: 0; min-height: 38px; }
+.cp-offers .cp-tokenActions .cp-pill { justify-content: center; }

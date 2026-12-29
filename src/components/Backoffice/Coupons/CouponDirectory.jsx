@@ -1,3 +1,4 @@
+import { RenewButton, OfferStatus, useRenewalVersion } from "./OfferRenewals";
 import { useEffect, useState } from "react";
 import api from "../../../setupAxios";
 
@@ -63,6 +64,7 @@ function EditCoupon({ row, partnerId, done, cancel }) {
 }
 
 export default function CouponDirectory({ partnerId, pool, onClose, onSaved }) {
+  const renewalVersion = useRenewalVersion();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [data, setData] = useState(null);
@@ -82,10 +84,10 @@ export default function CouponDirectory({ partnerId, pool, onClose, onSaved }) {
       if (current) setData(response.data?.ok ? response.data : { error:true });
     }).catch(() => { if (current) setData({error:true}); });
     return () => { current = false; };
-  },[partnerId, page, search, pool, refresh]);
+  },[partnerId, page, search, pool, refresh, renewalVersion]);
 
   if (edit) return <EditCoupon row={edit} partnerId={partnerId} cancel={() => setEdit(null)} done={() => {
-    setEdit(null); setFeedback("Cambios guardados."); setRefresh(n => n+1); onSaved?.();
+    window.dispatchEvent(new Event("volta:offer-created")); setEdit(null); setFeedback("Cambios guardados."); setRefresh(n => n+1); onSaved?.();
   }} />;
   return <section className="op-block">
     <div className="op-heading">
@@ -106,8 +108,8 @@ export default function CouponDirectory({ partnerId, pool, onClose, onSaved }) {
       {!data.items.length ? <p>No hay cupones para esta búsqueda.</p> : <div className="op-table"><table>
         <thead><tr><th>Código</th><th>Descuento</th><th>Estado</th><th>Vence</th><th>Acción</th></tr></thead>
         <tbody>{data.items.map(row => <tr key={row.id}><th scope="row">#{row.id} · {row.code}</th><td>{row.title}</td>
-          <td>{stateLabel(row)}</td><td>{row.expiresAt ? new Date(row.expiresAt).toLocaleDateString("es-ES",{timeZone:"UTC"}) : "Sin fecha"}</td>
-          <td>{row.editable ? <button type="button" onClick={() => setEdit(row)}>Editar</button> : "Solo lectura"}</td>
+          <td><OfferStatus row={row}>{stateLabel(row)}</OfferStatus></td><td>{row.expiresAt ? new Date(row.expiresAt).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}) : "Sin fecha"}</td>
+          <td><RenewButton row={row}/>{row.editable ? <button type="button" onClick={() => setEdit(row)}>Editar</button> : "Solo lectura"}</td>
         </tr>)}</tbody>
       </table></div>}
       <div className="op-heading"><button type="button" disabled={page === 1} onClick={() => setPage(n => n-1)}>Anterior</button>

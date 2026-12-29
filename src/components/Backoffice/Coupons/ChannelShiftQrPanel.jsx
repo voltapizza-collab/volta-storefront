@@ -1,3 +1,4 @@
+import { RenewButton, OfferStatus, useRenewalVersion } from "./OfferRenewals";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import api from "../../../setupAxios";
@@ -52,6 +53,7 @@ const normalizeStoresResponse = (data) => {
 };
 
 export default function ChannelShiftQrPanel({ partnerId }) {
+  const renewalVersion = useRenewalVersion();
   const [stores, setStores] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -146,7 +148,7 @@ export default function ChannelShiftQrPanel({ partnerId }) {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, renewalVersion]);
 
   const updateForm = (key, value) => {
     setForm((current) => {
@@ -571,12 +573,13 @@ export default function ChannelShiftQrPanel({ partnerId }) {
                       <p>Los escaneos cuentan aperturas del enlace, incluidas las visitas repetidas.</p>
                     </details>
                   </div> : <>{item.usedCount || 0} uso{Number(item.usedCount || 0) === 1 ? "" : "s"}</>}</td>
-                  <td>{statusLabel(item.status)}</td>
+                  <td><OfferStatus row={item}>{statusLabel(item.status)}</OfferStatus></td>
                   <td>
                     <div className="cp-tableActions cp-tokenActions">
                       <button type="button" className="cp-pill is-active" onClick={() => openQr(item)}>
                         Ver QR
                       </button>
+                      <RenewButton row={item} disabled={actioningId === item.id}/>
                       {item.status === "DISABLED" ? (
                         <button
                           type="button"

@@ -75,13 +75,19 @@ function Illustration({ id }) {
 
 export default function SetupArt({ id }) {
   if (id === "first-gift") return <GiftEngine />;
+  const renewalArt = { "renew-coupons":"first-coupon", "renew-qr":"first-qr", "renew-promos":"first-promo", "renew-deals":"first-deal" };
   return (
     <svg className="bo-gift-engine" viewBox="0 0 280 150" fill="none" aria-hidden="true">
       <ellipse cx="142" cy="137" rx="82" ry="7" fill="#4a106b" opacity=".12" />
       <g strokeLinecap="round" strokeLinejoin="round">
         <path stroke="#b25112" strokeWidth="4" d="M19 80h24M30 96h18m-6 15h13" />
         <path fill="#ffb400" d="m41 13 5 14 14 5-14 5-5 14-5-14-14-5 14-5zm196 76 5 12 12 5-12 5-5 12-5-12-12-5 12-5z" />
-        <g stroke="#371169" strokeWidth="4"><Illustration id={id} /></g>
+        <g stroke="#371169" strokeWidth="4"><Illustration id={renewalArt[id] || id} />
+          {renewalArt[id] && <g>
+            <circle cx="199" cy="106" r="32" fill="#ff6878"/>
+            <circle cx="199" cy="106" r="25" fill="#fffae8"/>
+            <path d="M199 90v16l12 6m-20-42h16m-8 0v5" />
+          </g>}</g>
         <path fill="#ffcd1d" stroke="#371169" strokeWidth="3" d="m236 6-22 26 13 1-4 18 27-29h-16z" />
         <path stroke="#e63959" strokeWidth="4" d="m76 28-8-12m127 8 4-10m40 52 13-4" />
       </g>

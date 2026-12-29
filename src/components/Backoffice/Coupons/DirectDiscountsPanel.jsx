@@ -1,3 +1,4 @@
+import { RenewButton, OfferStatus, useRenewalVersion } from "./OfferRenewals";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../../../setupAxios";
 import "../../../styles/CouponsModule.css";
@@ -159,6 +160,7 @@ const isPubliclyLaunched = (pizza) => {
 };
 
 export default function DirectDiscountsPanel({ partnerId }) {
+  const renewalVersion = useRenewalVersion();
   const [pizzas, setPizzas] = useState([]);
   const [stores, setStores] = useState([]);
   const [discounts, setDiscounts] = useState([]);
@@ -205,7 +207,7 @@ export default function DirectDiscountsPanel({ partnerId }) {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, renewalVersion]);
 
   const pizzasByCategory = useMemo(() => {
     const map = new Map();
@@ -736,8 +738,8 @@ export default function DirectDiscountsPanel({ partnerId }) {
       </form>
 
       <section className="cp-card">
-        <div className="cp-kicker">Activos</div>
-        <h3>Top Deals publicados</h3>
+        <div className="cp-kicker">Ofertas</div>
+        <h3>Mis Top Deals</h3>
 
         {loading ? (
           <div className="cp-stateCard">Cargando Top Deals...</div>
@@ -746,7 +748,7 @@ export default function DirectDiscountsPanel({ partnerId }) {
             <table className="cp-table cp-topDealsTable">
               <thead>
                 <tr>
-                  <th>Nombre</th>
+                  <th>Nombre y vigencia</th>
                   <th>Top Deal</th>
                   <th title="Cantidad disponible / unidades usadas">Cantidad / usados</th>
                   <th>Productos</th>
@@ -757,7 +759,9 @@ export default function DirectDiscountsPanel({ partnerId }) {
               <tbody>
                 {discounts.map((discount) => (
                   <tr key={discount.id}>
-                    <td>{discount.title}{discount.isClearance && <small className="cp-clearanceLabel"> · Liquidación</small>}</td>
+                    <td>{discount.title}{discount.isClearance && <small className="cp-clearanceLabel"> · Liquidación</small>}
+                      <OfferStatus row={discount} dates/>
+                    </td>
                     <td>{formatTopDealValue(discount)}</td>
                     <td title={discount.usageLimitScope === "DAILY" ? "Disponibles hoy / usados hoy (∞ = ilimitado)" : "Disponibles / usados (∞ = ilimitado)"}>
                       {formatTopDealUsage(discount)}
@@ -770,6 +774,7 @@ export default function DirectDiscountsPanel({ partnerId }) {
                     <td>{discount.storeIds?.length || "Todas"}</td>
                     <td>
                       <div className="cp-rowActions">
+                        <RenewButton row={discount} disabled={editingId === discount.id}/>
                         <button type="button" onClick={() => openTodayModalForDiscount(discount)}>
                           Configurar hoy
                         </button>

@@ -81,13 +81,13 @@ export default function Backoffice() {
   const initialSmsPaymentStatus = initialParams.get("sms_payment");
   const initialNoticeTarget = initialSmsPaymentStatus ? "sms-credits" : initialParams.get("section");
   const initialNoticeModule = noticeModules[initialNoticeTarget];
-  const [renewalRequest, setRenewalRequest] = useState(() => initialNoticeTarget === "renew-gift"
-    ? { id: Number(initialParams.get("incentiveId")) } : null);
+  const [renewalRequest, setRenewalRequest] = useState(() => initialNoticeTarget?.startsWith("renew-")
+    ? { target: initialNoticeTarget, id: Number(initialParams.get("incentiveId")) } : null);
   const [offerShortcut, setOfferShortcut] = useState(initialNoticeModule?.group === "offers" ? initialNoticeTarget : null);
   const [smsFocusRequest, setSmsFocusRequest] = useState(initialNoticeTarget === "sms-credits" ? 1 : 0);
   const [language, setLanguage] = useState(getInitialBackofficeLanguage);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-  const [incentiveMenuOpen, setIncentiveMenuOpen] = useState(false);
+  const [offerMenuOpen, setOfferMenuOpen] = useState(false);
   const [activeModule, setActiveModule] = useState(initialNoticeModule?.module || "inventory");
   const [activeModuleGroup, setActiveModuleGroup] = useState(initialNoticeModule?.group || "inventory");
   const [expandedModules, setExpandedModules] = useState({
@@ -311,9 +311,9 @@ export default function Backoffice() {
   const openNoticeDestination = (target, incentiveId) => {
     const destination = noticeModules[target];
     if (!destination) return;
-    if (target === "renew-gift") {
-      setRenewalRequest({ id: incentiveId });
-      setIncentiveMenuOpen(false);
+    if (target.startsWith("renew-")) {
+      setRenewalRequest({ target, id: incentiveId });
+      setOfferMenuOpen(false);
     }
     setOfferShortcut(destination.group === "offers" ? target : null);
     setActiveModule(destination.module);
@@ -384,8 +384,10 @@ export default function Backoffice() {
   const isOffersChannelShiftQrActive = activeModule === "offersChannelShiftQr";
   const isOffersPromosActive = activeModule === "offersPromos";
   const isOffersDirectDiscountsActive = activeModule === "offersDirectDiscounts";
-  useEffect(() => setIncentiveMenuOpen(false), [activeModule]);
+  useEffect(() => setOfferMenuOpen(false), [activeModule]);
   const isOffersIncentivesActive = activeModule === "offersIncentives" || activeModule === "firstGift";
+  const compactOffers = isOffersCreateActive || isOffersPromosActive || isOffersChannelShiftQrActive ||
+    isOffersDirectDiscountsActive || isOffersIncentivesActive;
   const isOffersGroupActive =
     activeModuleGroup === "offers" ||
     isOffersOverviewActive ||
@@ -576,11 +578,11 @@ export default function Backoffice() {
   console.log("AUTH FINAL:", auth);
 
   return (
-    <div className="bo-container" data-incentives={isOffersIncentivesActive ? (incentiveMenuOpen ? "menu" : "panel") : undefined}>
-      {isOffersIncentivesActive && (
-        <button type="button" className="bo-incentiveMenu" aria-expanded={incentiveMenuOpen}
-          onClick={() => setIncentiveMenuOpen(open => !open)}>
-          {incentiveMenuOpen ? "← " + t("nav.incentives") : "☰ " + t("nav.modules")}
+    <div className="bo-container" data-offers={compactOffers ? (offerMenuOpen ? "menu" : "panel") : undefined}>
+      {compactOffers && (
+        <button type="button" className="bo-offerMenu" aria-expanded={offerMenuOpen}
+          onClick={() => setOfferMenuOpen(open => !open)}>
+          {offerMenuOpen ? "← " + t("nav.offers") : "☰ " + t("nav.modules")}
         </button>
       )}
       <div className="bo-sidebar">
@@ -808,6 +810,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersCreateActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
+                        setOfferMenuOpen(false);
                         setActiveModule("offersCreate");
                         setActiveModuleGroup("offers");
                     }}
@@ -819,6 +822,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersPromosActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
+                        setOfferMenuOpen(false);
                         setActiveModule("offersPromos");
                         setActiveModuleGroup("offers");
                       }}
@@ -830,6 +834,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersChannelShiftQrActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
+                        setOfferMenuOpen(false);
                         setActiveModule("offersChannelShiftQr");
                         setActiveModuleGroup("offers");
                       }}
@@ -841,6 +846,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersDirectDiscountsActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
+                        setOfferMenuOpen(false);
                         setActiveModule("offersDirectDiscounts");
                         setActiveModuleGroup("offers");
                       }}
@@ -852,7 +858,7 @@ export default function Backoffice() {
                       className={`bo-subbtn ${isOffersIncentivesActive ? "active" : ""}`}
                       onClick={() => {
                         setOfferShortcut(null);
-                        setIncentiveMenuOpen(false);
+                        setOfferMenuOpen(false);
                         setActiveModule("offersIncentives");
                         setActiveModuleGroup("offers");
                       }}
@@ -1120,19 +1126,19 @@ export default function Backoffice() {
           )}
 
           {activeModule === "offersCreate" && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "create"} partner={auth} direct={Boolean(offerShortcut)} initialView="create" />
+            <CouponsModule key={offerShortcut || "create"} partner={auth} direct={Boolean(offerShortcut)} initialView="create" language={language} renewalRequest={offerShortcut === renewalRequest?.target ? renewalRequest : null} />
           )}
 
           {activeModule === "offersChannelShiftQr" && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "channelShiftQr"} partner={auth} direct={Boolean(offerShortcut)} initialView="channelShiftQr" />
+            <CouponsModule key={offerShortcut || "channelShiftQr"} partner={auth} direct={Boolean(offerShortcut)} initialView="channelShiftQr" language={language} renewalRequest={offerShortcut === renewalRequest?.target ? renewalRequest : null} />
           )}
 
           {activeModule === "offersPromos" && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "promos"} partner={auth} direct={Boolean(offerShortcut)} initialView="promos" />
+            <CouponsModule key={offerShortcut || "promos"} partner={auth} direct={Boolean(offerShortcut)} initialView="promos" language={language} renewalRequest={offerShortcut === renewalRequest?.target ? renewalRequest : null} />
           )}
 
           {activeModule === "offersDirectDiscounts" && auth.partnerId && (
-            <CouponsModule key={offerShortcut || "directDiscounts"} partner={auth} direct={Boolean(offerShortcut)} initialView="directDiscounts" />
+            <CouponsModule key={offerShortcut || "directDiscounts"} partner={auth} direct={Boolean(offerShortcut)} initialView="directDiscounts" language={language} renewalRequest={offerShortcut === renewalRequest?.target ? renewalRequest : null} />
           )}
 
           {isOffersIncentivesActive && auth.partnerId && (

@@ -38,7 +38,7 @@ export default function BackofficeNotifications({ partnerId, onNavigate, languag
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   const pending = notifications.filter(item => item.requiresAction || !read.includes(notificationKey(item)));
-  const archived = mergeNotificationHistory(history.filter(item => item.id !== "renew-gift"), notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
+  const archived = mergeNotificationHistory(history.filter(item => !item.id.startsWith("renew-")), notifications.filter(item => !item.requiresAction && read.includes(notificationKey(item))));
   const current = localizeNotification(manualOpen ? [...notifications, ...archived].find(item => notificationKey(item) === selectedKey)
     : queue.map(key => pending.find(item => notificationKey(item) === key)).find(Boolean), locale, t);
   const setup = Boolean(current && offerSetupModules[current.id]);

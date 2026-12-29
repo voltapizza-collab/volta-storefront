@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import OfferRenewals from "./OfferRenewals";
 import SetupArt from "../Notifications/SetupArt";
 import OfferPerformance from "./OfferPerformance";
 import "../../../styles/OfferPerformance.css";
@@ -53,8 +54,8 @@ export default function CouponsModule({ partner, language, renewalRequest, initi
   const [directory, setDirectory] = useState(false);
   const [editorMounted, setEditorMounted] = useState(direct);
   useEffect(() => {
-    if (renewalRequest) { setEditorMounted(true); setView("edit"); }
-  }, [renewalRequest]);
+    if (renewalRequest) { setEditorMounted(true); setView("edit"); setDirectory(initialView === "create"); }
+  }, [renewalRequest, initialView]);
   if (!section) return (
     <section className="cp-shell"><div className="cp-panel">
       <div className="cp-head"><h2>Ofertas</h2></div>
@@ -97,6 +98,7 @@ export default function CouponsModule({ partner, language, renewalRequest, initi
           <b aria-hidden="true">→</b>
         </button>
       </div>}
+      <OfferRenewals section={section.key} language={language} partnerId={partnerId} request={renewalRequest}>
       {view === "gallery" && <GalleryManager partnerId={partnerId} />}
       {view === "track" && <OfferPerformance partnerId={partnerId} section={section.key} />}
       {editorMounted && <div hidden={view !== "edit"} className="op-editor">
@@ -113,6 +115,7 @@ export default function CouponsModule({ partner, language, renewalRequest, initi
         {initialView === "directDiscounts" && <DirectDiscountsPanel partnerId={partnerId} />}
         {initialView === "incentives" && <IncentivesPanel renewalRequest={renewalRequest} language={language} partnerId={partnerId} startCreating={startCreating} />}
       </div>}
+      </OfferRenewals>
     </section>
   );
 }

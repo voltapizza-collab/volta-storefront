@@ -1,3 +1,4 @@
+import { RenewButton, OfferStatus, useRenewalVersion } from "./OfferRenewals";
 import { pricedSizes as getPizzaSizes, validPrice as hasActivePrice } from "../../../utils/catalogPrices";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import api from "../../../setupAxios";
@@ -130,6 +131,7 @@ const isPubliclyLaunched = (pizza) => {
 };
 
 export default function PromosPanel({ partnerId }) {
+  const renewalVersion = useRenewalVersion();
   const fileInputId = useId();
   const [pizzas, setPizzas] = useState([]);
   const [promos, setPromos] = useState([]);
@@ -175,7 +177,7 @@ export default function PromosPanel({ partnerId }) {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, renewalVersion]);
 
   const pizzaById = useMemo(() => {
     const map = new Map();
@@ -918,8 +920,8 @@ export default function PromosPanel({ partnerId }) {
       </form>
 
       <section className="cp-card">
-        <div className="cp-kicker">Activas</div>
-        <h3>Promos publicadas</h3>
+        <div className="cp-kicker">Promos</div>
+        <h3>Mis promos</h3>
 
         {loading ? (
           <div className="cp-stateCard">Cargando promos...</div>
@@ -928,9 +930,9 @@ export default function PromosPanel({ partnerId }) {
             <table className="cp-table">
               <thead>
                 <tr>
-                  <th>Promo name</th>
+                  <th>Nombre</th>
                   <th>Precio global</th>
-                  <th>Fecha de lanzamiento</th>
+                  <th>Vigencia</th>
                   <th>Vendidas</th>
                   <th>Acciones</th>
                 </tr>
@@ -941,11 +943,12 @@ export default function PromosPanel({ partnerId }) {
                     <td>{promo.title}</td>
                     <td>{formatPrice(promo.totalPrice)}</td>
                     <td>
-                      {promo.activeFrom ? toDateTimeLocalValue(promo.activeFrom) : "Ahora"}
+                      <OfferStatus row={promo} dates/>
                     </td>
                     <td>{promo.soldCount || 0}</td>
                     <td>
                       <div className="cp-rowActions">
+                        <RenewButton row={promo} disabled={editingId === promo.id}/>
                         <button type="button" onClick={() => editPromo(promo)}>
                           Editar
                         </button>

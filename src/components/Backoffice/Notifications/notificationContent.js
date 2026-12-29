@@ -1,4 +1,8 @@
 export const offerSetupModules = {
+  "renew-coupons": "offersCreate",
+  "renew-qr": "offersChannelShiftQr",
+  "renew-promos": "offersPromos",
+  "renew-deals": "offersDirectDiscounts",
   "renew-gift": "offersIncentives",
   "first-gift": "firstGift",
   "first-coupon": "offersCreate",

@@ -289,12 +289,12 @@ test('optional size details follow the chosen variant without changing its price
   expect(document.querySelector('.sf-cartList')).not.toHaveTextContent('4 unidades');
 });
 
-function mockReward() {
+function mockReward(state = 'active', overrides = {}) {
   const get = api.get.getMockImplementation();
   api.get.mockImplementation(async path => {
-    if (path.includes('/incentives/active/one')) return {active:{
+    if (path.includes('/incentives/active/one')) return {[state]:{
       id:8, rewardPizzaId:1, rewardPizza:{name:'Pizza a 1'}, rewardVariantId:'v1',
-      rewardVariant:{id:'v1', size:'S', description:'4 unidades'}, triggerMode:'FIXED', fixedAmount:10,
+      rewardVariant:{id:'v1', size:'S', description:'4 unidades'}, triggerMode:'FIXED', fixedAmount:10, ...overrides,
     }};
     const data = await get(path);
     if (path.endsWith('/menu')) Object.assign(data.menu[0], {
@@ -313,6 +313,7 @@ test('the advertised presentation reaches the cart independently of a paid M', a
   fireEvent.click(modal.getByRole('button',{name:/^M /}));
   fireEvent.click(modal.getByRole('button',{name:/^Añadir · 10,00/}));
   await waitFor(()=>expect(draft()).toHaveLength(2));
+  expect(document.querySelector('.sf-catalogIncentive--desktop')).toHaveTextContent('¡Regalo en tu carrito!');
   expect(draft()[0]).toMatchObject({name:'Pizza a 1',size:'M',qty:1,subtotal:10});
   expect(draft()[1]).toMatchObject({type:'INCENTIVE_REWARD',rewardVariantId:'v1',size:'S',sizeDescription:'4 unidades'});
   fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
@@ -328,8 +329,40 @@ test('a saved legacy gift requires explicit acceptance before changing to S', as
   ]}));
   render(<StorePage/>);
   await waitFor(()=>expect(document.body).toHaveTextContent('Pizza a 1 — 4 unidades'));
+  expect(document.querySelector('.sf-catalogIncentive--desktop')).toHaveTextContent('¡Has ganado un regalo!');
+  expect(document.querySelector('.sf-giftBanner')).not.toHaveTextContent('en tu carrito');
   expect(draft()[1].size).toBe('M');
   if (!document.querySelector('.sf-cartList')) fireEvent.click(screen.getByRole('button',{name:/^Ver pedido,/}));
   fireEvent.click(await screen.findByRole('button',{name:/Aceptar Pizza a 1 — 4 unidades/}));
   await waitFor(()=>expect(draft()[1]).toMatchObject({size:'S',rewardVariantId:'v1'}));
+});
+
+test('upcoming gifts show the time, presentation and threshold on both layouts without granting a reward', async () => {
+  mockReward('next', {windowStart:1260, startsInMs:1200000});
+  localStorage.setItem('volta-repeat-cart-draft:a:centro', JSON.stringify({source:'active_cart', savedAt:Date.now(),items:[
+    {cartLineId:'paid',pizzaId:1,size:'M',qty:1,price:10,subtotal:10,name:'Pizza a 1'}
+  ]}));
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.querySelectorAll('.sf-giftBanner')).toHaveLength(2));
+  for (const banner of document.querySelectorAll('.sf-giftBanner')) {
+    expect(banner).toHaveAccessibleName(/¡Pronto, un regalo!.*Hoy a las 21:00.*Pizza a 1 — 4 unidades gratis desde 10,00/);
+    expect(banner.querySelector('.sf-giftTrack')).toBeNull();
+  }
+  expect(document.querySelector('.sf-catalogMobileToolbar .sf-giftBanner')).toHaveTextContent('Regalo a las 21:00');
+  fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));
+  expect(document.querySelector('.sf-incentiveFocusModal')).toHaveTextContent('Disponible en');
+  expect(draft()).toHaveLength(1);
+});
+
+test('gift progress shows only the amount left and updates after adding a product', async () => {
+  mockReward();
+  render(<StorePage/>);
+  await waitFor(()=>expect(document.body).toHaveTextContent('¡Llévate un regalo!'));
+  fireEvent.click(screen.getByRole('button',{name:'Comprar Pizza a 1'}));
+  const modal=within(document.querySelector('.sf-standardProductModal'));
+  fireEvent.click(modal.getByRole('button',{name:/^S /}));
+  fireEvent.click(modal.getByRole('button',{name:/^Añadir · 8,00/}));
+  await waitFor(()=>expect(document.querySelector('.sf-catalogIncentive--desktop')).toHaveTextContent('¡Te faltan 2,00'));
+  expect(document.querySelector('.sf-giftPercent')).toHaveTextContent('80%');
+  expect(draft()).toHaveLength(1);
 });

@@ -1,0 +1,172 @@
+.sf-shell.sf-catalog .sf-giftBanner {
+  --gift-accent: #ffe15e;
+  --gift-base: #3c118d;
+  --gift-end: #7924cc;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  margin: 0;
+  border: 0;
+  border-radius: 13px;
+  background: radial-gradient(ellipse 75px 90px at 7% 90%, #ffffff24, transparent),
+    linear-gradient(110deg, var(--gift-base) 20%, var(--gift-end));
+  color: #fff;
+  text-align: left;
+  white-space: normal;
+  font: 600 13px/1.26 Arial, sans-serif;
+  cursor: pointer;
+}
+.sf-shell.sf-catalog .sf-giftBanner[data-phase="active"] {
+  --gift-base: #4a0c9d;
+  --gift-end: #a01786;
+}
+.sf-shell.sf-catalog .sf-giftBanner[data-phase="won"] {
+  --gift-base: #06483d;
+  --gift-end: #00765a;
+  --gift-accent: #cdff8a;
+}
+.sf-giftBanner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, transparent 38%, #ffffff21 49%, transparent 58%);
+  transform: translateX(-100%);
+}
+.sf-giftBanner:focus-visible { outline: 3px solid #ffab1a; outline-offset: 2px; }
+.sf-giftBanner:hover .sf-giftArrow { transform: translateX(2px); }
+.sf-giftArt { width: 46px; height: 46px; filter: drop-shadow(0 3px 2px #19013042); }
+.sf-giftCopy { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.sf-giftLead { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; }
+.sf-giftLead strong { font: 800 16px/1.15 Arial, sans-serif; letter-spacing: -.3px; color: var(--gift-accent); }
+.sf-giftTime, .sf-giftPercent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sf-giftTime { border-radius: 20px; padding: 3px 7px; background: #21044763; }
+.sf-giftTime svg { flex: none; }
+.sf-giftTrack { display: block; margin-top: 2px; height: 5px; background: #ffffff47; border-radius: 12px; }
+.sf-giftTrack > span { display: block; height: 100%; background: var(--gift-accent); border-radius: inherit; }
+.sf-giftClock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe579;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sf-giftLead .sf-giftClock { margin-left: auto; padding: 5px 10px; border-radius: 20px; background: #21044763; }
+.sf-giftPercent + .sf-giftClock { margin-left: 4px; }
+.sf-giftClock[data-urgent="true"] { color: white; background: #af1236; border-radius: 5px; }
+@media (max-width: 760px) {
+  .sf-shell.sf-catalog .sf-giftBanner.sf-catalogIncentive--desktop { display: none; }
+  .sf-shell.sf-catalog .sf-catalogMobileToolbar.has-gift {
+    grid-template-columns: minmax(56px, max-content) minmax(0, 1fr) 44px 80px;
+  }
+  .sf-shell.sf-catalog .sf-catalogMobileToolbar.has-gift .lsf-cartbtn {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    justify-items: center;
+    align-content: center;
+    gap: 1px 3px;
+    padding: 2px 3px;
+    max-width: 80px;
+    min-height: 46px;
+    height: auto;
+  }
+  .sf-catalogMobileToolbar.has-gift .lsf-cartbtn .lsf-cartbtn__total {
+    grid-column: 1 / -1;
+    margin: 0;
+    font: 800 12px/1.1 Arial, sans-serif;
+    letter-spacing: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .sf-shell.sf-catalog .sf-giftBanner {
+    container-type: inline-size;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px;
+    padding: 4px 6px;
+    min-height: 50px;
+    border-radius: 11px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .sf-giftArt { width: 30px; height: 32px; }
+  .sf-giftArrow { display: none; }
+  .sf-giftCompact { display: grid; min-width: 0; gap: 1px; }
+  .sf-giftCompact strong { color: var(--gift-accent); font: 800 12px/1.1 Arial, sans-serif; }
+  .sf-giftCompact .sf-giftTrack { position: absolute; inset: auto 5% 0; margin: 0; height: 3px; }
+  .sf-giftCompact .sf-giftClock { gap: 2px; line-height: 14px; justify-content: center; justify-self: start; padding-right: 3px; }
+  .sf-giftCompact .sf-giftClock svg { height: 13px; flex-shrink: 0; }
+  .sf-giftCompact .sf-giftProduct {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 379px) {
+  .sf-shell.sf-catalog .sf-catalogMobileToolbar.has-gift {
+    grid-template-columns: minmax(52px, max-content) minmax(0, 1fr) 44px 70px;
+    column-gap: 3px;
+  }
+  .sf-catalogMobileToolbar.has-gift .sf-catalogTools__chevron { display: none; }
+  .sf-catalogMobileToolbar.has-gift .sf-catalogTools__label { padding-inline: 4px; }
+  .sf-shell.sf-catalog .sf-giftBanner { gap: 2px; padding-inline: 4px; }
+  .sf-giftArt { width: 23px; }
+}
+@container (max-width: 158px) {
+  .sf-giftArt { width: 21px; }
+  .sf-giftCompact strong { font-size: 11px; letter-spacing: -.25px; }
+}
+@container (max-width: 140px) {
+  .sf-giftArt { display: none; }
+  .sf-giftCompact { grid-column: 1 / -1; text-align: center; letter-spacing: -.18px; }
+  .sf-giftCompact .sf-giftClock { justify-self: center; }
+}
+@media (min-width: 761px) {
+  .sf-shell.sf-catalog .sf-giftBanner { padding: 10px 20px; gap: 14px; font-size: 15px; }
+  .sf-giftLead strong { font-size: 19px; }
+  .sf-giftTime, .sf-giftPercent { font-size: 14px; }
+  .sf-giftTime { padding: 5px 12px; }
+  .sf-giftArt { width: 54px; height: 54px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-giftClock svg { animation: sf-giftFlame 1.4s ease-in-out 3; transform-origin: 50% 100%; }
+  .sf-giftArt { animation: sf-giftTilt 5s ease-in-out 2; transform-origin: 50% 80%; }
+  .sf-giftBanner::after { animation: sf-giftShine 5s ease-in-out 2; }
+  .sf-giftTrack > span { transition: width .45s ease-out; }
+  .sf-giftArrow { transition: transform .18s ease-out; }
+  .sf-giftBanner[data-phase="won"] .sf-giftArt { animation: sf-giftCelebrate .65s ease-out; }
+}
+@keyframes sf-giftTilt {
+  0%, 19%, 100% { transform: none; }
+  6% { transform: translateY(-2px) rotate(9deg); }
+  12% { transform: rotate(-6deg); }
+}
+@keyframes sf-giftShine {
+  0%, 10% { transform: translateX(-100%); }
+  36%, 100% { transform: translateX(100%); }
+}
+@keyframes sf-giftCelebrate {
+  0% { transform: scale(.8); }
+  45% { transform: scale(1.13) rotate(10deg); }
+  75% { transform: scale(.97) rotate(-5deg); }
+}
+@keyframes sf-giftFlame {
+  50% { transform: scale(.88, 1.12) rotate(7deg); }
+}

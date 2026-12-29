@@ -118,14 +118,6 @@
 
   .sf-shell.sf-catalog .sf-lsfActionSearchLine > .sf-catalogCoupon { width: 160px; }
 
-  .sf-shell.sf-catalog .sf-lsfNavCeiling > .sf-incentiveBanner {
-    margin: 0;
-    padding: 12px 16px;
-    gap: 10px;
-    border-radius: 14px;
-    box-shadow: none;
-  }
-
   .sf-shell.sf-catalog .sf-catalogNav { align-items: flex-start; gap: 12px; }
   .sf-shell.sf-catalog .sf-catalogOffers { padding-right: 12px; background: transparent; }
   .sf-shell.sf-catalog .sf-catalogCategories { flex-wrap: wrap; overflow: visible; gap: 8px; }

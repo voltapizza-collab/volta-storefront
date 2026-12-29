@@ -59,7 +59,7 @@ test('the card and cart icon open one product detail without adding or turning o
   expect(draft()).toHaveLength(0);
 });
 
-test('Top Deal details require confirmation and the fixed promo still flips and adds via its icon', async () => {
+test('Top Deal details require confirmation and fixed promos show details without flipping and keep their quick-add icon', async () => {
   const get = api.get.getMockImplementation();
   api.get.mockImplementation(async path => {
     const data = await get(path);
@@ -79,9 +79,16 @@ test('Top Deal details require confirmation and the fixed promo still flips and 
   const icon = await screen.findByRole('button', {name:'Elegir promo Combo fijo'});
   const promo = icon.closest('.lsf-card');
   fireEvent.click(promo.querySelector('.lsf-card__image'));
-  expect(promo).toHaveClass('is-flipped');
+  expect(promo).not.toHaveClass('is-flipped');
+  expect(promo.querySelector('.lsf-flip__back')).toBeNull();
+  const picker=screen.getByRole('dialog',{name:'Combo fijo'});
+  expect(picker).toHaveTextContent('Pizza a 2');
   expect(draft()).toHaveLength(0);
-  fireEvent.click(promo.querySelector('.lsf-flip__back'));
+  fireEvent.keyDown(picker,{key:'Escape'});
+  expect(picker).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Ver promo Combo fijo'}));
+  fireEvent.click(within(screen.getByRole('dialog',{name:'Combo fijo'})).getByText('Volver al menú'));
+  expect(draft()).toHaveLength(0);
   fireEvent.click(icon);
   await waitFor(() => expect(draft()).toHaveLength(1));
   expect(draft()[0]).toMatchObject({type:'PROMO',promoId:9,subtotal:12});
@@ -180,7 +187,7 @@ test('promotion identifies the missing category, preserves an empty cart on retu
   });
   render(<StorePage/>);
   fireEvent.change(await screen.findByRole('combobox',{name:'Ofertas'}), {target:{value:'__PROMOS__'}});
-  fireEvent.click(await screen.findByRole('button',{name:'Elegir promo Combo'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Ver promo Combo'}));
   let modal=within(document.querySelector('.sf-promoPickerModal'));
   fireEvent.click(modal.getByRole('button',{name:/^Añadir/}));
   expect(modal.getByRole('alert')).toHaveTextContent('Elige 2 de Pizzas');

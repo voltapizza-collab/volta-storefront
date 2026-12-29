@@ -2349,6 +2349,13 @@ function StorefrontSession() {
   const [upcoming, setUpcoming] = useState([]);
   const [promos, setPromos] = useState([]);
   const [promoPickerOpen, setPromoPickerOpen] = useState(false);
+  const promoCloseRef = useRef(null);
+  useEffect(() => {
+    if (!promoPickerOpen) return undefined;
+    const previous = document.activeElement;
+    promoCloseRef.current?.focus({ preventScroll:true });
+    return () => previous?.focus?.({ preventScroll:true });
+  }, [promoPickerOpen]);
   const [pendingPromo, setPendingPromo] = useState(null);
   const [promoPickerSelections, setPromoPickerSelections] = useState({});
   const [promoPickerMessage, setPromoPickerMessage] = useState("");
@@ -5456,6 +5463,7 @@ function StorefrontSession() {
     Array.isArray(promo?.items) && promo.items.some(isPromoCategoryItem);
 
   const openPromoPicker = (promo) => {
+    if (!isPromoAvailable(promo, menu)) return;
     setPendingPromo(promo);
     setPromoPickerSelections({});
     setPromoPickerMessage("");
@@ -6206,21 +6214,14 @@ function StorefrontSession() {
                 <div className="lsf-grid-wrap">
                   <div className="lsf-grid lsf-grid--promos" role="list">
                     {filteredPromos.map((promo) => {
-                      const promoFlipId = `promo-${promo.id}`;
-                      const flipped = flippedId === promoFlipId;
-                      const promoItems = Array.isArray(promo.items) ? promo.items : [];
                       const promoDiscountPercent = getPromoDiscountPercent(promo, menuCatalog);
                       const promoCountdown = formatOfferCountdown(promo, incentiveNowMs);
 
                       return (
                         <div
                           key={promo.id}
-                          className={`lsf-card lsf-card--promo lsf-flip ${flipped ? "is-flipped" : ""}`}
-                          onClick={() =>
-                            setFlippedId((current) =>
-                              current === promoFlipId ? null : promoFlipId
-                            )
-                          }
+                          className="lsf-card lsf-card--promo"
+                          onClick={() => openPromoPicker(promo)}
                           role="listitem"
                         >
                           <div className="lsf-flip__inner">
@@ -6235,6 +6236,8 @@ function StorefrontSession() {
                                 )}
                               </div>
 
+                              <button type="button" className="sf-promoDetailsTarget" aria-haspopup="dialog"
+                                aria-label={sfText("Ver promo {}", promo.title)} />
                               <span className="lsf-promoBadge">Promo</span>
                               {promoDiscountPercent > 0 && (
                                 <span className="lsf-topDealDiscountSticker lsf-promoDiscountSticker">
@@ -6266,27 +6269,6 @@ function StorefrontSession() {
                               </div>
                             </div>
 
-                            <div className="lsf-flip__back">
-                              <div className="lsf-flip-desc lsf-promoFlipDesc">
-                                <div className="lsf-flip-title">{sfText("Contenido")}</div>
-                                <div className="lsf-promoFlipList">
-                                  {promoItems.length ? (
-                                    promoItems.map((item, index) => (
-                                      <span key={`${promo.id}-${item.pizzaId || item.name || index}`}>
-                                        {getPromoItemLabel(item, menuById)}
-                                      </span>
-                                    ))
-                                  ) : (
-                                    <span>{sfText("Promo activa")}</span>
-                                  )}
-                                </div>
-                                <div className="lsf-flip-closer">
-                                  {[formatPromoDate(promo.activeFrom), formatPromoDate(promo.expiresAt)]
-                                    .filter(Boolean)
-                                    .join(" - ") || sfText("Oferta limitada")}
-                                </div>
-                              </div>
-                            </div>
                           </div>
                         </div>
                       );
@@ -6844,14 +6826,30 @@ function StorefrontSession() {
         <div className="sf-modalOverlay" onClick={cancelPromo}>
           <div
             className="sf-modalCard sf-promoPickerModal"
+            role="dialog" aria-modal="true" aria-labelledby="sf-promo-title"
+            onKeyDown={event => {
+              if (event.key === "Escape") { event.stopPropagation(); cancelPromo(); }
+              if (event.key === "Tab") {
+                const controls = event.currentTarget.querySelectorAll("button:not(:disabled)");
+                const first = controls[0], last = controls[controls.length - 1];
+                if (document.activeElement === (event.shiftKey ? first : last)) {
+                  event.preventDefault();
+                  (event.shiftKey ? last : first).focus();
+                }
+              }
+            }}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="sf-cartModalHead">
               <div>
-                <span>Promo</span>
-                <h3>{pendingPromo.title || sfText("Elige tu promo")}</h3>
+                <span>Promo{(pendingPromo.activeFrom || pendingPromo.expiresAt) &&
+                  " · " + (pendingPromo.activeFrom && pendingPromo.expiresAt
+                    ? [formatPromoDate(pendingPromo.activeFrom), formatPromoDate(pendingPromo.expiresAt)].join(" – ")
+                    : pendingPromo.expiresAt ? sfText("Hasta {}",formatPromoDate(pendingPromo.expiresAt))
+                    : sfText("Desde {}",formatPromoDate(pendingPromo.activeFrom)))}</span>
+                <h3 id="sf-promo-title">{pendingPromo.title || sfText("Elige tu promo")}</h3>
               </div>
-              <button
+              <button ref={promoCloseRef}
                 type="button"
                 className="sf-modalCloseBtn"
                 onClick={cancelPromo}
@@ -6862,6 +6860,13 @@ function StorefrontSession() {
             </div>
 
             <div className="sf-promoPickerBody">
+              {pendingPromo.description && <p className="sf-promoDescription">{pendingPromo.description}</p>}
+              {pendingPromo.items?.length > 1 && pendingPromo.items.some(isPromoCategoryItem) && (
+                <div className="sf-promoSummary">
+                  <strong>{sfText("Contenido")}</strong>
+                  {pendingPromo.items.map(item => getPromoItemLabel(item, menuById)).join("  ·  ")}
+                </div>
+              )}
               {(pendingPromo.items || []).map((item, index) => {
                 if (!isPromoCategoryItem(item)) {
                   return (
@@ -6898,6 +6903,7 @@ function StorefrontSession() {
                               key={option.pizzaId}
                               type="button"
                               className={`sf-promoChoiceOption ${active ? "is-selected" : ""}`}
+                              aria-pressed={active}
                               onClick={() => choosePromoOption(choiceKey, option, requiredCount)}
                             >
                               <span className="sf-promoChoiceImage">
@@ -6924,12 +6930,12 @@ function StorefrontSession() {
                 );
               })}
 
-              {promoPickerMessage && (
-                <div className="sf-reservationMessage is-error" role="alert">{promoPickerMessage}</div>
-              )}
             </div>
 
             <div className="sf-productPickerActions">
+              {promoPickerMessage && (
+                <div className="sf-reservationMessage is-error" role="alert">{promoPickerMessage}</div>
+              )}
               <button type="button" className="sf-secondaryBtn" onClick={cancelPromo}>
                 {sfText("Volver al menú")}
               </button>

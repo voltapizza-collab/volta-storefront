@@ -92,13 +92,13 @@ const isCellInWindow = (incentive, hour) => {
   return cellEnd > incentive.windowStart || cellStart < incentive.windowEnd;
 };
 
-export default function IncentivesPanel({ partnerId }) {
+export default function IncentivesPanel({ partnerId, startCreating = false }) {
   const [incentives, setIncentives] = useState([]);
   const [pizzas, setPizzas] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(startCreating);
   const [message, setMessage] = useState("");
   const [form, setForm] = useState(initialForm);
 
@@ -330,7 +330,7 @@ export default function IncentivesPanel({ partnerId }) {
         <div className="cp-incentivesList">
           {loading && <div className="cp-stateCard">Cargando incentivos...</div>}
           {!loading && !incentives.length && (
-            <div className="cp-stateCard">No hay incentivos configurados.</div>
+            <div className="cp-stateCard">Elige «Crear incentivo» para programar tu primer regalo. Cuando lo actives, la carta mostrará el producto, el importe mínimo y el horario.</div>
           )}
 
           {incentives.map((incentive) => (

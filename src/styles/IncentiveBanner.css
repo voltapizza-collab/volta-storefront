@@ -147,3 +147,38 @@
   .sf-giftTime { padding: 5px 12px; }
   .sf-giftArt { width: 54px; height: 54px; }
 }
+
+.sf-shell.sf-catalog .sf-giftBanner[data-phase="guide"] {
+  background: linear-gradient(110deg, #fff1bd, #fffaeb);
+  color: #551457;
+}
+.sf-giftQuestion { font: 800 17px/1.12 Arial, sans-serif; text-wrap: balance; }
+@media (max-width: 760px) {
+  .sf-giftQuestion { font-size: 13px; letter-spacing: -.22px; }
+  .sf-giftBanner[data-phase="guide"] .sf-giftArt { width: 30px; }
+}
+@container (max-width: 155px) {
+  .sf-giftQuestion { font-size: 12px; }
+  .sf-giftBanner[data-phase="guide"] .sf-giftArt { width: 22px; }
+}
+@container (max-width: 140px) {
+  .sf-giftQuestion { grid-column: 1 / -1; text-align: center; }
+}
+.sf-modalCard.sf-incentiveFocusModal {
+  box-sizing: border-box;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+}
+.sf-incentiveFocusModal__copy.sf-giftGuide { gap: 14px; padding: 8px; }
+.sf-giftGuide .sf-giftArt { display: block; justify-self: center; width: 64px; height: 64px; }
+.sf-giftGuide button {
+  background: #460595;
+  color: white;
+  font: inherit;
+  font-weight: 800;
+  border: none;
+  border-radius: 14px;
+  min-height: 46px;
+  cursor: pointer;
+}

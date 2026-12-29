@@ -49,3 +49,13 @@ test('a removed variant must be repaired even if only one choice remains',async(
   expect(screen.getByRole('combobox',{name:/Presentación/})).toHaveValue('');
   expect(screen.getByText('Activar')).toBeDisabled();
 });
+
+test('the first gift shortcut opens the creation form without saving a promotion', async () => {
+  jest.clearAllMocks();
+  api.get.mockImplementation(async url=>({data:url.includes('pizzas')?[pizza]:{incentives:[]}}));
+  render(<IncentivesPanel partnerId={1} startCreating />);
+  expect(await screen.findByText(/programar tu primer regalo/)).toBeInTheDocument();
+  expect(screen.getByLabelText('Nombre')).toHaveValue('');
+  expect(screen.getByLabelText('Producto de recompensa')).toHaveValue('');
+  expect(api.post).not.toHaveBeenCalled();
+});

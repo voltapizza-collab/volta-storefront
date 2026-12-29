@@ -61,7 +61,7 @@ function GiftHeadline({ schedule }) {
   );
 }
 
-function Gift({ inCart }) {
+export function Gift({ inCart }) {
   return (
     <svg className="sf-giftArt" viewBox="0 0 64 64" aria-hidden="true">
       <path fill="#fff5a2" d="M7 9l2 5 5 2-5 2-2 5-2-5-5-2 5-2zm47-7 1.8 5L61 9l-5.2 1.7L54 16l-2-5.3L47 9l5-2zM5 42l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
@@ -101,6 +101,19 @@ function IncentiveClock({ deadline }) {
       </svg>
       {sfText("Fin en {}", digits)}
     </span>
+  );
+}
+
+export function GiftGuideButton({ placement, onOpen }) {
+  return (
+    <button type="button" className={"sf-giftBanner sf-catalogIncentive--" + placement}
+      data-phase="guide" aria-haspopup="dialog" onClick={onOpen}>
+      <Gift />
+      <strong className="sf-giftQuestion">{sfText("¿Cómo funcionan los regalos?")}</strong>
+      <svg className="sf-giftArrow" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
+        <path d="m5 3 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
+    </button>
   );
 }
 

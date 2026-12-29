@@ -40,8 +40,7 @@ test('the card and cart icon open one product detail without adding or turning o
   render(<StorePage />);
   const buy = await screen.findByRole('button', {name:'Comprar Pizza a 1'});
   const toolbar = document.querySelector('.sf-catalogMobileToolbar');
-  expect(toolbar.querySelector('.sf-giftBanner')).toBeNull();
-  expect(toolbar.querySelector('.lsf-cartbtn + .sf-catalogSearchToggle')).toBeInTheDocument();
+  expect(toolbar.querySelector('.sf-giftBanner[data-phase="guide"] + .sf-catalogSearchToggle + .lsf-cartbtn')).toBeInTheDocument();
   const card = buy.closest('.lsf-card');
   expect(card.querySelector('.lsf-flip__back')).toBeNull();
   for (const target of [card, card.querySelector('img'), card.querySelector('.lsf-card__name'),
@@ -407,4 +406,22 @@ test("clearing keeps the search bar open and closing restores the menu without c
   expect(root).not.toHaveAttribute("data-search-open");
   expect(document.querySelector(".sf-catalogContext")).toBeInTheDocument();
   expect(draft()).toHaveLength(0);
+});
+
+test('without an incentive the guide explains the rules without displaying a reward or adding anything', async () => {
+  render(<StorePage />);
+  await screen.findByRole('button',{name:'Comprar Pizza a 1'});
+  const guides = screen.getAllByRole('button', { name: '¿Cómo funcionan los regalos?' });
+  expect(guides).toHaveLength(2);
+  for (const guide of guides) {
+    expect(guide).not.toHaveTextContent(/€|Fin en|Gratis desde/);
+    guide.focus();
+    fireEvent.click(guide);
+    const dialog = screen.getByRole('dialog',{ name: '¿Cómo funcionan los regalos?' });
+    expect(dialog).toHaveTextContent('Cuando la tienda programe un regalo');
+    expect(dialog.querySelector('.sf-incentiveFocusModal__badge')).toBeNull();
+    fireEvent.click(within(dialog).getByText('Volver a la carta'));
+    expect(guide).toHaveFocus();
+    expect(draft()).toHaveLength(0);
+  }
 });

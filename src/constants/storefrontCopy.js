@@ -189,6 +189,20 @@ export const storefrontCopy = {
   "Fin en {}": ["Ends in {}","Scade tra {}","Fin dans {}","Fim em {}"],
   "{} · Regalo a las {}": ["{} · Gift at {}","{} · Regalo alle {}","{} · Cadeau à {}","{} · Oferta às {}"],
   "{} · Regalo": ["{} · Gift","{} · Regalo","{} · Cadeau","{} · Oferta"],
+  "¿Cómo funcionan los regalos?": ["How do gifts work?","Come funzionano i regali?","Comment obtenir un cadeau ?","Como funcionam as ofertas?"],
+  "Cuando la tienda programe un regalo, aquí verás el producto, el horario y el importe mínimo.": [
+    "When the store schedules a gift, you’ll see the item, times and minimum spend here.",
+    "Quando il negozio programma un regalo, qui vedrai il prodotto, gli orari e la spesa minima.",
+    "Quand la boutique programme un cadeau, le produit, les horaires et le montant minimum s’affichent ici.",
+    "Quando a loja programar uma oferta, verá aqui o produto, o horário e o valor mínimo."
+  ],
+  "Si alcanzas ese importe durante la promoción, el regalo se añade gratis a tu carrito.": [
+    "If you reach that amount during the promotion, the gift is added to your cart for free.",
+    "Se raggiungi la soglia durante la promozione, il regalo viene aggiunto gratis al carrello.",
+    "Si vous atteignez ce montant pendant la promotion, le cadeau est ajouté gratuitement au panier.",
+    "Se atingir esse valor durante a promoção, a oferta é adicionada ao carrinho sem custos."
+  ],
+  "Volver a la carta": ["Back to menu","Torna al menu","Retour à la carte","Voltar à ementa"],
   "Hoy, regalo": ["Gift today","Oggi regalo","Cadeau à","Hoje, oferta"],
   "Hoy, regalo a las": ["Gift today at","Oggi regalo alle","Cadeau du jour à","Hoje, oferta às"],
   "{} h": ["{}:00","{}:00","{} h","{} h"],

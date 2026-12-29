@@ -7,7 +7,7 @@ import IncentivesPanel from "./IncentivesPanel";
 import ChannelShiftQrPanel from "./ChannelShiftQrPanel";
 import "../../../styles/CouponsModule.css";
 
-export default function CouponsModule({ partner, initialView = "overview" }) {
+export default function CouponsModule({ partner, initialView = "overview", startCreating = false }) {
   const partnerId = partner?.partnerId;
   const activeView = initialView;
 
@@ -27,7 +27,7 @@ export default function CouponsModule({ partner, initialView = "overview" }) {
         {activeView === "channelShiftQr" && <ChannelShiftQrPanel partnerId={partnerId} />}
         {activeView === "promos" && <PromosPanel partnerId={partnerId} />}
         {activeView === "directDiscounts" && <DirectDiscountsPanel partnerId={partnerId} />}
-        {activeView === "incentives" && <IncentivesPanel partnerId={partnerId} />}
+        {activeView === "incentives" && <IncentivesPanel partnerId={partnerId} startCreating={startCreating} />}
         {activeView === "redemptions" && <OfferRedemptions partnerId={partnerId} />}
       </div>
     </section>

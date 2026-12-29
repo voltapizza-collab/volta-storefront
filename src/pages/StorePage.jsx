@@ -32,7 +32,7 @@ import "../styles/Storefront.css";
 import "../styles/CatalogLayout.css";
 import "../styles/CatalogDesktop.css";
 import "../styles/StorefrontDark.css";
-import IncentiveBanner, { giftSchedule } from "../components/Storefront/IncentiveBanner";
+import IncentiveBanner, { Gift, GiftGuideButton, giftSchedule } from "../components/Storefront/IncentiveBanner";
 import { STOREFRONT_MODE_THEMES } from "../constants/storefrontModes";
 import DeliveryMethodSelector from "../components/Storefront/DeliveryMethodSelector";
 import { StoreAvailabilityNotice, refreshAtServiceClose, serviceClosingLabel } from "../components/Storefront/StoreAvailabilityNotice";
@@ -694,6 +694,7 @@ const FooterPercentIcon = () => (
 );
 
 function IncentiveFocusModal({
+  guide,
   open,
   onClose,
   active,
@@ -706,10 +707,26 @@ function IncentiveFocusModal({
   message,
   counterLabel,
 }) {
+  const closeButton = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    closeButton.current?.focus();
+    return () => opener?.focus?.({ preventScroll: true });
+  }, [open]);
+
   useEffect(() => {
     if (!open) return undefined;
 
     const handleKeyDown = (event) => {
+      if (event.key === "Tab" && closeButton.current) {
+        const first = closeButton.current;
+        const last = first.parentElement.querySelector(".sf-giftGuide button") || first;
+        if (document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
       if (event.key === "Escape") onClose();
     };
 
@@ -728,30 +745,40 @@ function IncentiveFocusModal({
         aria-labelledby="sf-incentiveFocusTitle"
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
+        <button ref={closeButton} type="button" className="sf-modalCloseBtn" onClick={onClose} aria-label={sfText("Cerrar")}>
           x
         </button>
-        <div className="sf-incentiveFocusModal__badge">
-          <span>{unlocked ? sfText("Premio") : active ? sfText("Faltan") : sfText("Incentivo")}</span>
-          <strong>{unlocked ? rewardLabel : active ? remainingLabel : targetLabel}</strong>
-        </div>
-        <div className="sf-incentiveFocusModal__copy">
-          <span>{counterLabel}</span>
-          <h3 id="sf-incentiveFocusTitle">{title}</h3>
-          <p>{message}</p>
-        </div>
-        {active && !unlocked && (
-          <div className="sf-incentiveFocusModal__stats" aria-label={sfText("Detalle del incentivo")}>
-            <span>
-              <b>{currentLabel}</b>
-              {sfText("Pedido elegible")}
-            </span>
-            <span>
-              <b>{targetLabel}</b>
-              {sfText("Meta")}
-            </span>
+        {guide ? (
+          <div className="sf-incentiveFocusModal__copy sf-giftGuide">
+            <Gift />
+            <h3 id="sf-incentiveFocusTitle">{sfText("¿Cómo funcionan los regalos?")}</h3>
+            <p>{sfText("Cuando la tienda programe un regalo, aquí verás el producto, el horario y el importe mínimo.")}</p>
+            <p>{sfText("Si alcanzas ese importe durante la promoción, el regalo se añade gratis a tu carrito.")}</p>
+            <button type="button" onClick={onClose}>{sfText("Volver a la carta")}</button>
           </div>
-        )}
+        ) : <>
+          <div className="sf-incentiveFocusModal__badge">
+            <span>{unlocked ? sfText("Premio") : active ? sfText("Faltan") : sfText("Incentivo")}</span>
+            <strong>{unlocked ? rewardLabel : active ? remainingLabel : targetLabel}</strong>
+          </div>
+          <div className="sf-incentiveFocusModal__copy">
+            <span>{counterLabel}</span>
+            <h3 id="sf-incentiveFocusTitle">{title}</h3>
+            <p>{message}</p>
+          </div>
+          {active && !unlocked && (
+            <div className="sf-incentiveFocusModal__stats" aria-label={sfText("Detalle del incentivo")}>
+              <span>
+                <b>{currentLabel}</b>
+                {sfText("Pedido elegible")}
+              </span>
+              <span>
+                <b>{targetLabel}</b>
+                {sfText("Meta")}
+              </span>
+            </div>
+          )}
+        </>}
       </div>
     </div>
   );
@@ -5238,7 +5265,9 @@ function StorefrontSession() {
     : cartProductSubtotal > 0 ? sfText("¡Te faltan {}!", gridIncentiveRemainingLabel)
     : sfText("¡Llévate un regalo!");
   const giftOffer = sfText("{} gratis desde {}", activeIncentive ? incentiveRewardTitle : nextRewardName, gridIncentiveTargetLabel);
-  const renderIncentiveBanner = (placement) => hasGridIncentiveBanner && (
+  const renderIncentiveBanner = (placement) => !hasGridIncentiveBanner ? (
+    <GiftGuideButton placement={placement} onOpen={() => setGridIncentiveOpen(true)} />
+  ) : (
     <IncentiveBanner
       placement={placement}
       headline={giftHeadline}
@@ -5289,9 +5318,7 @@ function StorefrontSession() {
     partner?.id,
   ]);
 
-  useEffect(() => {
-    if (!hasGridIncentiveBanner) setGridIncentiveOpen(false);
-  }, [hasGridIncentiveBanner]);
+
 
   const earnedReward = useMemo(() => {
     if (!incentiveUnlocked) return null;
@@ -6014,11 +6041,11 @@ function StorefrontSession() {
           className={`sf-lsfSurface lsf-wrapper lsf-mobile ${lsfSurfaceStickySuspended ? "is-sticky-suspended" : ""}`}
         >
           <div className="sf-lsfNavCeiling">
-            <div className={"sf-catalogMobileToolbar" + (hasGridIncentiveBanner ? " has-gift" : "")}>
+            <div className="sf-catalogMobileToolbar has-gift">
               {renderStoreInfoTicker({ compact: true })}
-              {hasGridIncentiveBanner ? renderIncentiveBanner("mobile") : renderCartButtonSafe()}
+              {renderIncentiveBanner("mobile")}
               <button type="button" className="sf-catalogSearchToggle" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
-              {hasGridIncentiveBanner && renderCartButtonSafe()}
+              {renderCartButtonSafe()}
               {renderCatalogTools()}
             </div>
             {!gridFocusMode && catalogSearchOpen ? <CatalogSearch value={search} onChange={updateCatalogSearch} onClose={closeCatalogSearch} resultCount={baseFilteredMenu.length} autoFocus /> : <>
@@ -8530,6 +8557,7 @@ function StorefrontSession() {
       )}
 
       <IncentiveFocusModal
+        guide={!hasGridIncentiveBanner}
         open={gridIncentiveOpen}
         onClose={() => setGridIncentiveOpen(false)}
         active={Boolean(activeIncentive)}

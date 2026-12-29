@@ -74,6 +74,28 @@ const noticeModules = {
   "settings-account": { module: "settingsAccount", group: "settings" },
 };
 
+function FirstGiftPrompt({ partnerId, t, onCreate }) {
+  const [empty, setEmpty] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setEmpty(false);
+    api.get("/api/incentives?partnerId=" + partnerId)
+      .then(({ data }) => {
+        if (!cancelled) setEmpty(Array.isArray(data?.incentives) && data.incentives.length === 0);
+      })
+      .catch(() => { /* An unknown configuration is not an empty one. */ });
+    return () => { cancelled = true; };
+  }, [partnerId]);
+  if (!empty) return null;
+  return (
+    <button className="bo-firstGift" type="button" onClick={onCreate}>
+      <span aria-hidden="true">🎁</span>
+      <span><strong>{t("gift.setup")}</strong><small>{t("gift.hint")}</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
+  );
+}
+
 export default function Backoffice() {
   const initialParams = new URLSearchParams(window.location.search);
   const initialSmsPaymentStatus = initialParams.get("sms_payment");
@@ -373,7 +395,7 @@ export default function Backoffice() {
   const isOffersChannelShiftQrActive = activeModule === "offersChannelShiftQr";
   const isOffersPromosActive = activeModule === "offersPromos";
   const isOffersDirectDiscountsActive = activeModule === "offersDirectDiscounts";
-  const isOffersIncentivesActive = activeModule === "offersIncentives";
+  const isOffersIncentivesActive = activeModule === "offersIncentives" || activeModule === "firstGift";
   const isOffersGroupActive =
     activeModuleGroup === "offers" ||
     isOffersOverviewActive ||
@@ -1003,6 +1025,13 @@ export default function Backoffice() {
 
       <div className="bo-main">
         <div className="bo-workspace">
+          {auth.partnerId && (activeModule === "inventory" || activeModule === "offers") && (
+            <FirstGiftPrompt partnerId={auth.partnerId} t={t} onCreate={() => {
+              setActiveModule("firstGift");
+              setActiveModuleGroup("offers");
+              setExpandedModules(previous => getExclusiveExpandedModules(previous, "offers"));
+            }} />
+          )}
           {activeModule === "inventory" && auth.storeId && (
             <InventoryModule partner={auth} language={language} />
           )}
@@ -1111,8 +1140,8 @@ export default function Backoffice() {
             <CouponsModule partner={auth} initialView="directDiscounts" />
           )}
 
-          {activeModule === "offersIncentives" && auth.partnerId && (
-            <CouponsModule partner={auth} initialView="incentives" />
+          {isOffersIncentivesActive && auth.partnerId && (
+            <CouponsModule partner={auth} initialView="incentives" startCreating={activeModule === "firstGift"} />
           )}
 
           {activeModule === "myorders" && auth.partnerId && (

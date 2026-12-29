@@ -5979,9 +5979,9 @@ function StorefrontSession() {
           <div className="sf-lsfNavCeiling">
             <div className={"sf-catalogMobileToolbar" + (hasGridIncentiveBanner ? " has-gift" : "")}>
               {renderStoreInfoTicker({ compact: true })}
-              {renderCartButtonSafe()}
-              {renderIncentiveBanner("mobile")}
+              {hasGridIncentiveBanner ? renderIncentiveBanner("mobile") : renderCartButtonSafe()}
               <button type="button" className="sf-catalogSearchToggle" aria-label={sfText("Buscar productos")} aria-expanded={catalogSearchOpen} onClick={toggleCatalogSearch}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m16 16 5 5" stroke="currentColor" strokeWidth="2" /></svg></button>
+              {hasGridIncentiveBanner && renderCartButtonSafe()}
               {renderCatalogTools()}
             </div>
             {!gridFocusMode && catalogSearchOpen ? <CatalogSearch value={search} onChange={updateCatalogSearch} onClose={closeCatalogSearch} resultCount={baseFilteredMenu.length} autoFocus /> : <>

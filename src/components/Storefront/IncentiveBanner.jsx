@@ -12,6 +12,23 @@ function startTime(offer) {
   return pad(Math.floor(start / 60)) + ":" + pad(start % 60);
 }
 
+// Both lines share a grid cell so the product and price never move.
+// The button already has a stable, complete accessible name.
+function GiftHeadline({ time }) {
+  return (
+    <strong className="sf-giftHeadline" aria-hidden="true">
+      <span className="sf-giftStill">{sfText("Regalo a las {}", time)}</span>
+      {[sfText("¡Hoy hay regalo!"), sfText("A las {}", time)].map((text, line) => (
+        <span key={line} className="sf-giftLine">
+          {Array.from(text, (letter, index) => (
+            <span key={index} style={{ "--letter-delay": (index * 12) + "ms" }}>{letter}</span>
+          ))}
+        </span>
+      ))}
+    </strong>
+  );
+}
+
 function Gift({ inCart }) {
   return (
     <svg className="sf-giftArt" viewBox="0 0 64 64" aria-hidden="true">
@@ -63,8 +80,7 @@ export default function IncentiveBanner({
   const phase = upcoming ? "soon" : unlocked ? "won" : "active";
   const time = upcoming && startTime(upcoming);
   const when = time ? sfText("Hoy a las {}", time) : countdown;
-  const compactHeadline = time ? sfText("Regalo a las {}", time)
-    : inCart ? sfText("¡En tu carrito!") : unlocked ? sfText("¡Ya es tuyo!") : headline;
+  const compactHeadline = inCart ? sfText("¡En tu carrito!") : unlocked ? sfText("¡Ya es tuyo!") : headline;
   const clock = deadline != null && <IncentiveClock deadline={deadline} />;
   const track = phase === "active" && progress > 0 && (
     <span className="sf-giftTrack" aria-hidden="true">
@@ -78,7 +94,7 @@ export default function IncentiveBanner({
       <Gift inCart={inCart} />
       {placement === "mobile" ? (
         <span className="sf-giftCompact">
-          {clock || <strong>{compactHeadline}</strong>}
+          {time ? <GiftHeadline time={time} /> : clock || <strong>{compactHeadline}</strong>}
           <span className="sf-giftProduct">{product}</span>
           {clock && (track || unlocked) ? <strong>{compactHeadline}</strong>
             : !track && !unlocked && <span>{sfText("Gratis desde {}", threshold)}</span>}

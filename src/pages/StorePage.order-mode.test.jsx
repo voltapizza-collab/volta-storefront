@@ -374,6 +374,8 @@ describe("MET-04 anonymous study", () => {
       expect(screen.queryByRole("button", { name: /^Cambiar a (domicilio|recogida)$/ })).toBeNull();
       fireEvent.click(within(buttons[0]).getByText("Cambiar"));
     };
+    // The 900 ms opening transition must finish before the menu can emit a view.
+    await screen.findByText("Cambiar", { selector: ".sf-catalogMobileToolbar .sf-deliveryChoice__change" }, { timeout: 3000 });
     await waitFor(() => expect(counts()).toContainEqual(expect.objectContaining({step:"menu",reason:"both"})));
     await change("Recogida en tienda");
     fireEvent.click(await screen.findByRole("button", {name:/Enviar a casa/}));

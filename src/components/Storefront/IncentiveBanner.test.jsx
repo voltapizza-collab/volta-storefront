@@ -22,3 +22,23 @@ test("an open-ended offer carries no artificial deadline", () => {
   expect(container.querySelector(".sf-giftClock")).toBeNull();
   expect(container.querySelector(".sf-giftTrack span")).toHaveStyle({ width: "99%" });
 });
+
+test("a future campaign does not advertise today's window", () => {
+  const upcoming = { windowStart: 1200, startsInMs: 86400000 };
+  const { container } = render(<IncentiveBanner placement="mobile" upcoming={upcoming} headline="¡Pronto, un regalo!" />);
+  expect(container.querySelector(".sf-giftHeadline")).toBeNull();
+  expect(screen.getByText("¡Pronto, un regalo!")).toBeInTheDocument();
+});
+
+test("only the headline rotates, and a live clock replaces it after activation", () => {
+  const props = { placement: "mobile", product: "Helado — 2 bolas", threshold: "12 €", progress: 0 };
+  const { container, rerender } = render(<IncentiveBanner {...props} upcoming={{ windowStart: 540, startsInMs: 120000 }} />);
+  const headline = container.querySelector(".sf-giftHeadline");
+  expect(headline).toHaveTextContent("A las 09:00");
+  expect(headline).not.toHaveTextContent("Helado");
+  expect(screen.getByText("Gratis desde 12 €")).toBeInTheDocument();
+  rerender(<IncentiveBanner {...props} deadline={Date.now() + 120000} />);
+  expect(container.querySelector(".sf-giftHeadline")).toBeNull();
+  expect(container.querySelector(".sf-giftClock")).toHaveAttribute("data-urgent", "true");
+  expect(screen.getByText("Helado — 2 bolas")).toBeInTheDocument();
+});

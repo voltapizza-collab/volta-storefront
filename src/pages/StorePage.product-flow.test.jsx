@@ -39,6 +39,9 @@ test('the card and cart icon open one product detail without adding or turning o
   });
   render(<StorePage />);
   const buy = await screen.findByRole('button', {name:'Comprar Pizza a 1'});
+  const toolbar = document.querySelector('.sf-catalogMobileToolbar');
+  expect(toolbar.querySelector('.sf-giftBanner')).toBeNull();
+  expect(toolbar.querySelector('.lsf-cartbtn + .sf-catalogSearchToggle')).toBeInTheDocument();
   const card = buy.closest('.lsf-card');
   expect(card.querySelector('.lsf-flip__back')).toBeNull();
   for (const target of [card, card.querySelector('img'), card.querySelector('.lsf-card__name'),
@@ -348,7 +351,12 @@ test('upcoming gifts show the time, presentation and threshold on both layouts w
     expect(banner).toHaveAccessibleName(/¡Pronto, un regalo!.*Hoy a las 21:00.*Pizza a 1 — 4 unidades gratis desde 10,00/);
     expect(banner.querySelector('.sf-giftTrack')).toBeNull();
   }
-  expect(document.querySelector('.sf-catalogMobileToolbar .sf-giftBanner')).toHaveTextContent('Regalo a las 21:00');
+  const mobile = document.querySelector('.sf-catalogMobileToolbar .sf-giftBanner');
+  expect(mobile.querySelector('.sf-giftStill')).toHaveTextContent('Regalo a las 21:00');
+  expect(Array.from(mobile.querySelectorAll('.sf-giftLine'), line => line.textContent))
+    .toEqual(['¡Hoy hay regalo!', 'A las 21:00']);
+  expect(mobile.nextElementSibling).toHaveClass('sf-catalogSearchToggle');
+  expect(mobile.nextElementSibling.nextElementSibling).toHaveClass('lsf-cartbtn');
   fireEvent.click(document.querySelector('.sf-catalogIncentive--desktop'));
   expect(document.querySelector('.sf-incentiveFocusModal')).toHaveTextContent('Disponible en');
   expect(draft()).toHaveLength(1);

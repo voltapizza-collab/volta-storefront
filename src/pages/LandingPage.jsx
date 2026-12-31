@@ -2,7 +2,7 @@ import { useState } from "react";
 import { usePublicSeo } from "../utils/seo";
 import LandingProductPreview from "../components/LandingProductPreview";
 import PublicNavigation from "../components/PublicNavigation";
-import { MEETING_BOOKING_URL } from "../config/commercial";
+import { MEETING_BOOKING_URL, VOLTA_CONTACT_EMAIL } from "../config/commercial";
 import EngineBackground from "../components/Backoffice/EngineBackground";
 import { ReactComponent as PizzaBg } from "../assets/logo/pizza.svg";
 import api from "../setupAxios";
@@ -61,8 +61,9 @@ const footerGroups = [
   },
 ];
 
+const contactHref = `mailto:${VOLTA_CONTACT_EMAIL}`;
 const contactLinks = [
-  { label: "Email", href: "mailto:contacto@voltapizza.com", icon: "mail" },
+  { label: "Email", href: contactHref, icon: "mail" },
   { label: "Demo", href: "#contacto", icon: "chat" },
   { label: "Solicitar llamada", href: "#contacto", icon: "phone" },
 ];
@@ -172,7 +173,7 @@ export default function LandingPage() {
       );
     } catch (error) {
       console.error(error);
-      setLeadStatus("No pudimos enviar la solicitud. Inténtalo de nuevo o escribe a contacto@voltapizza.com.");
+      setLeadStatus(`No pudimos enviar la solicitud. Inténtalo de nuevo o escribe a ${VOLTA_CONTACT_EMAIL}.`);
     } finally {
       setSubmittingLead(false);
     }
@@ -353,7 +354,7 @@ export default function LandingPage() {
             Cuéntanos cómo vende hoy tu restaurante. Te mostraremos el motor
             y las herramientas que pueden ayudarte a desarrollar tu canal directo.
           </p>
-          <a href="mailto:contacto@voltapizza.com">contacto@voltapizza.com</a>
+          <a href={contactHref}>{VOLTA_CONTACT_EMAIL}</a>
         </div>
 
         <form className="vp-contactForm" onSubmit={submitLead}>
@@ -407,8 +408,8 @@ export default function LandingPage() {
                   </a>
                 ))}
               </div>
-              <a className="vp-footerEmail" href="mailto:contacto@voltapizza.com">
-                contacto@voltapizza.com
+              <a className="vp-footerEmail" href={contactHref}>
+                {VOLTA_CONTACT_EMAIL}
               </a>
             </div>
 

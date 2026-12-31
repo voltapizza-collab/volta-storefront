@@ -56,6 +56,7 @@ test('failed demo request preserves contact details for retry', async () => {
   try {
     render(<LandingPage />); fill(); fireEvent.click(screen.getByRole('button', { name: 'Solicitar demostración' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No pudimos enviar'));
+    expect(screen.getByRole('status')).toHaveTextContent('voltapizza@gmail.com');
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('ana@example.invalid');
   } finally { error.mockRestore(); }
 });
@@ -78,8 +79,12 @@ test('incorporation presents the requested local offer and keeps the interactive
 test('large English footer preserves language, contact and navigation destinations', () => {
   const { container } = render(<LandingPage />);
   const footer = within(container.querySelector('footer'));
+  const contact = within(container.querySelector('#contacto'));
+  for (const section of [contact, footer]) {
+    expect(section.getByRole('link', { name: 'voltapizza@gmail.com' })).toHaveAttribute('href', 'mailto:voltapizza@gmail.com');
+  }
   expect(container.querySelector('.vp-footerBottom')).toHaveTextContent(/^THE PIZZA SALE ENGINE$/);
   expect(footer.getByLabelText('Idioma')).toHaveValue('es');
-  const destinations = { Email: 'mailto:contacto@voltapizza.com', Demo: '#contacto', 'Solicitar llamada': '#contacto', Storefront: '#sistema', Backoffice: '#sistema', 'Crear producto': '#sistema', 'CRM & Promos': '#sistema', 'Pedidos online': '#sistema', Reservas: '#sistema', Cupones: '#sistema', 'Demo comercial': '#contacto', 'Ventajas comerciales': '#venta-directa', 'Cómo empezar': '#como-empezar', 'Condiciones comerciales': '#condiciones' };
+  const destinations = { Email: 'mailto:voltapizza@gmail.com', Demo: '#contacto', 'Solicitar llamada': '#contacto', Storefront: '#sistema', Backoffice: '#sistema', 'Crear producto': '#sistema', 'CRM & Promos': '#sistema', 'Pedidos online': '#sistema', Reservas: '#sistema', Cupones: '#sistema', 'Demo comercial': '#contacto', 'Ventajas comerciales': '#venta-directa', 'Cómo empezar': '#como-empezar', 'Condiciones comerciales': '#condiciones' };
   for (const [name, href] of Object.entries(destinations)) expect(footer.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
 });

@@ -566,6 +566,10 @@ export function ClaimModal({ card, campaign, partnerId, zipCode, redeemBasePath,
       setError(
         campaign ? claimErrors[nextError] || "No pudimos enviar la solicitud. Inténtalo de nuevo." : nextError === "unavailable_in_area"
           ? "Este cupon no esta disponible para tu codigo postal."
+          : nextError === "invalid_phone" || nextError === "phone required"
+            ? claimErrors.invalid_phone
+          : nextError === "out_of_stock"
+            ? "Ya no quedan cupones disponibles para esta promoción."
           : nextError === "segment_not_eligible"
             ? "Este cupon no aplica a tu perfil de cliente en este momento."
             : nextError
@@ -647,7 +651,7 @@ export function ClaimModal({ card, campaign, partnerId, zipCode, redeemBasePath,
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
-                required={Boolean(campaign)}
+                required
                 maxLength={20}
                 value={form.phone}
                 onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}

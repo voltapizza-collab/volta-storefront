@@ -62,14 +62,6 @@ const formatDate = (value) => {
   });
 };
 
-const formatPhone = (value = "") => {
-  const raw = String(value || "").trim();
-  const match = raw.match(/^\+34(\d{9})$/);
-  if (match) return match[1];
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 9 ? digits.slice(-9) : raw || "-";
-};
-
 const padDatePart = (value) => String(value).padStart(2, "0");
 
 const toDateInputValue = (date) =>
@@ -315,7 +307,7 @@ export default function ReviewsModule({ partner }) {
                     <strong>{vote.customerName || "Cliente sin nombre"}</strong>
                     <span className="rv-reviewedProduct">{vote.productName}</span>
                     <small>
-                      {formatPhone(vote.customerPhone)} - {vote.storeName || "Tienda"} - {formatDateTime(vote.createdAt)}
+                      {vote.customerPhone || "-"} - {vote.storeName || "Tienda"} - {formatDateTime(vote.createdAt)}
                     </small>
                   </div>
                 </div>

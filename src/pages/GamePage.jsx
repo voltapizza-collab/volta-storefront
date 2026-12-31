@@ -138,8 +138,10 @@ function ClaimPanel({ won, playId, context, partnerSlug, gameSlug, redeemBasePat
       setError(
         code === "out_of_stock"
           ? "Ahora mismo no quedan cupones dorados para este juego."
-          : code === "invalid_phone"
-            ? "Revisa el telefono para enviarte el cupon."
+          : code === "already_claimed"
+            ? "Esta partida ya tiene un premio asignado. Revisa el mensaje que recibiste o contacta con la pizzería."
+          : code === "invalid_phone" || code === "phone required"
+            ? "Introduce un teléfono español válido para recibir el cupón."
             : "No se pudo reclamar el premio."
       );
     } finally {

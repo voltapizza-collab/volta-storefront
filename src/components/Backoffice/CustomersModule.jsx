@@ -21,16 +21,6 @@ const emptyCustomer = {
   observations: "",
 };
 
-const normalizePhone = (value = "") => value.replace(/[^\d]/g, "");
-
-const displayESPhone = (phone = "") => {
-  const raw = String(phone || "").trim();
-  const match = raw.match(/^\+34(\d{9})$/);
-  if (match) return match[1];
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 9 ? digits.slice(-9) : raw;
-};
-
 const formatCustomerName = (name = "") => {
   const normalized = String(name || "").trim().replace(/\s+/g, " ");
   return normalized ? normalized.toLocaleUpperCase("es-ES") : "-";
@@ -178,7 +168,7 @@ function CustomerInsightModal({ customer, onClose, onEdit, onBoost }) {
             <div className="cu-kicker">Perfil de cliente</div>
             <h3>{formatCustomerName(customer.name)}</h3>
             <p className="cu-profileSub">
-              {customer.phone ? displayESPhone(customer.phone) : "Sin telefono"} - {customer.zipCode || "Sin CP"}
+              {customer.phone || "Sin telefono"} - {customer.zipCode || "Sin CP"}
             </p>
           </div>
 
@@ -246,7 +236,7 @@ function StatusBadge({ restricted }) {
   );
 }
 
-function CustomerModal({ initial, loading, onClose, onSubmit, onDelete }) {
+export function CustomerModal({ initial, loading, onClose, onSubmit, onDelete, error }) {
   const [form, setForm] = useState(emptyCustomer);
   const favoriteProduct = getFavoriteProduct(initial);
   const insightRows = [
@@ -276,7 +266,7 @@ function CustomerModal({ initial, loading, onClose, onSubmit, onDelete }) {
   useEffect(() => {
     setForm({
       name: initial?.name || "",
-      phone: displayESPhone(initial?.phone || ""),
+      phone: initial?.phone || "",
       email: initial?.email || "",
       address_1: initial?.address_1 || "",
       zipCode: initial?.zipCode || "",
@@ -303,7 +293,13 @@ function CustomerModal({ initial, loading, onClose, onSubmit, onDelete }) {
           className="cu-formGrid"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit(form);
+            const payload = { ...form };
+            if (initial?.id) {
+              // Do not resend legacy contacts or overwrite a concurrent correction.
+              if (form.phone === (initial.phone || "")) delete payload.phone;
+              if (form.email === (initial.email || "")) delete payload.email;
+            }
+            onSubmit(payload);
           }}
         >
           {initial?.id && (
@@ -332,10 +328,13 @@ function CustomerModal({ initial, loading, onClose, onSubmit, onDelete }) {
           <label className="cu-field">
             <span>Phone</span>
             <input
+              type="tel"
+              autoComplete="off"
               value={form.phone}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, phone: normalizePhone(event.target.value) }))
-              }
+              onChange={(event) => {
+                const phone = event.target.value;
+                setForm(prev => ({ ...prev, phone }));
+              }}
             />
           </label>
 
@@ -382,6 +381,7 @@ function CustomerModal({ initial, loading, onClose, onSubmit, onDelete }) {
             />
           </label>
 
+          {error && <div role="alert" className="cu-error cu-field-wide">{error}</div>}
           <div className="cu-modalActions cu-field-wide">
             {initial?.id ? (
               <button
@@ -614,8 +614,13 @@ export default function CustomersModule({ partner }) {
       setShowModal(false);
       setEditing(null);
     } catch (requestError) {
-      console.error("SAVE CUSTOMER ERROR:", requestError);
-      setError(requestError.response?.data?.error || "No pudimos guardar el customer.");
+      const code = requestError.response?.data?.error;
+      const messages = {
+        invalid_phone: "Revisa el teléfono. Para números extranjeros incluye el prefijo internacional.",
+        phone_exists: "Ya existe una ficha con ese teléfono en esta pizzería. Búscala en Clientes.",
+        invalid_email: "Revisa el correo electrónico o deja el campo vacío.",
+      };
+      setError(messages[code] || "No pudimos guardar la ficha.");
     } finally {
       setSaving(false);
     }
@@ -748,7 +753,7 @@ export default function CustomersModule({ partner }) {
         [
           customer.code,
           customer.name,
-          displayESPhone(customer.phone || ""),
+          customer.phone || "",
           customer.email,
           customerSegmentLabel(customer.segment),
           customer.zipCode,
@@ -803,6 +808,7 @@ export default function CustomersModule({ partner }) {
               className="cu-btn cu-btn-primary"
               onClick={() => {
                 setEditing(null);
+                setError("");
                 setShowModal(true);
               }}
               type="button"
@@ -963,7 +969,7 @@ export default function CustomersModule({ partner }) {
                         <strong title={customer.name || ""}>{formatCustomerName(customer.name)}</strong>
                       </div>
                     </td>
-                    <td>{customer.phone ? displayESPhone(customer.phone) : "-"}</td>
+                    <td>{customer.phone || "-"}</td>
                     <td>
                       <SegmentBadge value={customer.segment} />
                     </td>
@@ -997,6 +1003,7 @@ export default function CustomersModule({ partner }) {
                         onClick={(event) => {
                           event.stopPropagation();
                           setEditing(customer);
+                          setError("");
                           setShowModal(true);
                         }}
                         type="button"
@@ -1044,8 +1051,10 @@ export default function CustomersModule({ partner }) {
       {showModal && (
         <CustomerModal
           initial={editing}
+          error={error}
           loading={saving}
           onClose={() => {
+            setError("");
             setShowModal(false);
             setEditing(null);
           }}
@@ -1061,6 +1070,7 @@ export default function CustomersModule({ partner }) {
           onEdit={(customer) => {
             setProfileCustomer(null);
             setEditing(customer);
+            setError("");
             setShowModal(true);
           }}
           onBoost={(customer) => {
